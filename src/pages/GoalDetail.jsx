@@ -1,0 +1,227 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Bar, BarChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useAuth } from '../auth'
+import { evolveGoal, getCheckins, getGoal, getGoalChanges, setCheckin } from '../lib/api'
+import { analyze, checkinMap, dailySeries, weeklySeries } from '../lib/analysis'
+import { shortDate, timeAgo } from '../lib/dates'
+import { typeOf } from '../lib/goalTypes'
+import PeriodPicker from '../components/PeriodPicker'
+import PeriodView from '../components/PeriodView'
+import Achievements from '../components/Achievements'
+import GroupBadge from '../components/GroupBadge'
+import { goalPeriod } from '../lib/periods'
+import { daysBetween } from '../lib/dates'
+import CheckinControl from '../components/CheckinControl'
+import Analysis from '../components/Analysis'
+import Avatar from '../components/Avatar'
+import Skeleton from '../components/Skeleton'
+import { ArrowRight, Compass, Lock, Rocket } from 'lucide-react'
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const tooltipStyle = { background: '#1a2130', border: '1px solid #323c4f', color: '#f8fafc', borderRadius: 8 }
+
+export default function GoalDetail() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const [goal, setGoal] = useState(null)
+  const [checkins, setCheckins] = useState([])
+  const [changes, setChanges] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [manual, setManual] = useState('')
+  const [period, setPeriod] = useState('month')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    Promise.all([getGoal(id), getCheckins({ goalId: id }), getGoalChanges(id)])
+      .then(([g, c, ch]) => {
+        setGoal(g)
+        setCheckins(c)
+        setChanges(ch)
+      })
+      .catch((e) => setError(e.message))
+  }, [id])
+
+  const map = useMemo(() => checkinMap(checkins), [checkins])
+
+  if (!goal) return <Skeleton error={error} />
+
+  const type = typeOf(goal)
+  const isOwner = goal.user_id === user.id
+  const result = analyze(goal, map)
+  const pdata = goalPeriod(goal, map, period)
+  const chartWeeks = Math.max(4, Math.min(53, Math.ceil(pdata.range.days / 7)))
+  const chartDays = Math.min(pdata.range.days, daysBetween(new Date(goal.created_at), new Date()) + 1, 60)
+  const shortPeriod = period === 'week' || period === 'month'
+  const unit = goal.unit || type.defaultUnit || ''
+
+  async function changeDay(day, value) {
+    const prev = checkins
+    const rest = checkins.filter((c) => c.day !== day)
+    setCheckins(value > 0 ? [...rest, { goal_id: goal.id, day, value }] : rest)
+    try {
+      await setCheckin(goal, day, value)
+    } catch (e) {
+      setCheckins(prev)
+      setError(e.message)
+    }
+  }
+
+  async function evolve(newTarget, reason) {
+    try {
+      const updated = await evolveGoal(goal, newTarget, reason)
+      setGoal({ ...goal, ...updated })
+      setChanges(await getGoalChanges(goal.id))
+      setManual('')
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          {!isOwner && (
+            <Link to={`/perfil/${goal.user_id}`} className="owner">
+              <Avatar profile={goal.profiles} size={22} /> {goal.profiles?.name}
+            </Link>
+          )}
+          <h1 style={{ color: goal.color }}>
+            {goal.title} {goal.is_hidden && <Lock size={18} aria-label="Meta oculta" />}
+          </h1>
+          <div className="meta-badges">
+            <span className="muted small">
+              {type.label} · {type.describe(goal)}
+            </span>
+            <GroupBadge goal={goal} />
+          </div>
+        </div>
+        {isOwner && (
+          <Link className="btn" to={`/meta/${goal.id}/editar`}>
+            Editar
+          </Link>
+        )}
+      </header>
+
+      {error && <div className="error">{error}</div>}
+
+      <section className="card">
+        <PeriodPicker value={period} onChange={(p) => { setPeriod(p); setSelected(null) }} />
+        <PeriodView
+          period={period}
+          data={pdata}
+          color={goal.color}
+          unit={unit}
+          showSum={type.input === 'amount'}
+          selected={selected}
+          onSelect={isOwner ? (k) => setSelected(k === selected ? null : k) : undefined}
+        />
+        {isOwner && !selected && <div className="muted small">Toque em um dia para corrigir o registro.</div>}
+        {isOwner && selected && (
+          <div className="day-editor">
+            <span>
+              {shortDate(selected)}: {map[selected] || 0} {type.input === 'amount' ? unit : map[selected] ? '(feito)' : ''}
+            </span>
+            <CheckinControl goal={goal} value={map[selected] || 0} onChange={(v) => changeDay(selected, v)} />
+          </div>
+        )}
+      </section>
+
+      <Analysis result={result} unitLabel={type.period === 'week' ? 'semanas' : 'dias'} />
+
+      <Achievements goal={goal} map={map} result={result} changes={changes} />
+
+      {isOwner && result.suggestion && (
+        <section className={`card suggestion ${result.suggestion.direction}`}>
+          <h3 className="with-icon">
+            {result.suggestion.direction === 'up' ? <Rocket size={18} aria-hidden="true" /> : <Compass size={18} aria-hidden="true" />}
+            {result.suggestion.direction === 'up' ? 'Proposta de evolução' : 'Proposta de ajuste'}
+          </h3>
+          <p>{result.suggestion.reason}</p>
+          <p>
+            Nova meta: <b>{type.describe({ ...goal, target: result.suggestion.newTarget })}</b>
+          </p>
+          <button className="btn primary" onClick={() => evolve(result.suggestion.newTarget, result.suggestion.reason)}>
+            Aceitar proposta
+          </button>
+        </section>
+      )}
+
+      {!(shortPeriod && type.input === 'amount') && (
+      <section className="card">
+        <h3>Frequência por semana (%)</h3>
+        <p className="sr-only">Porcentagem da meta cumprida em cada uma das últimas semanas.</p>
+        <ResponsiveContainer width="100%" height={180}>
+          <BarChart data={weeklySeries(goal, map, shortPeriod ? 8 : chartWeeks)}>
+            <XAxis dataKey="label" stroke="#b4bfcc" fontSize={11} />
+            <YAxis domain={[0, 100]} stroke="#b4bfcc" fontSize={11} width={30} />
+            <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v}%`, 'Cumprido']} />
+            <Bar isAnimationActive={!reduceMotion} dataKey="pct" fill={goal.color} radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </section>
+      )}
+
+      {type.input === 'amount' && shortPeriod && (
+        <section className="card">
+          <h3>Evolução diária ({unit})</h3>
+          <ResponsiveContainer width="100%" height={180}>
+            <LineChart data={dailySeries(goal, map, chartDays)}>
+              <XAxis dataKey="label" stroke="#b4bfcc" fontSize={11} interval={chartDays > 10 ? 6 : 0} />
+              <YAxis stroke="#b4bfcc" fontSize={11} width={40} />
+              <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v} ${unit}`, 'Registrado']} />
+              <ReferenceLine y={Number(goal.target)} stroke="#b4bfcc" strokeDasharray="4 4" />
+              <Line isAnimationActive={!reduceMotion} type="monotone" dataKey="value" stroke={goal.color} strokeWidth={2} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </section>
+      )}
+
+      <section className="card">
+        <h3>Média por dia da semana</h3>
+        <ResponsiveContainer width="100%" height={150}>
+          <BarChart data={result.weekdayAvg.map((w) => ({ day: w.day, pct: Math.round(w.avg * 100) }))}>
+            <XAxis dataKey="day" stroke="#b4bfcc" fontSize={11} />
+            <YAxis domain={[0, 100]} stroke="#b4bfcc" fontSize={11} width={30} />
+            <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${v}%`, 'Média']} />
+            <Bar isAnimationActive={!reduceMotion} dataKey="pct" fill={goal.color} radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </section>
+
+      {isOwner && type.targetLabel && (
+        <section className="card">
+          <h3>Propor evolução manual</h3>
+          <form
+            className="inline-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (Number(manual) > 0) evolve(Number(manual), 'Evolução definida manualmente')
+            }}
+          >
+            <input type="number" min="1" aria-label={`Nova ${type.targetLabel.toLowerCase()}`} placeholder={`${type.targetLabel} (hoje: ${goal.target})`} value={manual} onChange={(e) => setManual(e.target.value)} />
+            <button className="btn">Evoluir</button>
+          </form>
+        </section>
+      )}
+
+      {changes.length > 0 && (
+        <section className="card">
+          <h3>Evolução da meta</h3>
+          <ul className="changes">
+            {changes.map((c) => (
+              <li key={c.id}>
+                <b>
+                  {c.old_target} <ArrowRight size={14} aria-label="para" /> {c.new_target}
+                </b>{' '}
+                <span className="muted small">há {timeAgo(c.created_at)}</span>
+                {c.reason && <div className="muted small">{c.reason}</div>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  )
+}

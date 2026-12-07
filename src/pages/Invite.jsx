@@ -1,0 +1,39 @@
+import Skeleton from '../components/Skeleton'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { groupPreview, joinGroup } from '../lib/api'
+
+export default function Invite() {
+  const { code } = useParams()
+  const navigate = useNavigate()
+  const [group, setGroup] = useState(undefined)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    groupPreview(code).then(setGroup).catch((e) => setError(e.message))
+  }, [code])
+
+  async function join() {
+    try {
+      const id = await joinGroup(code)
+      navigate(`/grupo/${id}`, { replace: true })
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  if (error) return <div className="card error">{error}</div>
+  if (group === undefined) return <Skeleton cards={1} />
+  if (!group) return <div className="card empty">Convite inválido ou expirado.</div>
+
+  return (
+    <div className="card empty">
+      <p className="muted">Você foi convidado para</p>
+      <h2>{group.name}</h2>
+      <p className="muted">{group.members} membros</p>
+      <button className="btn primary big" onClick={join}>
+        Entrar no grupo
+      </button>
+    </div>
+  )
+}

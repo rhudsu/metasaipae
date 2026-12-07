@@ -1,0 +1,73 @@
+import { useEffect } from 'react'
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { CircleCheckBig, Images, UserRound, UsersRound } from 'lucide-react'
+import { useAuth } from './auth'
+import { DEMO } from './lib/supabase'
+import Login from './pages/Login'
+import Today from './pages/Today'
+import GoalForm from './pages/GoalForm'
+import GoalDetail from './pages/GoalDetail'
+import Feed from './pages/Feed'
+import Groups from './pages/Groups'
+import GroupDetail from './pages/GroupDetail'
+import Invite from './pages/Invite'
+import Profile from './pages/Profile'
+
+const PENDING_INVITE = 'convite-pendente'
+
+export default function App() {
+  const { session, user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const code = localStorage.getItem(PENDING_INVITE)
+    if (user && code) {
+      localStorage.removeItem(PENDING_INVITE)
+      navigate(`/convite/${code}`)
+    }
+  }, [user])
+
+  if (session === undefined) return <div className="center muted" aria-busy="true">Carregando…</div>
+
+  if (!user) {
+    const m = location.pathname.match(/^\/convite\/(\w+)/)
+    if (m) localStorage.setItem(PENDING_INVITE, m[1])
+    return <Login invited={!!m} />
+  }
+
+  return (
+    <div className="app">
+      {DEMO && <div className="demo-bar">Modo demonstração · dados fictícios salvos só neste navegador</div>}
+      <main className="page">
+        <Routes>
+          <Route path="/" element={<Today />} />
+          <Route path="/meta/nova" element={<GoalForm />} />
+          <Route path="/meta/:id" element={<GoalDetail />} />
+          <Route path="/meta/:id/editar" element={<GoalForm />} />
+          <Route path="/feed" element={<Feed />} />
+          <Route path="/grupos" element={<Groups />} />
+          <Route path="/grupo/:id" element={<GroupDetail />} />
+          <Route path="/grupo/:groupId/nova-meta" element={<GoalForm />} />
+          <Route path="/convite/:code" element={<Invite />} />
+          <Route path="/perfil/:id" element={<Profile />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
+      <nav className="tabbar" aria-label="Navegação principal">
+        <NavLink to="/" end>
+          <CircleCheckBig size={22} aria-hidden="true" />Hoje
+        </NavLink>
+        <NavLink to="/feed">
+          <Images size={22} aria-hidden="true" />Feed
+        </NavLink>
+        <NavLink to="/grupos">
+          <UsersRound size={22} aria-hidden="true" />Grupos
+        </NavLink>
+        <NavLink to={`/perfil/${user.id}`}>
+          <UserRound size={22} aria-hidden="true" />Perfil
+        </NavLink>
+      </nav>
+    </div>
+  )
+}
