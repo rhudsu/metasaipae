@@ -997,3 +997,10 @@ input[type='password']::-ms-reveal { display: none; }
 .crop-tip { text-align: center; margin: 0; }
 .crop-zoom { display: flex; align-items: center; gap: var(--space-2); }
 .crop-zoom input { flex: 1; accent-color: var(--primary); }
+.chip-grid button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ended-list { margin-top: var(--space-2); }
+.ended-list > summary { list-style: none; cursor: pointer; color: var(--text-muted); font-weight: 600; padding: var(--space-3) 0; min-height: var(--touch); display: flex; align-items: center; justify-content: space-between; }
+.ended-list > summary::-webkit-details-marker { display: none; }
+.ended-list > summary::after { content: '▾'; }
+.ended-list[open] > summary::after { content: '▴'; }
+.rank-caption { margin-top: var(--space-3); text-transform: none; }

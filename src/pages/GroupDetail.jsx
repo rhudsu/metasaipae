@@ -7,7 +7,7 @@ import { checkinMap } from '../lib/analysis'
 import { typeOf } from '../lib/goalTypes'
 import { goalPeriod, rangeStats, ratioMapOf } from '../lib/periods'
 import { challengeLabel, challengeOf } from '../lib/rules'
-import { shortDate, today } from '../lib/dates'
+import { addDays, shortDate, toKey, today } from '../lib/dates'
 import { useConfirm } from '../components/Confirm'
 import { DEMO } from '../lib/supabase'
 import Avatar from '../components/Avatar'
@@ -28,6 +28,8 @@ function challengeScore(goal, checkins, ch) {
   const weekly = typeOf(goal).period === 'week' ? Number(goal.target) : null
   return rangeStats(ratioMapOf(goal, map), { start: ch.start, end }, weekly, map)
 }
+
+const PERIOD_NAMES = { week: '7 dias', month: 'mês', quarter: '3 meses' }
 
 function Ranking({ rows, label }) {
   return (
@@ -85,8 +87,105 @@ export default function GroupDetail() {
 
   if (!data) return <Skeleton error={error} />
   const { group, goals, groupGoals, participations, checkins, admin, bans } = data
-  const challenges = groupGoals.filter((g) => g.ends_on)
-  const regular = groupGoals.filter((g) => !g.ends_on)
+  const ORDER = { active: 0, regular: 1, upcoming: 2, ended: 3 }
+  const items = groupGoals
+    .map((gg) => ({ gg, ch: challengeOf(gg) }))
+    .sort((a, b) => ORDER[a.ch?.status || 'regular'] - ORDER[b.ch?.status || 'regular'])
+  const current = items.filter((x) => x.ch?.status !== 'ended')
+  const ended = items.filter((x) => x.ch?.status === 'ended')
+
+  function card({ gg, ch }) {
+    const parts = participations.filter((g) => g.group_goal_id === gg.id)
+    const mine = parts.find((g) => g.user_id === user.id)
+    const rows = parts
+      .map((g) => {
+        const st = ch ? (ch.status === 'upcoming' ? null : challengeScore(g, checkins, ch)) : scoreOf(g, checkins, period)
+        return { profile: g.profiles, score: st ? st.pct : null, done: st?.done || 0, expected: st?.expected || 0, href: `/meta/${g.id}` }
+      })
+      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.done - a.done)
+    const winner = ch?.status === 'ended' && rows[0]?.done > 0 ? rows[0] : null
+    const from = ch ? gg.starts_on : toKey(addDays(today(), -13))
+    const to = ch ? gg.ends_on : toKey(today())
+    const photos = checkins
+      .filter((c) => c.photo_url && parts.some((p) => p.id === c.goal_id) && c.day >= from && c.day <= to)
+      .sort((a, b) => b.day.localeCompare(a.day))
+      .slice(0, 8)
+    const creator = group.members.find((m) => m.id === gg.created_by)
+    return (
+      <section key={gg.id} className={`card group-goal${ch ? ` challenge-card ${ch.status}` : ''}`} style={{ borderTopColor: gg.color }}>
+        <div className="group-goal-head">
+          <div>
+            <div className="goal-name">
+              {ch && <Trophy size={18} aria-hidden="true" />} {gg.title}
+            </div>
+            <div className="meta-badges">
+              {ch && <span className={`badge challenge ${ch.status}`}>{challengeLabel(ch)}</span>}
+              {gg.require_photo && (
+                <span className="badge with-icon">
+                  <Camera size={13} aria-hidden="true" /> com foto
+                </span>
+              )}
+            </div>
+            <div className="muted small">
+              {typeOf(gg).describe(gg)}
+              {ch && ` · ${shortDate(gg.starts_on)} a ${shortDate(gg.ends_on)}`} · por {creator?.name || 'alguém'} · {parts.length}{' '}
+              {parts.length === 1 ? 'participante' : 'participantes'}
+            </div>
+          </div>
+          {mine ? (
+            <Link className="btn" to={`/meta/${mine.id}`}>
+              Minha meta
+            </Link>
+          ) : ch?.status !== 'ended' ? (
+            <button className="btn primary" onClick={() => join(gg)}>
+              {ch ? 'Entrar' : 'Participar'}
+            </button>
+          ) : null}
+        </div>
+        {ch && (
+          <div className="ch-time" aria-label={`Dia ${ch.elapsed} de ${ch.total}`}>
+            <div className="bar">
+              <div style={{ width: `${(ch.elapsed / ch.total) * 100}%`, background: gg.color }} />
+            </div>
+            <span className="muted small">
+              dia {ch.elapsed}/{ch.total}
+            </span>
+          </div>
+        )}
+        {winner && (
+          <div className="winner">
+            <Crown size={20} aria-hidden="true" />
+            <Avatar profile={winner.profile} size={30} />
+            <div>
+              <b>{winner.profile.name} venceu!</b>
+              <div className="muted small">
+                {winner.done} de {winner.expected} dias cumpridos
+              </div>
+            </div>
+          </div>
+        )}
+        {photos.length > 0 && (
+          <div className="photo-wall" aria-label="Fotos recentes">
+            {photos.map((c) => {
+              const who = parts.find((p) => p.id === c.goal_id)?.profiles
+              return (
+                <figure key={`${c.goal_id}-${c.day}`}>
+                  <img src={c.photo_url} alt={`Foto de ${who?.name} em ${shortDate(c.day)}`} loading="lazy" />
+                  <figcaption>{who?.name?.split(' ')[0]} · {shortDate(c.day)}</figcaption>
+                </figure>
+              )
+            })}
+          </div>
+        )}
+        {rows.length > 0 && (
+          <>
+            <div className="muted small rank-caption">{ch ? 'Ranking do desafio' : `Ranking · ${PERIOD_NAMES[period]}`}</div>
+            <Ranking rows={rows} label={(r) => (r.score == null ? 'ainda não começou' : `${r.done} de ${r.expected} ${r.expected === 1 ? 'dia' : 'dias'}`)} />
+          </>
+        )}
+      </section>
+    )
+  }
 
   const ranking = group.members
     .map((m) => {
@@ -235,143 +334,23 @@ export default function GroupDetail() {
       {error && <div className="error">{error}</div>}
 
       <div className="section-row">
-        <h3 className="section-title">Desafios</h3>
-        <Link className="btn" to={`/grupo/${group.id}/nova-meta?desafio=1`}>
-          <Trophy size={18} aria-hidden="true" /> Desafiar
-        </Link>
-      </div>
-      {challenges.length === 0 && (
-        <div className="card empty muted">Nenhum desafio ainda. Lance um de 7 dias e veja quem aguenta até o fim.</div>
-      )}
-      {challenges
-        .map((gg) => ({ gg, ch: challengeOf(gg) }))
-        .sort((a, b) => ['active', 'upcoming', 'ended'].indexOf(a.ch.status) - ['active', 'upcoming', 'ended'].indexOf(b.ch.status))
-        .map(({ gg, ch }) => {
-          const parts = participations.filter((g) => g.group_goal_id === gg.id)
-          const mine = parts.find((g) => g.user_id === user.id)
-          const rows = parts
-            .map((g) => {
-              const st = ch.status === 'upcoming' ? null : challengeScore(g, checkins, ch)
-              return { profile: g.profiles, score: st ? st.pct : null, done: st?.done || 0, expected: st?.expected || 0, href: `/meta/${g.id}` }
-            })
-            .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.done - a.done)
-          const winner = ch.status === 'ended' && rows[0]?.done > 0 ? rows[0] : null
-          const startKey = gg.starts_on
-          const photos = checkins
-            .filter((c) => c.photo_url && parts.some((p) => p.id === c.goal_id) && c.day >= startKey && c.day <= gg.ends_on)
-            .sort((a, b) => b.day.localeCompare(a.day))
-            .slice(0, 8)
-          const creator = group.members.find((m) => m.id === gg.created_by)
-          return (
-            <section key={gg.id} className={`card group-goal challenge-card ${ch.status}`} style={{ borderTopColor: gg.color }}>
-              <div className="group-goal-head">
-                <div>
-                  <div className="goal-name">
-                    <Trophy size={18} aria-hidden="true" /> {gg.title}
-                  </div>
-                  <div className="meta-badges">
-                    <span className={`badge challenge ${ch.status}`}>{challengeLabel(ch)}</span>
-                    {gg.require_photo && (
-                      <span className="badge with-icon">
-                        <Camera size={13} aria-hidden="true" /> com foto
-                      </span>
-                    )}
-                  </div>
-                  <div className="muted small">
-                    {typeOf(gg).describe(gg)} · {shortDate(gg.starts_on)} a {shortDate(gg.ends_on)} · por {creator?.name || 'alguém'}
-                  </div>
-                </div>
-                {mine ? (
-                  <Link className="btn" to={`/meta/${mine.id}`}>
-                    Minha meta
-                  </Link>
-                ) : ch.status !== 'ended' ? (
-                  <button className="btn primary" onClick={() => join(gg)}>
-                    Entrar
-                  </button>
-                ) : null}
-              </div>
-              <div className="ch-time" aria-label={`Dia ${ch.elapsed} de ${ch.total}`}>
-                <div className="bar">
-                  <div style={{ width: `${(ch.elapsed / ch.total) * 100}%`, background: gg.color }} />
-                </div>
-                <span className="muted small">
-                  dia {ch.elapsed}/{ch.total}
-                </span>
-              </div>
-              {winner && (
-                <div className="winner">
-                  <Crown size={20} aria-hidden="true" />
-                  <Avatar profile={winner.profile} size={30} />
-                  <div>
-                    <b>{winner.profile.name} venceu!</b>
-                    <div className="muted small">
-                      {winner.done} de {winner.expected} dias cumpridos
-                    </div>
-                  </div>
-                </div>
-              )}
-              {photos.length > 0 && (
-                <div className="photo-wall" aria-label="Fotos do desafio">
-                  {photos.map((c) => {
-                    const who = parts.find((p) => p.id === c.goal_id)?.profiles
-                    return (
-                      <figure key={`${c.goal_id}-${c.day}`}>
-                        <img src={c.photo_url} alt={`Foto de ${who?.name} em ${shortDate(c.day)}`} loading="lazy" />
-                        <figcaption>{who?.name?.split(' ')[0]} · {shortDate(c.day)}</figcaption>
-                      </figure>
-                    )
-                  })}
-                </div>
-              )}
-              {rows.length > 0 && <Ranking rows={rows} label={(r) => (r.score == null ? 'ainda não começou' : `${r.done} de ${r.expected} ${r.expected === 1 ? 'dia' : 'dias'}`)} />}
-            </section>
-          )
-        })}
-
-      <div className="section-row">
         <h3 className="section-title">Metas do grupo</h3>
         <Link className="btn" to={`/grupo/${group.id}/nova-meta`}>
           <Plus size={18} aria-hidden="true" /> Nova
         </Link>
       </div>
-      {regular.length === 0 && (
-        <div className="card empty muted">Nenhuma meta do grupo ainda. Crie uma e todos podem aceitar.</div>
+      {groupGoals.length === 0 && (
+        <div className="card empty muted">Nenhuma meta ainda. Crie uma: pode ser um hábito sem fim ou um desafio com prazo e vencedor.</div>
       )}
-      {regular.map((gg) => {
-        const parts = participations.filter((g) => g.group_goal_id === gg.id)
-        const mine = parts.find((g) => g.user_id === user.id)
-        const rows = parts
-          .map((g) => {
-            const st = scoreOf(g, checkins, period)
-            return { profile: g.profiles, score: st.pct, done: st.done, expected: st.expected, href: `/meta/${g.id}` }
-          })
-          .sort((a, b) => b.score - a.score)
-        const creator = group.members.find((m) => m.id === gg.created_by)
-        return (
-          <section key={gg.id} className="card group-goal" style={{ borderTopColor: gg.color }}>
-            <div className="group-goal-head">
-              <div>
-                <div className="goal-name">{gg.title}</div>
-                <div className="muted small">
-                  {typeOf(gg).describe(gg)} · proposta por {creator?.name || 'alguém'} · {parts.length}{' '}
-                  {parts.length === 1 ? 'participante' : 'participantes'}
-                </div>
-              </div>
-              {mine ? (
-                <Link className="btn" to={`/meta/${mine.id}`}>
-                  Minha meta
-                </Link>
-              ) : (
-                <button className="btn primary" onClick={() => join(gg)}>
-                  Participar
-                </button>
-              )}
-            </div>
-            {rows.length > 0 && <Ranking rows={rows} label={(r) => `${r.done} de ${r.expected} ${r.expected === 1 ? "dia" : "dias"}`} />}
-          </section>
-        )
-      })}
+      {current.map(card)}
+      {ended.length > 0 && (
+        <details className="ended-list">
+          <summary>
+            <span>Desafios encerrados ({ended.length})</span>
+          </summary>
+          {ended.map(card)}
+        </details>
+      )}
 
       <div className="section-row">
         <h3 className="section-title">Ranking geral</h3>

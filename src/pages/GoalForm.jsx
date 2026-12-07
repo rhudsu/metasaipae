@@ -1,6 +1,7 @@
 import Skeleton from '../components/Skeleton'
 import { useConfirm } from '../components/Confirm'
 import BackButton from '../components/BackButton'
+import { Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
@@ -84,7 +85,7 @@ export default function GoalForm() {
       <header className="page-head">
         <BackButton />
         <div className="grow">
-          <h1>{id ? 'Editar meta' : groupId ? (challenge ? 'Novo desafio' : 'Nova meta do grupo') : 'Nova meta'}</h1>
+          <h1>{id ? 'Editar meta' : groupId ? 'Nova meta do grupo' : 'Nova meta'}</h1>
           {groupId && (
             <p className="muted small">
               Todo mundo de {groupName || 'grupo'} recebe o convite. Você já entra participando.
@@ -98,6 +99,47 @@ export default function GoalForm() {
         Nome
         <input required value={goal.title} onChange={set('title')} placeholder="Ex.: Academia, Água, Leitura" />
       </label>
+
+      {groupId && (
+        <>
+          <div className="label" id="modo-grupo-label">Formato</div>
+          <div className="chip-grid two" role="group" aria-labelledby="modo-grupo-label">
+            <button type="button" className={!challenge ? 'on' : ''} aria-pressed={!challenge} onClick={() => setChallenge(false)}>
+              Hábito contínuo
+            </button>
+            <button type="button" className={challenge ? 'on' : ''} aria-pressed={challenge} onClick={() => setChallenge(true)}>
+              <Trophy size={16} aria-hidden="true" /> Desafio
+            </button>
+          </div>
+          <div className="muted small">
+            {challenge ? 'Tem começo e fim. Ranking só do período e vencedor no final.' : 'Sem data para acabar. Cada um segue no seu ritmo, com ranking por período.'}
+          </div>
+          {challenge && (
+            <div className="challenge-fields">
+              <div className="label" id="dur-label">Duração</div>
+              <div className="chip-grid" role="group" aria-labelledby="dur-label">
+                {DURATIONS.map((n) => (
+                  <button type="button" key={n} className={days === n ? 'on' : ''} aria-pressed={days === n} onClick={() => setDays(n)}>
+                    {n}d
+                  </button>
+                ))}
+              </div>
+              <div className="label" id="start-label">Começa</div>
+              <div className="chip-grid three" role="group" aria-labelledby="start-label">
+                {STARTS().map((o) => (
+                  <button type="button" key={o.key} className={startsOn === o.key ? 'on' : ''} aria-pressed={startsOn === o.key} onClick={() => setStartsOn(o.key)}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <div className="muted small">
+                De {shortDate(startsOn)} a {shortDate(toKey(addDays(fromKey(startsOn), days - 1)))}. Dá para entrar até o último dia.
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
 
       <div className="label" id="tipo-label">Tipo</div>
       <div className="type-grid" role="group" aria-labelledby="tipo-label">
@@ -176,40 +218,6 @@ export default function GoalForm() {
             Exigir foto <small className="muted">O dia só conta com foto</small>
           </span>
         </label>
-      )}
-
-      {groupId && (
-        <>
-          <label className="switch">
-            <input type="checkbox" checked={challenge} onChange={(e) => setChallenge(e.target.checked)} />
-            <span>
-              Desafio com prazo <small className="muted">Início, fim, ranking e vencedor</small>
-            </span>
-          </label>
-          {challenge && (
-            <div className="challenge-fields">
-              <div className="label" id="dur-label">Duração</div>
-              <div className="chip-grid" role="group" aria-labelledby="dur-label">
-                {DURATIONS.map((n) => (
-                  <button type="button" key={n} className={days === n ? 'on' : ''} aria-pressed={days === n} onClick={() => setDays(n)}>
-                    {n}d
-                  </button>
-                ))}
-              </div>
-              <div className="label" id="start-label">Começa</div>
-              <div className="chip-grid three" role="group" aria-labelledby="start-label">
-                {STARTS().map((o) => (
-                  <button type="button" key={o.key} className={startsOn === o.key ? 'on' : ''} aria-pressed={startsOn === o.key} onClick={() => setStartsOn(o.key)}>
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <div className="muted small">
-                De {shortDate(startsOn)} a {shortDate(toKey(addDays(fromKey(startsOn), days - 1)))}. Dá para entrar até o último dia.
-              </div>
-            </div>
-          )}
-        </>
       )}
 
       {!groupId && (
