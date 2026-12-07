@@ -156,7 +156,7 @@ export async function joinGroup(code) {
 export async function getFeed({ userId, limit = 30 } = {}) {
   let q = supabase
     .from('posts')
-    .select('*, profiles(id, name, avatar_url), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles(id, name, avatar_url)), post_reactions(user_id, emoji)')
+    .select('*, profiles!posts_user_id_fkey(id, name, avatar_url), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)), post_reactions(user_id, emoji)')
     .order('created_at', { ascending: false })
     .limit(limit)
   if (userId) q = q.eq('user_id', userId)
@@ -179,7 +179,7 @@ export async function createPost({ userId, goalId, text, file, imageUrl = null }
 
 export async function addComment(postId, userId, text) {
   return check(
-    await supabase.from('post_comments').insert({ post_id: postId, user_id: userId, text }).select('id, text, created_at, user_id, profiles(id, name, avatar_url)').single()
+    await supabase.from('post_comments').insert({ post_id: postId, user_id: userId, text }).select('id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)').single()
   )
 }
 
@@ -228,7 +228,7 @@ export async function getGroupGoals(groupId) {
 }
 
 export async function getPendingGroupGoals(userId) {
-  const all = check(await supabase.from('group_goals').select('*, groups(name, allow_backfill), profiles(name)'))
+  const all = check(await supabase.from('group_goals').select('*, groups(name, allow_backfill), profiles!group_goals_created_by_fkey(name)'))
   const mine = check(await supabase.from('goals').select('group_goal_id').eq('user_id', userId).not('group_goal_id', 'is', null))
   const declined = check(await supabase.from('group_goal_declines').select('group_goal_id').eq('user_id', userId))
   const skip = new Set([...mine, ...declined].map((x) => x.group_goal_id))
