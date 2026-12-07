@@ -1,13 +1,19 @@
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
+import { cropToCanvas } from './image'
 
-export const DEMO_KEY = 'metas-demo-v8'
+export const DEMO_KEY = 'metas-demo-v10'
 const KEY = DEMO_KEY
 const ME = 'me'
 
 function photo(emoji, a, b) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="800" height="520" fill="url(#g)"/><text x="400" y="320" font-size="200" text-anchor="middle">${emoji}</text></svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+function cover() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F97316"/><stop offset="1" stop-color="#7c2d12"/></linearGradient></defs><rect width="960" height="540" fill="url(#g)"/><text x="480" y="330" font-size="190" text-anchor="middle">🏋️‍♂️🏃‍♀️💧</text></svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
@@ -88,12 +94,26 @@ function seed() {
     { id: 'p3', user_id: 'carla', goal_id: 'g9', text: 'Treino de perna pago 🦵', image_url: photo('🏋️', '#1f6f3f', '#39d353'), created_at: ago(20) },
     { id: 'p4', user_id: ME, goal_id: 'g3', text: 'Terminei o livro!', image_url: photo('📚', '#6e40c9', '#d2a8ff'), created_at: ago(30) },
   ]
+  const outsiders = [
+    { id: 'duda', name: 'Duda Ramos', avatar_url: null, bio: 'Yoga todo dia' },
+    { id: 'edu', name: 'Edu Martins', avatar_url: null, bio: 'Lendo 1 livro por mês' },
+    { id: 'fabi', name: 'Fabi Costa', avatar_url: null, bio: null },
+  ]
+  goals.push(g('g22', 'edu', 'Leitura', 'count', 15, '#d2a8ff', { unit: 'páginas' }))
+  for (let i = 30; i >= 0; i--) if (i % 4) checkins.push({ goal_id: 'g22', user_id: 'edu', day: toKey(addDays(today(), -i)), value: 15 + (i % 3) * 5, note: null, photo_url: null })
+  posts.push({ id: 'p5', user_id: 'edu', goal_id: 'g22', text: 'Terminei "O Hobbit" hoje 📖', image_url: photo('📖', '#6e40c9', '#1f2937'), created_at: ago(5) })
+  posts.push({ id: 'p6', user_id: 'duda', goal_id: null, text: 'Ninguém aqui vê isso sem seguir de volta', image_url: null, created_at: ago(3) })
   return {
-    profiles,
+    profiles: [...profiles, ...outsiders],
+    follows: [
+      { follower_id: 'duda', followee_id: ME, created_at: ago(6) },
+      { follower_id: ME, followee_id: 'edu', created_at: ago(200) },
+      { follower_id: 'edu', followee_id: ME, created_at: ago(190) },
+    ],
     goals,
     checkins,
     posts,
-    groups: [{ id: 'grp1', name: 'Galera do Shape', invite_code: 'demo1234', owner_id: 'ana', allow_backfill: true, allow_yesterday: true, ranking_all_goals: true, created_at: start }],
+    groups: [{ id: 'grp1', name: 'Galera do Shape', invite_code: 'demo1234', owner_id: 'ana', allow_backfill: true, allow_yesterday: true, ranking_all_goals: true, cover_url: cover(), created_at: start }],
     members: profiles.map((p) => ({ group_id: 'grp1', user_id: p.id, joined_at: start, role: p.id === 'ana' || p.id === ME ? 'admin' : 'member' })),
     bans: [],
     invalidations: [{ goal_id: 'g16', day: toKey(addDays(today(), -2)), invalidated_by: 'ana', reason: 'A foto é do treino de ontem, não deste dia.', created_at: ago(30) }],
@@ -144,9 +164,16 @@ function save() {
 const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 60))
 const uid = () => Math.random().toString(36).slice(2, 10)
 const prof = (id) => db.profiles.find((p) => p.id === id)
-const visible = (g) => g && (g.user_id === ME || !g.is_hidden)
+const follows = (a, b) => db.follows.some((f) => f.follower_id === a && f.followee_id === b)
+const sameGroup = (u) => db.members.some((m) => m.user_id === ME && db.members.some((o) => o.group_id === m.group_id && o.user_id === u))
+const canSee = (u) => u === ME || sameGroup(u) || (follows(ME, u) && follows(u, ME))
+const visible = (g) => g && (g.user_id === ME || (!g.is_hidden && canSee(g.user_id)))
 
-export const getProfile = (id) => wait(prof(id))
+export function getProfile(id) {
+  const p = prof(id)
+  if (!p) return Promise.reject(new Error('Pessoa não encontrada'))
+  return wait(canSee(id) || follows(ME, id) || follows(id, ME) ? p : { id: p.id, name: p.name, avatar_url: p.avatar_url, limited: true })
+}
 
 export async function updateProfile(id, fields) {
   Object.assign(prof(id), fields)
@@ -273,6 +300,8 @@ export async function getGroup(id) {
   return wait({ ...g, members: db.members.filter((m) => m.group_id === id).map((m) => ({ ...prof(m.user_id), role: m.role })) })
 }
 
+export const uploadCover = async (userId, file) => (await cropToCanvas(file, 900, 16 / 9)).toDataURL('image/jpeg', 0.75)
+
 export async function updateGroup(id, fields) {
   Object.assign(db.groups.find((g) => g.id === id), fields)
   save()
@@ -335,7 +364,7 @@ export async function joinGroup(code) {
 
 export function getFeed({ userId, limit = 30 } = {}) {
   const rows = db.posts
-    .filter((p) => (!userId || p.user_id === userId) && (!p.goal_id || visible(db.goals.find((g) => g.id === p.goal_id))))
+    .filter((p) => (!userId || p.user_id === userId) && canSee(p.user_id) && (!p.goal_id || visible(db.goals.find((g) => g.id === p.goal_id))))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, limit)
     .map((p) => {
@@ -493,3 +522,36 @@ export async function deleteStep(id) {
   db.steps = db.steps.filter((s) => s.id !== id)
   save()
 }
+
+export function searchPeople(q) {
+  const t = q.trim().toLowerCase()
+  if (t.length < 2) return wait([])
+  return wait(db.profiles.filter((p) => p.id !== ME && p.name.toLowerCase().includes(t)).map(({ id, name, avatar_url }) => ({ id, name, avatar_url })))
+}
+
+export function getRelations(userId) {
+  const people = {}
+  for (const f of db.follows) {
+    if (f.follower_id !== userId && f.followee_id !== userId) continue
+    const mine = f.follower_id === userId
+    const id = mine ? f.followee_id : f.follower_id
+    const p = prof(id)
+    people[id] ||= { id, name: p?.name || 'Alguém', avatar_url: p?.avatar_url || null, iFollow: false, followsMe: false, since: f.created_at }
+    if (mine) people[id].iFollow = true
+    else people[id].followsMe = true
+  }
+  return wait(people)
+}
+
+export async function follow(userId, otherId) {
+  if (!follows(userId, otherId)) db.follows.push({ follower_id: userId, followee_id: otherId, created_at: new Date().toISOString() })
+  save()
+}
+
+export async function unfollow(userId, otherId) {
+  db.follows = db.follows.filter((f) => !(f.follower_id === userId && f.followee_id === otherId))
+  save()
+}
+
+export const getFollowCounts = (u) =>
+  wait({ followers: db.follows.filter((f) => f.followee_id === u).length, following: db.follows.filter((f) => f.follower_id === u).length })

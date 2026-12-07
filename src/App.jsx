@@ -14,6 +14,7 @@ import Invite from './pages/Invite'
 import Profile from './pages/Profile'
 import ProjectForm from './pages/ProjectForm'
 import ProjectDetail from './pages/ProjectDetail'
+import People from './pages/People'
 import InstallApp from './components/InstallApp'
 
 const PENDING_INVITE = 'convite-pendente'
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="/projeto/:id" element={<ProjectDetail />} />
           <Route path="/projeto/:id/editar" element={<ProjectForm key="editar" />} />
           <Route path="/feed" element={<Feed />} />
+          <Route path="/pessoas" element={<People />} />
           <Route path="/grupos" element={<Groups />} />
           <Route path="/grupo/:id" element={<GroupDetail />} />
           <Route path="/grupo/:groupId/nova-meta" element={<GoalForm key={`grupo${location.search}`} />} />

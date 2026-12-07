@@ -8,6 +8,7 @@ import { addComment, deleteComment, setReaction } from '../lib/api'
 import { timeAgo } from '../lib/dates'
 import Avatar from './Avatar'
 import GoalChip from './GoalChip'
+import PhotoViewer from './PhotoViewer'
 
 const EMOJIS = ['🔥', '💪', '👏', '😂', '❤️']
 
@@ -19,6 +20,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
     [...(post.post_comments || [])].sort((a, b) => a.created_at.localeCompare(b.created_at))
   )
   const [open, setOpen] = useState(false)
+  const [viewing, setViewing] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -59,7 +61,6 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
     setComments(comments.filter((c) => c.id !== id))
   }
 
-  const shown = open ? comments : comments.slice(-2)
 
   return (
     <article className="card post">
@@ -76,7 +77,12 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         )}
       </header>
       {post.text && <p>{post.text}</p>}
-      {post.image_url && <img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${post.text}` : `Foto de ${post.profiles.name}`} loading="lazy" />}
+      {post.image_url && (
+        <button type="button" className="post-img-btn" onClick={() => setViewing(true)} aria-label="Abrir foto em tela cheia">
+          <img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${post.text}` : `Foto de ${post.profiles.name}`} loading="lazy" />
+        </button>
+      )}
+      <PhotoViewer src={viewing ? post.image_url : null} alt={post.text || `Foto de ${post.profiles.name}`} onClose={() => setViewing(false)} />
       {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
       <div className="reactions" role="group" aria-label="Reações">
@@ -93,18 +99,18 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         <button type="button" className="react comment-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <MessageCircle size={16} aria-hidden="true" />
           <span className="react-n">{comments.length || ''}</span>
-          <span className="sr-only">comentários</span>
+          <span className="sr-only">{open ? 'Esconder comentários' : 'Abrir comentários'}</span>
         </button>
       </div>
 
-      {comments.length > 2 && !open && (
-        <button type="button" className="link-btn small" onClick={() => setOpen(true)}>
-          Ver os {comments.length} comentários
+      {comments.length > 0 && (
+        <button type="button" className="link-btn small comments-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Esconder comentários' : comments.length === 1 ? 'Ver 1 comentário' : `Ver os ${comments.length} comentários`}
         </button>
       )}
-      {shown.length > 0 && (
+      {open && comments.length > 0 && (
         <ul className="comments">
-          {shown.map((c) => (
+          {comments.map((c) => (
             <li key={c.id}>
               <Avatar profile={c.profiles} size={26} />
               <div className="comment-body">
@@ -120,12 +126,14 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           ))}
         </ul>
       )}
-      <form className="comment-form" onSubmit={send}>
-        <input aria-label="Escreva um comentário" placeholder="Comentar…" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="icon-btn send" disabled={busy || !text.trim()} aria-label="Enviar comentário">
-          <Send size={18} />
-        </button>
-      </form>
+      {open && (
+        <form className="comment-form" onSubmit={send}>
+          <input autoFocus={comments.length === 0} aria-label="Escreva um comentário" placeholder="Comentar…" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="icon-btn send" disabled={busy || !text.trim()} aria-label="Enviar comentário">
+            <Send size={18} />
+          </button>
+        </form>
+      )}
       {error && <div className="error">{error}</div>}
       <BottomSheet open={menu} onClose={() => { setMenu(false); setConfirmDel(false) }} title={confirmDel ? 'Apagar este post?' : 'Opções do post'}>
         {confirmDel ? (

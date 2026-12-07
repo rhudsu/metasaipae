@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
+import { cropToCanvas } from './image'
 
 function check({ data, error }) {
   if (error) throw error
@@ -9,7 +10,11 @@ function check({ data, error }) {
 }
 
 export async function getProfile(id) {
-  return check(await supabase.from('profiles').select('*').eq('id', id).single())
+  const { data } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle()
+  if (data) return data
+  const rows = check(await supabase.rpc('public_profile', { u: id }))
+  if (!rows?.length) throw new Error('Pessoa não encontrada')
+  return { ...rows[0], limited: true }
 }
 
 export async function updateProfile(id, fields) {
@@ -142,6 +147,14 @@ export async function getGroup(id) {
     await supabase.from('group_members').select('joined_at, role, profiles(*)').eq('group_id', id).order('joined_at')
   )
   return { ...group, members: members.map((m) => ({ ...m.profiles, role: m.role })) }
+}
+
+export async function uploadCover(userId, file) {
+  const canvas = await cropToCanvas(file, 1280, 16 / 9)
+  const blob = await new Promise((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error('Falha ao processar a foto'))), 'image/jpeg', 0.82))
+  const path = `${userId}/capa-${Date.now()}.jpg`
+  check(await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' }))
+  return supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
 }
 
 export async function updateGroup(id, fields) {
@@ -330,4 +343,44 @@ export async function updateStep(id, fields) {
 
 export async function deleteStep(id) {
   return check(await supabase.from('project_steps').delete().eq('id', id))
+}
+
+export async function searchPeople(q) {
+  return check(await supabase.rpc('search_profiles', { q }))
+}
+
+export async function getRelations(userId) {
+  const rows = check(
+    await supabase
+      .from('follows')
+      .select('follower_id, followee_id, created_at, follower:profiles!follows_follower_id_fkey(id, name, avatar_url), followee:profiles!follows_followee_id_fkey(id, name, avatar_url)')
+      .or(`follower_id.eq.${userId},followee_id.eq.${userId}`)
+  )
+  return relationsOf(userId, rows)
+}
+
+export function relationsOf(userId, rows) {
+  const people = {}
+  for (const r of rows) {
+    const mine = r.follower_id === userId
+    const other = mine ? r.followee : r.follower
+    const id = mine ? r.followee_id : r.follower_id
+    people[id] ||= { id, name: other?.name || 'Alguém', avatar_url: other?.avatar_url || null, iFollow: false, followsMe: false, since: r.created_at }
+    if (mine) people[id].iFollow = true
+    else people[id].followsMe = true
+  }
+  return people
+}
+
+export async function follow(userId, otherId) {
+  return check(await supabase.from('follows').insert({ follower_id: userId, followee_id: otherId }))
+}
+
+export async function unfollow(userId, otherId) {
+  return check(await supabase.from('follows').delete().eq('follower_id', userId).eq('followee_id', otherId))
+}
+
+export async function getFollowCounts(userId) {
+  const rows = check(await supabase.rpc('follow_counts', { u: userId }))
+  return rows?.[0] || { followers: 0, following: 0 }
 }

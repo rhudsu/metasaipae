@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { deletePost, getCheckins, getFeed, getGoals, getProfile, getProjects, updateProfile, uploadPhoto } from '../lib/api'
+import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile, getProjects, getRelations, updateProfile, uploadPhoto } from '../lib/api'
+import FollowButton from '../components/FollowButton'
 import ProjectCard from '../components/ProjectCard'
 import { Camera } from 'lucide-react'
 import Avatar from '../components/Avatar'
@@ -26,9 +27,10 @@ export default function Profile() {
 
   useEffect(() => {
     setData(null)
-    Promise.all([getProfile(id), getGoals(id), getCheckins({ userId: id }), getFeed({ userId: id }), getProjects(id).catch(() => [])])
-      .then(([profile, goals, checkins, posts, projects]) => {
-        setData({ profile, goals, checkins, posts, projects })
+    Promise.all([getProfile(id), getGoals(id), getCheckins({ userId: id }), getFeed({ userId: id }), getProjects(id).catch(() => []), getFollowCounts(id).catch(() => null), getRelations(user.id).catch(() => ({}))])
+      .then(([profile, goals, checkins, posts, projects, counts, rels]) => {
+        const rel = { id, name: profile.name, iFollow: false, followsMe: false, ...rels[id] }
+        setData({ profile, goals, checkins, posts, projects, counts, rel })
         setForm({ name: profile.name, bio: profile.bio || '' })
       })
       .catch((e) => setError(e.message))
@@ -36,7 +38,14 @@ export default function Profile() {
 
   if (!data) return <Skeleton error={error} />
 
-  const { profile, goals, checkins, posts, projects } = data
+  const { profile, goals, checkins, posts, projects, counts, rel } = data
+  const hidden = !isMe && !(rel.iFollow && rel.followsMe) && !goals.length && !posts.length && !projects.length
+
+  function relChanged(r) {
+    const d = r.iFollow ? 1 : -1
+    setData({ ...data, rel: r, counts: counts && { ...counts, followers: Number(counts.followers) + d } })
+    if (r.iFollow && r.followsMe) getGoals(id).then((g) => setData((x) => ({ ...x, goals: g }))).catch(() => {})
+  }
 
   async function save(e) {
     e.preventDefault()
@@ -108,6 +117,21 @@ export default function Profile() {
           <div>
             <h1>{profile.name}</h1>
             {profile.bio && <p className="muted">{profile.bio}</p>}
+            {counts && (
+              <Link to="/pessoas" className="follow-stats">
+                <span>
+                  <b>{counts.followers}</b> {Number(counts.followers) === 1 ? 'seguidor' : 'seguidores'}
+                </span>
+                <span>
+                  <b>{counts.following}</b> seguindo
+                </span>
+              </Link>
+            )}
+            {!isMe && (
+              <div className="row">
+                <FollowButton me={user.id} person={rel} onChange={relChanged} />
+              </div>
+            )}
             {isMe && (
               <div className="row">
                 <button className="btn" onClick={() => setEditing(true)}>
@@ -125,6 +149,14 @@ export default function Profile() {
       {error && <div className="error">{error}</div>}
       {isMe && <InstallApp variant="inline" />}
 
+      {hidden ? (
+        <div className="card empty muted limited-note">
+          {rel.iFollow
+            ? `Quando ${profile.name.split(' ')[0]} seguir você de volta, vocês veem as metas, os projetos e os posts um do outro.`
+            : `Siga ${profile.name.split(' ')[0]}. Quando um seguir o outro, vocês veem as metas, os projetos e os posts um do outro.`}
+        </div>
+      ) : (
+      <>
       <OverallCard title="Frequência geral" goals={goals} checkins={checkins} />
 
       <h3 className="section-title">Metas {isMe ? '' : 'visíveis'}</h3>
@@ -147,6 +179,8 @@ export default function Profile() {
       {posts.map((p) => (
         <PostCard key={p.id} post={p} checkins={checkins} canDelete={isMe} onDelete={remove} />
       ))}
+      </>
+      )}
     </>
   )
 }

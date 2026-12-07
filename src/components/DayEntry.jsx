@@ -22,6 +22,7 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
 
   const value = pendingValue != null ? pendingValue : type.input === 'toggle' ? (done ? 1 : slip ? -1 : 0) : entry?.value || 0
   const needsPhoto = goal.require_photo && value > 0 && !preview
+  const canShare = value > 0 && !goal.is_hidden
 
   function pick(e) {
     const f = e.target.files?.[0]
@@ -38,7 +39,8 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
     try {
       const photoUrl = file ? await uploadPhoto(userId, file) : preview
       await onSave(value, note.trim() || null, photoUrl || null)
-      if (file && share) await createPost({ userId, goalId: goal.id, text: note.trim() || `${goal.title} ✔`, imageUrl: photoUrl })
+      const changed = !!file || note.trim() !== (entry?.note || '') || !((entry?.value || 0) > 0) || entry?.auto
+      if (canShare && share && changed) await createPost({ userId, goalId: goal.id, text: note.trim() || `${goal.title} ✔`, imageUrl: file ? photoUrl : null })
     } catch (e) {
       setError(e.message)
       setBusy(false)
@@ -88,12 +90,6 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
           {goal.require_photo && !preview && <div className="muted small">Foto obrigatória para contar o dia.</div>}
           <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
           <input ref={galRef} type="file" accept="image/*" hidden onChange={pick} />
-          {file && (
-            <label className="switch small">
-              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-              <span>Postar a foto no feed</span>
-            </label>
-          )}
         </div>
       )}
 
@@ -106,6 +102,12 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
         onChange={(e) => setNote(e.target.value)}
         placeholder={value > 0 ? 'Como foi? (opcional)' : 'O que aconteceu? Anotar ajuda a entender o padrão'}
       />
+      {canShare && (
+        <label className="switch small">
+          <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+          <span>Postar no feed</span>
+        </label>
+      )}
       {error && <div className="error">{error}</div>}
       <div className="row">
         <button type="button" className="btn primary" disabled={busy} onClick={save}>

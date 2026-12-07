@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, Camera, Check, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
+import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
 import { useAuth } from '../auth'
-import { acceptGroupGoal, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
+import { acceptGroupGoal, uploadCover, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
 import { checkinMap } from '../lib/analysis'
 import { typeOf } from '../lib/goalTypes'
 import { goalPeriod, rangeStats, ratioMapOf } from '../lib/periods'
@@ -59,6 +59,7 @@ export default function GroupDetail() {
   const [data, setData] = useState(null)
   const [period, setPeriod] = useState('week')
   const [copied, setCopied] = useState(false)
+  const [coverBusy, setCoverBusy] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [managing, setManaging] = useState(null)
   const [newName, setNewName] = useState('')
@@ -156,6 +157,17 @@ export default function GroupDetail() {
     }
   }
 
+  async function changeCover(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setCoverBusy(true)
+    await act(async () => updateGroup(group.id, { cover_url: await uploadCover(user.id, f) }))
+    setCoverBusy(false)
+  }
+
+  const coverInput = admin && <input type="file" accept="image/*" className="sr-only" disabled={coverBusy} onChange={changeCover} aria-label="Trocar foto de capa do grupo" />
+
   return (
     <>
       <header className="page-head">
@@ -195,6 +207,24 @@ export default function GroupDetail() {
           </button>
         )}
       </header>
+      {group.cover_url ? (
+        <div className={`group-cover${coverBusy ? ' busy' : ''}`}>
+          <img src={group.cover_url} alt={`Capa do grupo ${group.name}`} />
+          {admin && (
+            <label className="cover-edit" title="Trocar capa">
+              <Camera size={18} aria-hidden="true" />
+              {coverInput}
+            </label>
+          )}
+        </div>
+      ) : (
+        admin && (
+          <label className={`cover-add${coverBusy ? ' busy' : ''}`}>
+            <ImagePlus size={18} aria-hidden="true" /> {coverBusy ? 'Enviando…' : 'Pôr foto de capa'}
+            {coverInput}
+          </label>
+        )
+      )}
       {error && <div className="error">{error}</div>}
 
       <div className="section-row">

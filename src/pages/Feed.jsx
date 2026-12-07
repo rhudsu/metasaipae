@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createPost, deletePost, getCheckinsForGoals, getFeed, getGoals } from '../lib/api'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import { Camera, ImagePlus, Plus, Send, X } from 'lucide-react'
+import { Camera, ImagePlus, Plus, Send, UserPlus, X } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import Avatar from '../components/Avatar'
 
@@ -66,6 +67,9 @@ export default function Feed() {
     <>
       <header className="page-head">
         <h1>Feed</h1>
+        <Link className="btn icon-only" to="/pessoas" aria-label="Buscar e seguir pessoas">
+          <UserPlus size={22} aria-hidden="true" />
+        </Link>
       </header>
 
       <button type="button" className="card compose-prompt" onClick={() => setComposing(true)}>

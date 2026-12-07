@@ -98,7 +98,7 @@ export default function Groups() {
 
       {groups?.map((g) => (
         <Link key={g.id} to={`/grupo/${g.id}`} className="card group-row">
-          <span className="group-avatar" style={{ background: colorOf(g.name) }} aria-hidden="true">
+          <span className={`group-avatar${g.cover_url ? ' has-cover' : ''}`} style={g.cover_url ? { backgroundImage: `url("${g.cover_url}")` } : { background: colorOf(g.name) }} aria-hidden="true">
             {g.name.trim()[0]?.toUpperCase()}
           </span>
           <span className="group-row-text">
