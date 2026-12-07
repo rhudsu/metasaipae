@@ -521,7 +521,20 @@ textarea { resize: vertical; }
 .post-goal-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2); }
 .post-goal-head b { font-family: var(--font-display); font-size: 1.15rem; display: inline-flex; align-items: center; gap: 6px; }
 
-.profile-head { display: flex; gap: var(--space-4); align-items: center; margin-bottom: var(--space-4); }
+.profile-head { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); margin-bottom: var(--space-4); }
+.profile-id { display: flex; align-items: center; gap: var(--space-4); }
+.profile-id h1 { line-height: 1.1; overflow-wrap: anywhere; }
+.profile-id .follow-stats { margin-top: 4px; }
+.profile-id.on-cover { position: relative; aspect-ratio: 16 / 9; align-items: flex-end; padding: var(--space-3); border-radius: var(--radius); overflow: hidden; background: var(--surface-2); color: #fff; }
+.profile-id.on-cover::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.25) 45%, transparent 70%); }
+.profile-id.on-cover > :not(.profile-cover-img) { position: relative; z-index: 2; }
+.profile-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-id.on-cover h1 { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.4); }
+.profile-id.on-cover .follow-stats, .profile-id.on-cover .follow-stats b { color: #fff; }
+.profile-id.on-cover .follow-stats { opacity: 0.92; }
+.profile-id.on-cover .avatar { box-shadow: 0 0 0 3px #fff; }
+.profile-bio { margin: 0; white-space: pre-line; }
+.profile-head > .btn { align-self: flex-start; }
 .profile-head .form { flex: 1; }
 
 .skel {
@@ -1139,14 +1152,16 @@ input[type='password']::-ms-reveal { display: none; }
 .medal-icon.tier-3 { background: rgba(250, 204, 21, 0.18); color: #eab308; border-color: #eab308; }
 .medals li { opacity: 0.6; }
 .medals li.earned { opacity: 1; }
-.featured-medal { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
-.featured-medal .medal-icon { width: 26px; height: 26px; border-width: 1.5px; }
+.medals li { position: relative; }
+.medals li.featured { box-shadow: inset 0 0 0 2px rgb(var(--primary-rgb) / 0.6); }
+.medal-flag { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.medals { padding-top: 8px; }
 .profile-cover { aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; margin-bottom: var(--space-3); background: var(--surface-2); }
 .profile-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.profile-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.88rem; color: var(--text-muted); margin: 4px 0; }
+.profile-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.88rem; color: var(--text-muted); margin: 0; }
 .profile-meta span, .profile-meta a { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
 .profile-meta a { color: var(--primary-text); text-decoration: none; overflow-wrap: anywhere; }
-.profile-focus { margin: 4px 0; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.profile-focus { margin: 0; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .edit-cover { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--text-muted); cursor: pointer; border: 1px dashed var(--border); }
 .edit-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .edit-cover .cover-edit { z-index: 1; }

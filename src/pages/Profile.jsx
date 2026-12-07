@@ -17,8 +17,8 @@ import { fail } from '../lib/notice'
 import { overlayFeed } from '../lib/pending'
 import { useOutbox } from '../lib/useOutbox'
 import Img from '../components/Img'
-import Medals, { MedalIcon } from '../components/Medals'
-import { findMedal, medalsOf, profileStats, TIERS } from '../lib/medals'
+import Medals from '../components/Medals'
+import { findMedal, medalsOf, profileStats } from '../lib/medals'
 
 export default function Profile() {
   const { id } = useParams()
@@ -77,63 +77,50 @@ export default function Profile() {
           <BackButton />
         </header>
       )}
-      {profile.cover_url && (
-        <div className="profile-cover">
-          <Img src={profile.cover_url} alt={`Capa de ${profile.name}`} />
-        </div>
-      )}
       <section className="profile-head">
-        <Avatar profile={profile} size={72} />
-        <div>
-          <h1>{profile.name}</h1>
-          {featured && (
-            <span className="featured-medal">
-              <MedalIcon medal={featured} size={14} /> {featured.title} · {TIERS[featured.tier - 1]}
-            </span>
-          )}
-          {profile.focus && (
-            <p className="profile-focus">
-              <Target size={15} aria-hidden="true" /> {profile.focus}
-            </p>
-          )}
-          {profile.bio && <p className="muted">{profile.bio}</p>}
-          {(profile.location || safeLink) && (
-            <div className="profile-meta">
-              {profile.location && (
+        <div className={`profile-id${profile.cover_url ? ' on-cover' : ''}`}>
+          {profile.cover_url && <Img className="profile-cover-img" src={profile.cover_url} alt={`Capa de ${profile.name}`} />}
+          <Avatar profile={profile} size={72} />
+          <div className="grow">
+            <h1>{profile.name}</h1>
+            {counts && (
+              <Link to="/pessoas" className="follow-stats">
                 <span>
-                  <MapPin size={14} aria-hidden="true" /> {profile.location}
+                  <b>{counts.followers}</b> {Number(counts.followers) === 1 ? 'seguidor' : 'seguidores'}
                 </span>
-              )}
-              {safeLink && (
-                <a href={safeLink} target="_blank" rel="noopener noreferrer nofollow">
-                  <Link2 size={14} aria-hidden="true" /> {safeLink.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
-                </a>
-              )}
-            </div>
-          )}
-          {counts && (
-            <Link to="/pessoas" className="follow-stats">
-              <span>
-                <b>{counts.followers}</b> {Number(counts.followers) === 1 ? 'seguidor' : 'seguidores'}
-              </span>
-              <span>
-                <b>{counts.following}</b> seguindo
-              </span>
-            </Link>
-          )}
-          {!isMe && (
-            <div className="row">
-              <FollowButton me={user.id} person={rel} onChange={relChanged} />
-            </div>
-          )}
-          {isMe && (
-            <div className="row">
-              <Link className="btn" to="/perfil/editar">
-                <Pencil size={16} aria-hidden="true" /> Editar perfil
+                <span>
+                  <b>{counts.following}</b> seguindo
+                </span>
               </Link>
-            </div>
-          )}
+            )}
+          </div>
         </div>
+        {profile.focus && (
+          <p className="profile-focus">
+            <Target size={15} aria-hidden="true" /> {profile.focus}
+          </p>
+        )}
+        {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+        {(profile.location || safeLink) && (
+          <div className="profile-meta">
+            {profile.location && (
+              <span>
+                <MapPin size={14} aria-hidden="true" /> {profile.location}
+              </span>
+            )}
+            {safeLink && (
+              <a href={safeLink} target="_blank" rel="noopener noreferrer nofollow">
+                <Link2 size={14} aria-hidden="true" /> {safeLink.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
+              </a>
+            )}
+          </div>
+        )}
+        {!isMe && <FollowButton me={user.id} person={rel} onChange={relChanged} />}
+        {isMe && (
+          <Link className="btn" to="/perfil/editar">
+            <Pencil size={16} aria-hidden="true" /> Editar perfil
+          </Link>
+        )}
       </section>
 
       {error && <div className="error">{error}</div>}
@@ -148,7 +135,7 @@ export default function Profile() {
       ) : (
       <>
       <OverallCard title="Frequência geral" goals={goals} checkins={checkins} />
-      <Medals medals={medals} />
+      <Medals medals={medals} featured={featured?.key} />
 
       <h3 className="section-title">Metas {isMe ? '' : 'visíveis'}</h3>
       {goals.length === 0 && <div className="card empty muted">Nenhuma meta {isMe ? 'ainda' : 'visível'}.</div>}

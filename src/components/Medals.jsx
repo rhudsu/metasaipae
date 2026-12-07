@@ -9,9 +9,9 @@ export function MedalIcon({ medal, size = 22 }) {
   )
 }
 
-export default function Medals({ medals }) {
+export default function Medals({ medals, featured }) {
   const earned = medals.filter((m) => m.tier > 0)
-  const sorted = [...earned.sort((a, b) => b.tier - a.tier), ...medals.filter((m) => m.tier === 0)]
+  const sorted = [...earned.sort((a, b) => (b.key === featured) - (a.key === featured) || b.tier - a.tier), ...medals.filter((m) => m.tier === 0)]
   return (
     <section className="card">
       <h3>
@@ -19,7 +19,8 @@ export default function Medals({ medals }) {
       </h3>
       <ul className="achievements medals">
         {sorted.map((m) => (
-          <li key={m.key} className={m.tier ? 'earned' : ''}>
+          <li key={m.key} className={`${m.tier ? 'earned' : ''}${m.key === featured ? ' featured' : ''}`}>
+            {m.key === featured && <span className="medal-flag">Destaque</span>}
             <MedalIcon medal={m} />
             <b>{m.title}</b>
             <span className="muted small">
