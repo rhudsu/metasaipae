@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile, getProjects, getRelations, updateProfile, uploadCanvas } from '../lib/api'
-import ImageCropper from '../components/ImageCropper'
+import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile, getProjects, getRelations } from '../lib/api'
 import FollowButton from '../components/FollowButton'
 import ProjectCard from '../components/ProjectCard'
-import { Camera, Settings } from 'lucide-react'
+import { Link2, MapPin, Pencil, Settings, Target } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import OverallCard from '../components/OverallCard'
 import GoalMiniCard from '../components/GoalMiniCard'
@@ -18,16 +17,15 @@ import Skeleton from '../components/Skeleton'
 import { fail } from '../lib/notice'
 import { overlayFeed } from '../lib/pending'
 import { useOutbox } from '../lib/useOutbox'
+import Img from '../components/Img'
+import Medals, { MedalIcon } from '../components/Medals'
+import { findMedal, medalsOf, profileStats, TIERS } from '../lib/medals'
 
 export default function Profile() {
   const { id } = useParams()
-  const { user, signOut, reloadProfile } = useAuth()
+  const { user, signOut, profile: myProfile } = useAuth()
   const [data, setData] = usePersisted(`profile:${id}`, null)
-  const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ name: '', bio: '' })
   const [error, setError] = useState('')
-  const [uploading, setUploading] = useState(false)
-  const [avatarFile, setAvatarFile] = useState(null)
   const isMe = id === user.id
   const confirm = useConfirm()
 
@@ -36,16 +34,19 @@ export default function Profile() {
       .then(([profile, goals, checkins, posts, projects, counts, rels]) => {
         const rel = { id, name: profile.name, iFollow: false, followsMe: false, ...rels[id] }
         setData({ profile, goals, checkins, posts, projects, counts, rel })
-        setForm({ name: profile.name, bio: profile.bio || '' })
       })
       .catch(quiet(setError, !!data))
   }, [id])
 
   useOutbox()
+  const medals = useMemo(() => (data ? medalsOf(profileStats(data)) : []), [data])
 
   if (!data) return <Skeleton error={error} />
 
-  const { profile, goals, checkins, posts, projects, counts, rel } = data
+  const { goals, checkins, posts, projects, counts, rel } = data
+  const profile = isMe && myProfile ? { ...data.profile, ...myProfile } : data.profile
+  const featured = findMedal(medals, profile.featured_badge)
+  const safeLink = /^https?:\/\//i.test(profile.link || '') ? profile.link : null
   const me = { id: user.id, name: data.profile.name, avatar_url: data.profile.avatar_url }
   const shownPosts = (overlayFeed(posts, isMe ? me : null) || []).filter((p) => p.user_id === id)
   const hidden = !isMe && !(rel.iFollow && rel.followsMe) && !goals.length && !posts.length && !projects.length
@@ -54,45 +55,6 @@ export default function Profile() {
     const d = r.iFollow ? 1 : -1
     setData({ ...data, rel: r, counts: counts && { ...counts, followers: Number(counts.followers) + d } })
     if (r.iFollow && r.followsMe) getGoals(id).then((g) => setData((x) => ({ ...x, goals: g }))).catch(() => {})
-  }
-
-  async function save(e) {
-    e.preventDefault()
-    try {
-      await updateProfile(user.id, form)
-      setData({ ...data, profile: { ...profile, ...form } })
-      setEditing(false)
-      reloadProfile()
-    } catch (err) {
-      fail(err, setError)
-    }
-  }
-
-  function changeAvatar(e) {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (f) setAvatarFile(f)
-  }
-
-  async function saveAvatar(canvas) {
-    setAvatarFile(null)
-    setUploading(true)
-    setError('')
-    try {
-      const avatar_url = await uploadCanvas(user.id, canvas, 'avatar')
-      await updateProfile(user.id, { avatar_url })
-      setData((d) => ({ ...d, profile: { ...d.profile, avatar_url } }))
-      reloadProfile()
-    } catch (err) {
-      fail(err, setError)
-    }
-    setUploading(false)
-  }
-
-  async function removeAvatar() {
-    await updateProfile(user.id, { avatar_url: null })
-    setData({ ...data, profile: { ...profile, avatar_url: null } })
-    reloadProfile()
   }
 
   async function remove(postId) {
@@ -117,61 +79,66 @@ export default function Profile() {
           <BackButton />
         </header>
       )}
-      <ImageCropper file={avatarFile} aspect={1} round outWidth={400} title="Foto de perfil" onCancel={() => setAvatarFile(null)} onDone={saveAvatar} />
+      {profile.cover_url && (
+        <div className="profile-cover">
+          <Img src={profile.cover_url} alt={`Capa de ${profile.name}`} />
+        </div>
+      )}
       <section className="profile-head">
-        {isMe ? (
-          <label className={`avatar-edit${uploading ? ' busy' : ''}`} title="Trocar foto de perfil">
-            <Avatar profile={profile} size={72} />
-            <span className="avatar-cam" aria-hidden="true">
-              <Camera size={16} />
+        <Avatar profile={profile} size={72} />
+        <div>
+          <h1>{profile.name}</h1>
+          {featured && (
+            <span className="featured-medal">
+              <MedalIcon medal={featured} size={14} /> {featured.title} · {TIERS[featured.tier - 1]}
             </span>
-            <input type="file" accept="image/*" className="sr-only" aria-label="Trocar foto de perfil" disabled={uploading} onChange={changeAvatar} />
-          </label>
-        ) : (
-          <Avatar profile={profile} size={72} />
-        )}
-        {editing ? (
-          <form className="form" onSubmit={save}>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-            <input placeholder="Bio curta" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
-            <button className="btn primary">Salvar</button>
-            {profile.avatar_url && (
-              <button type="button" className="btn ghost" onClick={removeAvatar}>
-                Remover foto de perfil
-              </button>
-            )}
-          </form>
-        ) : (
-          <div>
-            <h1>{profile.name}</h1>
-            {profile.bio && <p className="muted">{profile.bio}</p>}
-            {counts && (
-              <Link to="/pessoas" className="follow-stats">
+          )}
+          {profile.focus && (
+            <p className="profile-focus">
+              <Target size={15} aria-hidden="true" /> {profile.focus}
+            </p>
+          )}
+          {profile.bio && <p className="muted">{profile.bio}</p>}
+          {(profile.location || safeLink) && (
+            <div className="profile-meta">
+              {profile.location && (
                 <span>
-                  <b>{counts.followers}</b> {Number(counts.followers) === 1 ? 'seguidor' : 'seguidores'}
+                  <MapPin size={14} aria-hidden="true" /> {profile.location}
                 </span>
-                <span>
-                  <b>{counts.following}</b> seguindo
-                </span>
+              )}
+              {safeLink && (
+                <a href={safeLink} target="_blank" rel="noopener noreferrer nofollow">
+                  <Link2 size={14} aria-hidden="true" /> {safeLink.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
+                </a>
+              )}
+            </div>
+          )}
+          {counts && (
+            <Link to="/pessoas" className="follow-stats">
+              <span>
+                <b>{counts.followers}</b> {Number(counts.followers) === 1 ? 'seguidor' : 'seguidores'}
+              </span>
+              <span>
+                <b>{counts.following}</b> seguindo
+              </span>
+            </Link>
+          )}
+          {!isMe && (
+            <div className="row">
+              <FollowButton me={user.id} person={rel} onChange={relChanged} />
+            </div>
+          )}
+          {isMe && (
+            <div className="row">
+              <Link className="btn" to="/perfil/editar">
+                <Pencil size={16} aria-hidden="true" /> Editar perfil
               </Link>
-            )}
-            {!isMe && (
-              <div className="row">
-                <FollowButton me={user.id} person={rel} onChange={relChanged} />
-              </div>
-            )}
-            {isMe && (
-              <div className="row">
-                <button className="btn" onClick={() => setEditing(true)}>
-                  Editar perfil
-                </button>
-                <button className="btn" onClick={async () => (await confirm({ title: 'Sair da conta?', message: 'Para voltar, é só entrar com seu e-mail e senha.', confirmLabel: 'Sair' })) && signOut()}>
-                  Sair
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+              <button className="btn" onClick={async () => (await confirm({ title: 'Sair da conta?', message: 'Para voltar, é só entrar com seu e-mail e senha.', confirmLabel: 'Sair' })) && signOut()}>
+                Sair
+              </button>
+            </div>
+          )}
+        </div>
       </section>
 
       {error && <div className="error">{error}</div>}
@@ -186,6 +153,7 @@ export default function Profile() {
       ) : (
       <>
       <OverallCard title="Frequência geral" goals={goals} checkins={checkins} />
+      <Medals medals={medals} />
 
       <h3 className="section-title">Metas {isMe ? '' : 'visíveis'}</h3>
       {goals.length === 0 && <div className="card empty muted">Nenhuma meta {isMe ? 'ainda' : 'visível'}.</div>}

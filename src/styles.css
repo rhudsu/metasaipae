@@ -1130,3 +1130,29 @@ input[type='password']::-ms-reveal { display: none; }
 .settings-card .switch { display: flex; }
 :root[data-accent='alice']:not([data-theme='light']):not([data-theme='alice']) .switch input[type='checkbox']:checked::after { background: #0f172a; }
 .chip-grid.unit-grid { grid-template-columns: repeat(3, 1fr); }
+
+.medal-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-muted); border: 2px solid var(--border); }
+.medal-icon.tier-1 { background: rgba(205, 127, 50, 0.18); color: #cd7f32; border-color: #cd7f32; }
+.medal-icon.tier-2 { background: rgba(192, 199, 208, 0.18); color: #b8c2cc; border-color: #b8c2cc; }
+.medal-icon.tier-3 { background: rgba(250, 204, 21, 0.18); color: #eab308; border-color: #eab308; }
+.medals li { opacity: 0.6; }
+.medals li.earned { opacity: 1; }
+.featured-medal { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+.featured-medal .medal-icon { width: 26px; height: 26px; border-width: 1.5px; }
+.profile-cover { aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; margin-bottom: var(--space-3); background: var(--surface-2); }
+.profile-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.88rem; color: var(--text-muted); margin: 4px 0; }
+.profile-meta span, .profile-meta a { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
+.profile-meta a { color: var(--primary-text); text-decoration: none; overflow-wrap: anywhere; }
+.profile-focus { margin: 4px 0; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.edit-cover { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--text-muted); cursor: pointer; border: 1px dashed var(--border); }
+.edit-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.edit-cover .cover-edit { z-index: 1; }
+.edit-avatar { display: flex; align-items: center; gap: var(--space-4); margin-top: calc(-1 * var(--space-6)); padding-left: var(--space-3); position: relative; z-index: 2; }
+.edit-avatar .avatar { border: 3px solid var(--bg); }
+.char-count { align-self: flex-end; font-size: 0.75rem; color: var(--text-muted); font-weight: 400; }
+.badge-pick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.badge-pick button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; min-height: var(--touch); }
+.badge-pick button.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.badge-pick .medal-icon { width: 32px; height: 32px; }
+.form .edit-cover { display: grid; place-items: center; }

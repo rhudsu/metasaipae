@@ -4,7 +4,7 @@ import { fillCleanDays } from './avoid'
 import { queueable } from './outbox'
 import { overlayCheckins, overlaySteps } from './pending'
 
-export const DEMO_KEY = 'metas-demo-v10'
+export const DEMO_KEY = 'metas-demo-v11'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -34,7 +34,7 @@ function seed() {
   const s3 = toKey(addDays(today(), -4)), e3 = toKey(addDays(today(), 5)), c3 = addDays(today(), -4).toISOString()
   const s4 = toKey(addDays(today(), -12)), e4 = toKey(addDays(today(), -6)), c4 = addDays(today(), -12).toISOString()
   const profiles = [
-    { id: ME, name: 'Você', avatar_url: null, bio: 'Testando o app 💪' },
+    { id: ME, name: 'Você', avatar_url: null, bio: 'Testando o app 💪', focus: 'Correr minha primeira meia maratona', location: 'Belo Horizonte', link: null, featured_badge: 'streak' },
     { id: 'ana', name: 'Ana Souza', avatar_url: null, bio: 'Corrida e água' },
     { id: 'beto', name: 'Beto Lima', avatar_url: null, bio: 'Foco no shape' },
     { id: 'carla', name: 'Carla Dias', avatar_url: null, bio: null },

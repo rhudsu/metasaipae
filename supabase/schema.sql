@@ -589,3 +589,10 @@ create policy "comentar" on public.post_comments for insert with check (
   user_id = auth.uid() and can_see_post(post_id)
   and exists (select 1 from posts where posts.id = post_id and (posts.user_id = auth.uid() or pref_on(posts.user_id, 'allow_comments')))
 );
+
+-- Perfil com capa, foco, cidade, link e medalha em destaque (dez/2026)
+alter table public.profiles add column if not exists cover_url text;
+alter table public.profiles add column if not exists focus text check (char_length(focus) <= 80);
+alter table public.profiles add column if not exists location text check (char_length(location) <= 60);
+alter table public.profiles add column if not exists link text check (char_length(link) <= 200 and link ~* '^https?://');
+alter table public.profiles add column if not exists featured_badge text check (char_length(featured_badge) <= 30);

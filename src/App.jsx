@@ -19,6 +19,7 @@ import InstallApp from './components/InstallApp'
 import SyncStatus from './components/SyncStatus'
 import Toasts from './components/Toasts'
 import Settings from './pages/Settings'
+import ProfileEdit from './pages/ProfileEdit'
 
 const PENDING_INVITE = 'convite-pendente'
 
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/grupo/:id" element={<GroupDetail />} />
           <Route path="/grupo/:groupId/nova-meta" element={<GoalForm key={`grupo${location.search}`} />} />
           <Route path="/convite/:code" element={<Invite />} />
+          <Route path="/perfil/editar" element={<ProfileEdit />} />
           <Route path="/perfil/:id" element={<Profile />} />
           <Route path="/configuracoes" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" />} />
