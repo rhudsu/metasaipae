@@ -93,6 +93,15 @@ export default function Profile() {
                 </span>
               </Link>
             )}
+            <div className="profile-action">
+              {isMe ? (
+                <Link className="btn small" to="/perfil/editar">
+                  <Pencil size={15} aria-hidden="true" /> Editar perfil
+                </Link>
+              ) : (
+                <FollowButton me={user.id} person={rel} onChange={relChanged} small />
+              )}
+            </div>
           </div>
         </div>
         {profile.focus && (
@@ -114,12 +123,6 @@ export default function Profile() {
               </a>
             )}
           </div>
-        )}
-        {!isMe && <FollowButton me={user.id} person={rel} onChange={relChanged} />}
-        {isMe && (
-          <Link className="btn" to="/perfil/editar">
-            <Pencil size={16} aria-hidden="true" /> Editar perfil
-          </Link>
         )}
       </section>
 

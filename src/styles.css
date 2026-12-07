@@ -534,7 +534,7 @@ textarea { resize: vertical; }
 .profile-id.on-cover .follow-stats { opacity: 0.92; }
 .profile-id.on-cover .avatar { box-shadow: 0 0 0 3px #fff; }
 .profile-bio { margin: 0; white-space: pre-line; }
-.profile-head > .btn { align-self: flex-start; }
+.profile-action { margin-top: var(--space-2); display: flex; }
 .profile-head .form { flex: 1; }
 
 .skel {
