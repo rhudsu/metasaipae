@@ -6,7 +6,7 @@ import { ask } from '../lib/ask'
 import { addComment, deleteComment, setReaction } from '../lib/api'
 import { timeAgo } from '../lib/dates'
 import Avatar from './Avatar'
-import GoalMiniCard from './GoalMiniCard'
+import GoalChip from './GoalChip'
 
 const EMOJIS = ['🔥', '💪', '👏', '😂', '❤️']
 
@@ -72,7 +72,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
       </header>
       {post.text && <p>{post.text}</p>}
       {post.image_url && <img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${post.text}` : `Foto de ${post.profiles.name}`} loading="lazy" />}
-      {post.goals && <GoalMiniCard goal={post.goals} checkins={checkins} as="inline" />}
+      {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
       <div className="reactions" role="group" aria-label="Reações">
         {EMOJIS.map((e) => {
