@@ -1,4 +1,4 @@
-// Envia os lembretes das metas por Web Push. Roda a cada 5 minutos pelo pg_cron.
+// Envia por Web Push os lembretes das metas (pg_cron a cada 5 min) e o aviso de quem foi marcado com @ (gatilho no banco).
 declare const Deno: any
 
 const env = (k: string) => (typeof Deno !== 'undefined' ? Deno.env.get(k) : (globalThis as any).process?.env?.[k])
@@ -148,11 +148,56 @@ async function userFromToken(token: string) {
   return res.ok ? (await res.json()).id : null
 }
 
+const MENTION = /@\[([^\]\n]{1,60})\]\(([0-9a-f-]{36})\)/gi
+
+export function mentionTargets(text: string, author: string) {
+  return [...new Set([...(text || '').matchAll(MENTION)].map((m) => m[2].toLowerCase()))].filter((id) => id !== author)
+}
+
+export function linkedTo(author: string, ids: string[], follows: any[], members: any[]) {
+  const groups = new Set(members.filter((m) => m.user_id === author).map((m) => m.group_id))
+  return ids.filter(
+    (id) =>
+      follows.some((f) => (f.follower_id === author && f.followee_id === id) || (f.followee_id === author && f.follower_id === id)) ||
+      members.some((m) => m.user_id === id && groups.has(m.group_id))
+  )
+}
+
+async function notifyMentions(q: ReturnType<typeof db>, keys: any, m: { kind: string; id: string }) {
+  const table = m.kind === 'comment' ? 'post_comments' : 'posts'
+  if (!/^[0-9a-f-]{36}$/i.test(m.id || '')) return 0
+  const row = (await q(`${table}?select=id,user_id,text,created_at&id=eq.${m.id}`))?.[0]
+  if (!row || Date.now() - new Date(row.created_at).getTime() > 10 * 60000) return 0
+  const ids = mentionTargets(row.text, row.user_id)
+  if (!ids.length) return 0
+  const list = [row.user_id, ...ids].join(',')
+  const [follows, members, people] = await Promise.all([
+    q(`follows?select=follower_id,followee_id&or=(follower_id.eq.${row.user_id},followee_id.eq.${row.user_id})`),
+    q(`group_members?select=group_id,user_id&user_id=in.(${list})`),
+    q(`profiles?select=name&id=eq.${row.user_id}`),
+  ])
+  const allowed = linkedTo(row.user_id, ids, follows, members)
+  if (!allowed.length) return 0
+  const subs = await q(`push_subscriptions?select=*&user_id=in.(${allowed.join(',')})`)
+  const text = row.text.replace(MENTION, '@$1')
+  const message = {
+    title: `${people?.[0]?.name || 'Alguém'} marcou você ${m.kind === 'comment' ? 'num comentário' : 'num post'}`,
+    body: text.length > 140 ? `${text.slice(0, 137)}…` : text,
+    url: '/feed',
+    tag: `marcou-${row.id}`,
+  }
+  let sent = 0
+  for (const s of subs) if (await send(q, keys, s, message).catch(() => false)) sent++
+  return sent
+}
+
 export async function run(req: Request) {
   const q = db()
   const keys = await ensureKeys(q)
   const input = await req.json().catch(() => ({}))
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info' }
+
+  if (input.mention) return new Response(JSON.stringify({ sent: await notifyMentions(q, keys, input.mention) }), { headers: cors })
 
   if (input.test) {
     const userId = await userFromToken((req.headers.get('Authorization') || '').replace(/^Bearer /, ''))

@@ -634,3 +634,6 @@ export async function deleteReminder(goalId) {
   db.reminders = (db.reminders || []).filter((r) => r.goal_id !== goalId)
   save()
 }
+
+export const getTaggable = (userId) =>
+  wait(db.profiles.filter((p) => p.id !== userId && (canSee(p.id) || follows(userId, p.id) || follows(p.id, userId))).map(({ id, name, avatar_url }) => ({ id, name, avatar_url })))

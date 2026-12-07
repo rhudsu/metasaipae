@@ -11,6 +11,9 @@ import GoalChip from './GoalChip'
 import PhotoViewer from './PhotoViewer'
 import Img from './Img'
 import { fail } from '../lib/notice'
+import MentionField, { useMentions } from './MentionField'
+import RichText from './RichText'
+import { encodeMentions, plainText } from '../lib/mentions'
 
 const EMOJIS = ['🔥', '💪', '👏', '😂', '❤️']
 
@@ -28,6 +31,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [text, setText] = useState('')
+  const mentions = useMentions()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const canComment = post.user_id === user.id || post.profiles?.prefs?.allow_comments !== false
@@ -50,9 +54,10 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
     if (!t) return
     setBusy(true)
     try {
-      const c = await addComment(post.id, user.id, t)
+      const c = await addComment(post.id, user.id, encodeMentions(t, mentions.picked))
       setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, { ...c, profiles: profile }]))
       setText('')
+      mentions.reset()
       setError('')
     } catch (err) {
       fail(err, setError)
@@ -89,13 +94,17 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           </button>
         )}
       </header>
-      {post.text && <p>{post.text}</p>}
+      {post.text && (
+        <p>
+          <RichText text={post.text} />
+        </p>
+      )}
       {post.image_url && (
         <button type="button" className="post-img-btn" onClick={() => setViewing(true)} aria-label="Abrir foto em tela cheia">
-          <Img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${post.text}` : `Foto de ${post.profiles.name}`} loading="lazy" />
+          <Img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${plainText(post.text)}` : `Foto de ${post.profiles.name}`} loading="lazy" />
         </button>
       )}
-      <PhotoViewer src={viewing ? post.image_url : null} alt={post.text || `Foto de ${post.profiles.name}`} onClose={() => setViewing(false)} />
+      <PhotoViewer src={viewing ? post.image_url : null} alt={plainText(post.text) || `Foto de ${post.profiles.name}`} onClose={() => setViewing(false)} />
       {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
       {!post.pending && <div className="reactions" role="group" aria-label="Reações">
@@ -127,7 +136,10 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
             <li key={c.id}>
               <Avatar profile={c.profiles} size={26} />
               <div className="comment-body">
-                <b>{c.profiles?.name}</b> <span>{c.text}</span>
+                <b>{c.profiles?.name}</b>{' '}
+                <span>
+                  <RichText text={c.text} />
+                </span>
                 <div className="muted small">{c.pending ? 'Aguardando internet' : timeAgo(c.created_at)}</div>
               </div>
               {(c.user_id === user.id || post.user_id === user.id) && (
@@ -142,7 +154,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
       {open && !canComment && <p className="muted small">Comentários desligados neste post.</p>}
       {open && canComment && (
         <form className="comment-form" onSubmit={send}>
-          <input autoFocus={comments.length === 0} aria-label="Escreva um comentário" placeholder="Comentar…" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+          <MentionField autoFocus={comments.length === 0} aria-label="Escreva um comentário" placeholder="Comentar… use @ para marcar" maxLength={500} value={text} onChange={setText} mentions={mentions} />
           <button className="icon-btn send" disabled={busy || !text.trim()} aria-label="Enviar comentário">
             <Send size={18} />
           </button>

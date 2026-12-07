@@ -220,6 +220,28 @@ await step('lembrete com horário e repetição fica salvo na meta', async () =>
   await page.locator('.push-row', { hasText: 'Ativadas' }).waitFor({ timeout: 3000 })
 })
 
+await step('marcar amigo com @ no post e no comentário', async () => {
+  await go('#/feed')
+  await page.click('.compose-prompt')
+  const box = page.locator('textarea[aria-label="Texto do post"]')
+  await box.click()
+  await box.pressSequentially('Treino com @be')
+  await page.locator('.mention-list button', { hasText: 'Beto Lima' }).click()
+  await box.pressSequentially('hoje')
+  expect((await box.inputValue()) === 'Treino com @Beto Lima hoje', 'nome não entrou no texto: ' + (await box.inputValue()))
+  await page.click(".composer .post-btn")
+  const link = page.locator('.post .mention', { hasText: '@Beto Lima' }).first()
+  await link.waitFor({ timeout: 4000 })
+  expect((await link.getAttribute('href')).endsWith('/perfil/beto'), 'link não leva ao perfil')
+  const card = page.locator('.post', { has: page.locator('.mention', { hasText: '@Beto Lima' }) }).first()
+  await card.locator('.comment-toggle').click()
+  const input = card.locator('input[aria-label="Escreva um comentário"]')
+  await input.pressSequentially('valeu @an')
+  await card.locator('.mention-list button').first().click()
+  await card.locator('button[aria-label="Enviar comentário"]').click()
+  await card.locator('.comments .mention').first().waitFor({ timeout: 4000 })
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()

@@ -135,3 +135,53 @@ describe('função completa (com Supabase e serviço de push simulados)', () => 
     expect(calls.some((c) => c.method === 'DELETE' && c.url.includes(encodeURIComponent(gone.endpoint)))).toBe(true)
   })
 })
+
+describe('aviso de quem foi marcado', () => {
+  const A = '11111111-1111-1111-1111-111111111111'
+  const B = '22222222-2222-2222-2222-222222222222'
+  const C = '33333333-3333-3333-3333-333333333333'
+
+  it('só avisa quem é amigo ou do mesmo grupo, nunca o próprio autor', async () => {
+    const { linkedTo, mentionTargets } = await import('../../supabase/functions/lembretes/index.ts')
+    const ids = mentionTargets(`oi @[B](${B}) @[C](${C}) @[eu](${A}) @[B](${B})`, A)
+    expect(ids).toEqual([B, C])
+    expect(linkedTo(A, ids, [{ follower_id: B, followee_id: A }], [])).toEqual([B])
+    expect(linkedTo(A, ids, [], [{ group_id: 'g', user_id: A }, { group_id: 'g', user_id: C }])).toEqual([C])
+    expect(linkedTo(A, ids, [], [{ group_id: 'g', user_id: C }])).toEqual([])
+  })
+
+  it('manda o push para o marcado com o nome de quem marcou', async () => {
+    const { run } = await import('../../supabase/functions/lembretes/index.ts')
+    const ua = nodeCrypto.createECDH('prime256v1')
+    ua.generateKeys()
+    const auth = nodeCrypto.randomBytes(16)
+    const sub = { endpoint: 'https://push.example/b', user_id: B, p256dh: b64u(ua.getPublicKey()), auth: b64u(auth) }
+    const keys = await makeVapidKeys()
+    const post = { id: C, user_id: A, text: `valeu @[Beto](${B}) pelo treino`, created_at: new Date().toISOString() }
+    process.env.SUPABASE_URL = 'https://db.example'
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service'
+    const calls = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = async (url, init = {}) => {
+      url = String(url)
+      calls.push({ url, body: init.body })
+      const json = (v) => new Response(JSON.stringify(v), { status: 200 })
+      if (url.includes('/push_keys')) return json([keys])
+      if (url.includes('/posts?')) return json([post])
+      if (url.includes('/follows?')) return json([{ follower_id: A, followee_id: B }])
+      if (url.includes('/group_members?')) return json([])
+      if (url.includes('/profiles?')) return json([{ name: 'Ana' }])
+      if (url.includes('/push_subscriptions?')) return json([sub])
+      return new Response('', { status: 201 })
+    }
+    try {
+      const res = await run(new Request('https://fn.example', { method: 'POST', body: JSON.stringify({ mention: { kind: 'post', id: C } }) }))
+      expect(await res.json()).toEqual({ sent: 1 })
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    const pushed = calls.find((c) => c.url === sub.endpoint)
+    const msg = JSON.parse(ece.decrypt(Buffer.from(pushed.body), { version: 'aes128gcm', privateKey: ua, authSecret: auth }).toString())
+    expect(msg).toEqual({ title: 'Ana marcou você num post', body: 'valeu @Beto pelo treino', url: '/feed', tag: `marcou-${C}` })
+  })
+})

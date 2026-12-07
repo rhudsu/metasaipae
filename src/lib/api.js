@@ -439,3 +439,17 @@ export async function saveReminder(rem) {
 export async function deleteReminder(goalId) {
   return check(await supabase.from('goal_reminders').delete().eq('goal_id', goalId))
 }
+
+let taggable = null
+export function getTaggable(userId) {
+  taggable ||= supabase
+    .from('profiles')
+    .select('id, name, avatar_url')
+    .neq('id', userId)
+    .then(check)
+    .catch((e) => {
+      taggable = null
+      throw e
+    })
+  return taggable
+}

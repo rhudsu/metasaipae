@@ -12,6 +12,8 @@ import { fail } from '../lib/notice'
 import { overlayFeed } from '../lib/pending'
 import { useOutbox } from '../lib/useOutbox'
 import Fab from '../components/Fab'
+import MentionField, { useMentions } from '../components/MentionField'
+import { encodeMentions } from '../lib/mentions'
 
 export default function Feed() {
   const { user, profile } = useAuth()
@@ -19,6 +21,7 @@ export default function Feed() {
   const [checkins, setCheckins] = usePersisted(`feed-checkins:${user.id}`, [])
   const [goals, setGoals] = usePersisted(`feed-goals:${user.id}`, [])
   const [text, setText] = useState('')
+  const mentions = useMentions()
   const [goalId, setGoalId] = useState('')
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -53,8 +56,9 @@ export default function Feed() {
     setSending(true)
     setError('')
     try {
-      await createPost({ userId: user.id, goalId, text: text.trim(), file })
+      await createPost({ userId: user.id, goalId, text: encodeMentions(text.trim(), mentions.picked), file })
       setText('')
+      mentions.reset()
       pickFile(null)
       setGoalId('')
       e.target.reset()
@@ -96,13 +100,15 @@ export default function Feed() {
       <form className="composer" onSubmit={submit}>
         <div className="composer-top">
           <Avatar profile={profile} size={36} />
-          <textarea
+          <MentionField
+            as="textarea"
             aria-label="Texto do post"
             rows={3}
             maxLength={1000}
-            placeholder="Como foi hoje? Mostre seu progresso…"
+            placeholder="Como foi hoje? Use @ para marcar alguém"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={setText}
+            mentions={mentions}
           />
         </div>
 
