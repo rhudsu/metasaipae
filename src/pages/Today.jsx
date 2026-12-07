@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { getCheckins, getGoals, setCheckin } from '../lib/api'
-import { addDays, startOfWeek, toKey, today, WEEKDAYS } from '../lib/dates'
+import { addDays, fromKey, shortDate, startOfWeek, toKey, today, WEEKDAYS } from '../lib/dates'
 import { dayRatio, typeOf } from '../lib/goalTypes'
 import OverallCard from '../components/OverallCard'
 import PendingGroupGoals from '../components/PendingGroupGoals'
@@ -11,11 +11,13 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { Lock, Plus } from 'lucide-react'
+import { Camera, CalendarDays, Lock, MessageSquareText, Plus, Trophy } from 'lucide-react'
+import DayEntry from '../components/DayEntry'
+import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { analyze } from '../lib/analysis'
 
-function weekCount(goal, map) {
-  const ws = startOfWeek(today())
+function weekCount(goal, map, day) {
+  const ws = startOfWeek(day)
   let n = 0
   for (let i = 0; i < 7; i++) if (dayRatio(goal, map[toKey(addDays(ws, i))]) >= 1) n++
   return n
@@ -27,6 +29,8 @@ export default function Today() {
   const [checkins, setCheckins] = useState([])
   const [saving, setSaving] = useState(null)
   const [error, setError] = useState('')
+  const [dayKey, setDayKey] = useState(toKey(today()))
+  const [editing, setEditing] = useState(null)
   const todayKey = toKey(today())
 
   useEffect(() => {
@@ -44,15 +48,30 @@ export default function Today() {
     return m
   }
 
-  async function change(goal, value) {
-    setSaving(goal.id)
+  function entryOf(goalId) {
+    return checkins.find((c) => c.goal_id === goalId && c.day === dayKey)
+  }
+
+  async function write(goal, value, note, photo_url) {
     const prev = checkins
-    const rest = checkins.filter((c) => !(c.goal_id === goal.id && c.day === todayKey))
-    setCheckins(value > 0 ? [...rest, { goal_id: goal.id, day: todayKey, value }] : rest)
+    const rest = checkins.filter((c) => !(c.goal_id === goal.id && c.day === dayKey))
+    const keep = value > 0 || note || photo_url
+    setCheckins(keep ? [...rest, { goal_id: goal.id, day: dayKey, value, note, photo_url }] : rest)
     try {
-      await setCheckin(goal, todayKey, value)
+      await setCheckin(goal, dayKey, value, note, photo_url)
     } catch (e) {
       setCheckins(prev)
+      throw e
+    }
+  }
+
+  async function change(goal, value) {
+    const entry = entryOf(goal.id)
+    if (goal.require_photo && value > 0 && !entry?.photo_url) return setEditing({ id: goal.id, pendingValue: value })
+    setSaving(goal.id)
+    try {
+      await write(goal, value, entry?.note || null, entry?.photo_url || null)
+    } catch (e) {
       setError(e.message)
     }
     setSaving(null)
@@ -61,16 +80,26 @@ export default function Today() {
   if (!goals) return <Skeleton error={error} />
 
   const d = today()
+  const sel = fromKey(dayKey)
+  const isToday = dayKey === todayKey
+  const dayName = isToday ? 'hoje' : dayKey === toKey(addDays(d, -1)) ? 'ontem' : shortDate(dayKey)
   const first = (profile?.name || '').split(' ')[0]
-  const results = goals.map((g) => {
-    const map = mapFor(g.id)
-    const r = analyze(g, map)
-    const doneToday = dayRatio(g, map[todayKey]) >= 1
-    const weekMet = typeOf(g).period === 'week' && weekCount(g, map) >= g.target
-    return { g, map, r, done: doneToday || weekMet }
+  const offChallenges = goals.filter((g) => {
+    const c = challengeOf(g.group_goals)
+    return c && c.status !== 'active'
   })
+  const results = goals
+    .filter((g) => !offChallenges.includes(g))
+    .map((g) => {
+      const map = mapFor(g.id)
+      const r = analyze(g, map)
+      const doneDay = dayRatio(g, map[dayKey]) >= 1
+      const weekMet = typeOf(g).period === 'week' && weekCount(g, map, sel) >= g.target
+      return { g, map, r, done: doneDay || weekMet, rule: canLogDay(g, dayKey), entry: entryOf(g.id), ch: challengeOf(g.group_goals) }
+    })
+  const days = Array.from({ length: 6 }, (_, i) => addDays(d, -i))
   const doneCount = results.filter((x) => x.done).length
-  const allDone = goals.length > 0 && doneCount === goals.length
+  const allDone = results.length > 0 && doneCount === results.length
 
   return (
     <>
@@ -88,17 +117,54 @@ export default function Today() {
 
       {error && <div className="error">{error}</div>}
 
-      {goals.length > 0 && (
+      <div className="day-picker" role="group" aria-label="Escolher o dia do registro">
+        {days.map((x) => {
+          const k = toKey(x)
+          const label = k === todayKey ? 'Hoje' : k === toKey(addDays(d, -1)) ? 'Ontem' : WEEKDAYS[x.getDay()]
+          return (
+            <button key={k} type="button" className={`dp-day${dayKey === k ? ' on' : ''}`} aria-pressed={dayKey === k} onClick={() => { setDayKey(k); setEditing(null) }}>
+              <span>{label}</span>
+              <b>{x.getDate()}</b>
+            </button>
+          )
+        })}
+        <label className={`dp-day dp-other${days.every((x) => toKey(x) !== dayKey) ? ' on' : ''}`}>
+          <CalendarDays size={18} aria-hidden="true" />
+          <span>Outra</span>
+          <input
+            type="date"
+            aria-label="Outra data"
+            max={todayKey}
+            value={dayKey}
+            onChange={(e) => {
+              if (e.target.value && e.target.value <= todayKey) {
+                setDayKey(e.target.value)
+                setEditing(null)
+              }
+            }}
+          />
+        </label>
+      </div>
+      {!isToday && (
+        <div className="backfill-note">
+          Registrando <b>{dayName}</b> ({WEEKDAYS[sel.getDay()]}, {sel.getDate()}/{sel.getMonth() + 1}).{' '}
+          <button type="button" className="link-btn" onClick={() => setDayKey(todayKey)}>
+            Voltar para hoje
+          </button>
+        </div>
+      )}
+
+      {results.length > 0 && (
         <section className={`card today-summary${allDone ? ' all-done' : ''}`} aria-live="polite">
-          <div className="ring" style={{ '--p': (doneCount / goals.length) * 100 }} role="img" aria-label={`${doneCount} de ${goals.length} metas cumpridas hoje`}>
+          <div className="ring" style={{ '--p': (doneCount / results.length) * 100 }} role="img" aria-label={`${doneCount} de ${results.length} metas cumpridas ${dayName}`}>
             <span>
-              {doneCount}/{goals.length}
+              {doneCount}/{results.length}
             </span>
           </div>
           <div>
-            <div className="summary-title">{allDone ? 'Dia completo!' : 'Metas de hoje'}</div>
+            <div className="summary-title">{allDone ? 'Dia completo!' : `Metas de ${dayName}`}</div>
             <div className="muted small">
-              {allDone ? 'Você cumpriu tudo. Bora manter a sequência amanhã.' : `Faltam ${goals.length - doneCount} para fechar o dia.`}
+              {allDone ? (isToday ? 'Você cumpriu tudo. Bora manter a sequência amanhã.' : 'Esse dia ficou fechado.') : `Faltam ${results.length - doneCount} para fechar o dia.`}
             </div>
           </div>
         </section>
@@ -107,7 +173,7 @@ export default function Today() {
       <PendingGroupGoals
         userId={user.id}
         onAccepted={(goal, gg) =>
-          setGoals((list) => [...list, { ...goal, group_goals: { id: gg.id, group_id: gg.group_id, groups: gg.groups } }])
+          setGoals((list) => [...list, { ...goal, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on, ends_on: gg.ends_on, groups: gg.groups } }])
         }
       />
 
@@ -122,35 +188,83 @@ export default function Today() {
         </div>
       )}
 
-      {results.map(({ g, map, r, done }) => {
+      {results.map(({ g, map, r, done, rule, entry, ch }) => {
+        const value = map[dayKey] || 0
+        const isEditing = editing?.id === g.id
+        const control = rule.ok && <CheckinControl goal={g} value={value} disabled={saving === g.id} onChange={(v) => change(g, v)} />
         return (
           <section className={`card goal-card${done ? ' is-done' : ''}`} key={g.id} style={{ borderLeftColor: g.color }}>
             <div className="goal-head">
               <Link to={`/meta/${g.id}`} className="goal-title">
                 <span className="goal-name">
                   {g.title} {g.is_hidden && <Lock size={14} aria-label="Meta oculta" />}
+                  {g.require_photo && <Camera size={14} aria-label="Exige foto" />}
                 </span>
                 <span className="meta-badges">
                   <span className="muted small">{typeOf(g).describe(g)}</span>
                   <Streak value={r.streak.current} unit={typeOf(g).period === 'week' ? 'semanas' : 'dias'} />
                 </span>
               </Link>
-              {typeOf(g).input === 'toggle' && (
-                <CheckinControl goal={g} value={map[todayKey] || 0} disabled={saving === g.id} onChange={(v) => change(g, v)} />
-              )}
+              {typeOf(g).input === 'toggle' && control}
             </div>
-            {g.group_goals && (
+            {(g.group_goals || ch) && (
               <div className="group-line">
                 <GroupBadge goal={g} />
+                {ch && <span className="badge challenge active">{challengeLabel(ch)}</span>}
               </div>
             )}
-            <GoalProgress goal={g} map={map} />
-            {typeOf(g).input === 'amount' && (
-              <CheckinControl goal={g} value={map[todayKey] || 0} disabled={saving === g.id} onChange={(v) => change(g, v)} />
+            <GoalProgress goal={g} map={map} day={dayKey} />
+            {typeOf(g).input === 'amount' && control}
+            {!rule.ok && <div className="locked-note"><Lock size={14} aria-hidden="true" /> {rule.reason}</div>}
+            {!isEditing && (entry?.note || entry?.photo_url) && (
+              <button type="button" className="entry-preview" onClick={() => rule.ok && setEditing({ id: g.id })}>
+                {entry.photo_url && <img src={entry.photo_url} alt="" />}
+                {entry.note && <span>{entry.note}</span>}
+              </button>
+            )}
+            {rule.ok && !isEditing && !entry?.note && (
+              <button type="button" className="link-btn add-note" onClick={() => setEditing({ id: g.id })}>
+                <MessageSquareText size={15} aria-hidden="true" /> {value > 0 ? 'Comentar / foto' : 'Não fez? Comente o motivo'}
+              </button>
+            )}
+            {isEditing && (
+              <DayEntry
+                key={`${g.id}-${dayKey}`}
+                goal={g}
+                day={dayKey}
+                entry={entry}
+                userId={user.id}
+                pendingValue={editing.pendingValue}
+                onCancel={() => setEditing(null)}
+                onSave={async (v, note, photo) => {
+                  await write(g, v, note, photo)
+                  setEditing(null)
+                }}
+              />
             )}
           </section>
         )
       })}
+
+      {offChallenges.length > 0 && (
+        <>
+          <h3 className="section-title">Outros desafios</h3>
+          {offChallenges.map((g) => {
+            const c = challengeOf(g.group_goals)
+            return (
+              <Link key={g.id} to={`/grupo/${g.group_goals.group_id}`} className="card challenge-row" style={{ borderLeftColor: g.color }}>
+                <Trophy size={18} aria-hidden="true" />
+                <div>
+                  <b>{g.title}</b>
+                  <div className="muted small">
+                    {challengeLabel(c)} · {g.group_goals.groups?.name}
+                  </div>
+                </div>
+              </Link>
+            )
+          })}
+        </>
+      )}
     </>
   )
 }

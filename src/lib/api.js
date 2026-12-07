@@ -18,7 +18,7 @@ export async function getGoals(userId) {
   return check(
     await supabase
       .from('goals')
-      .select('*, group_goals(id, group_id, groups(name))')
+      .select('*, group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill))')
       .eq('user_id', userId)
       .eq('archived', false)
       .order('created_at')
@@ -27,7 +27,7 @@ export async function getGoals(userId) {
 
 export async function getGoal(id) {
   return check(
-    await supabase.from('goals').select('*, profiles(name, avatar_url), group_goals(id, group_id, groups(name))').eq('id', id).single()
+    await supabase.from('goals').select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill))').eq('id', id).single()
   )
 }
 
@@ -44,20 +44,20 @@ export async function deleteGoal(id) {
 }
 
 export async function getCheckins({ userId, goalId, days = 371 }) {
-  let q = supabase.from('checkins').select('goal_id, day, value').gte('day', toKey(addDays(today(), -days)))
+  let q = supabase.from('checkins').select('goal_id, day, value, note, photo_url').gte('day', toKey(addDays(today(), -days)))
   if (userId) q = q.eq('user_id', userId)
   if (goalId) q = q.eq('goal_id', goalId)
   return check(await q)
 }
 
-export async function setCheckin(goal, day, value) {
-  if (value <= 0) {
+export async function setCheckin(goal, day, value, note = null, photo_url = null) {
+  if (value <= 0 && !note && !photo_url) {
     return check(await supabase.from('checkins').delete().eq('goal_id', goal.id).eq('day', day))
   }
   return check(
     await supabase
       .from('checkins')
-      .upsert({ goal_id: goal.id, user_id: goal.user_id, day, value }, { onConflict: 'goal_id,day' })
+      .upsert({ goal_id: goal.id, user_id: goal.user_id, day, value: Math.max(0, value), note: note || null, photo_url: photo_url || null }, { onConflict: 'goal_id,day' })
   )
 }
 
@@ -66,7 +66,7 @@ export async function getCheckinsForGoals(goalIds, days = 120) {
   return check(
     await supabase
       .from('checkins')
-      .select('goal_id, user_id, day, value')
+      .select('goal_id, user_id, day, value, note, photo_url')
       .in('goal_id', goalIds)
       .gte('day', toKey(addDays(today(), -days)))
   )
@@ -110,9 +110,34 @@ export async function createGroup(name, userId) {
 export async function getGroup(id) {
   const group = check(await supabase.from('groups').select('*').eq('id', id).single())
   const members = check(
-    await supabase.from('group_members').select('joined_at, profiles(*)').eq('group_id', id).order('joined_at')
+    await supabase.from('group_members').select('joined_at, role, profiles(*)').eq('group_id', id).order('joined_at')
   )
-  return { ...group, members: members.map((m) => m.profiles) }
+  return { ...group, members: members.map((m) => ({ ...m.profiles, role: m.role })) }
+}
+
+export async function updateGroup(id, fields) {
+  return check(await supabase.from('groups').update(fields).eq('id', id))
+}
+
+export async function setMemberRole(groupId, userId, role) {
+  return check(await supabase.from('group_members').update({ role }).eq('group_id', groupId).eq('user_id', userId))
+}
+
+export async function removeMember(groupId, userId) {
+  return check(await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId))
+}
+
+export async function banMember(groupId, userId, byId) {
+  check(await supabase.from('group_bans').insert({ group_id: groupId, user_id: userId, banned_by: byId }))
+  return removeMember(groupId, userId)
+}
+
+export async function getBans(groupId) {
+  return check(await supabase.rpc('group_bans_list', { g: groupId }))
+}
+
+export async function unbanMember(groupId, userId) {
+  return check(await supabase.from('group_bans').delete().eq('group_id', groupId).eq('user_id', userId))
 }
 
 export async function leaveGroup(groupId, userId) {
@@ -131,24 +156,40 @@ export async function joinGroup(code) {
 export async function getFeed({ userId, limit = 30 } = {}) {
   let q = supabase
     .from('posts')
-    .select('*, profiles(id, name, avatar_url), goals(id, title, type, target, unit, color, created_at)')
+    .select('*, profiles(id, name, avatar_url), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles(id, name, avatar_url)), post_reactions(user_id, emoji)')
     .order('created_at', { ascending: false })
     .limit(limit)
   if (userId) q = q.eq('user_id', userId)
   return check(await q)
 }
 
-export async function createPost({ userId, goalId, text, file }) {
-  let image_url = null
-  if (file) {
-    const blob = await shrinkImage(file)
-    const path = `${userId}/${Date.now()}.jpg`
-    check(await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' }))
-    image_url = supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
-  }
+export async function uploadPhoto(userId, file) {
+  const blob = await shrinkImage(file)
+  const path = `${userId}/${Date.now()}.jpg`
+  check(await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' }))
+  return supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
+}
+
+export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
+  const image_url = file ? await uploadPhoto(userId, file) : imageUrl
   return check(
     await supabase.from('posts').insert({ user_id: userId, goal_id: goalId || null, text, image_url }).select().single()
   )
+}
+
+export async function addComment(postId, userId, text) {
+  return check(
+    await supabase.from('post_comments').insert({ post_id: postId, user_id: userId, text }).select('id, text, created_at, user_id, profiles(id, name, avatar_url)').single()
+  )
+}
+
+export async function deleteComment(id) {
+  return check(await supabase.from('post_comments').delete().eq('id', id))
+}
+
+export async function setReaction(postId, userId, emoji, on) {
+  if (on) return check(await supabase.from('post_reactions').insert({ post_id: postId, user_id: userId, emoji }))
+  return check(await supabase.from('post_reactions').delete().eq('post_id', postId).eq('user_id', userId).eq('emoji', emoji))
 }
 
 export async function deletePost(id) {
@@ -172,7 +213,7 @@ function shrinkImage(file, max = 1280) {
   })
 }
 
-const GOAL_FIELDS = ['title', 'type', 'target', 'unit', 'color']
+const GOAL_FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo']
 const pick = (o) => Object.fromEntries(GOAL_FIELDS.map((k) => [k, o[k] ?? null]))
 
 export async function getGroupGoals(groupId) {
@@ -187,7 +228,7 @@ export async function getGroupGoals(groupId) {
 }
 
 export async function getPendingGroupGoals(userId) {
-  const all = check(await supabase.from('group_goals').select('*, groups(name), profiles(name)'))
+  const all = check(await supabase.from('group_goals').select('*, groups(name, allow_backfill), profiles(name)'))
   const mine = check(await supabase.from('goals').select('group_goal_id').eq('user_id', userId).not('group_goal_id', 'is', null))
   const declined = check(await supabase.from('group_goal_declines').select('group_goal_id').eq('user_id', userId))
   const skip = new Set([...mine, ...declined].map((x) => x.group_goal_id))
@@ -196,7 +237,7 @@ export async function getPendingGroupGoals(userId) {
 
 export async function createGroupGoal({ groupId, userId, goal }) {
   const gg = check(
-    await supabase.from('group_goals').insert({ ...pick(goal), group_id: groupId, created_by: userId }).select().single()
+    await supabase.from('group_goals').insert({ ...pick(goal), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null }).select().single()
   )
   await acceptGroupGoal(gg, userId)
   return gg

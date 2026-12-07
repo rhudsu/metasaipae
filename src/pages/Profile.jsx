@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { deletePost, getCheckins, getFeed, getGoals, getProfile, updateProfile } from '../lib/api'
-import { analyze, checkinMap } from '../lib/analysis'
-import { dayRatio, typeOf } from '../lib/goalTypes'
 import Avatar from '../components/Avatar'
-import Heatmap from '../components/Heatmap'
 import OverallCard from '../components/OverallCard'
-import GroupBadge from '../components/GroupBadge'
+import GoalMiniCard from '../components/GoalMiniCard'
+import InstallApp from '../components/InstallApp'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import Streak from '../components/Streak'
-import { Lock } from 'lucide-react'
 
 export default function Profile() {
   const { id } = useParams()
@@ -77,31 +73,15 @@ export default function Profile() {
         )}
       </section>
 
+      {isMe && <InstallApp variant="inline" />}
+
       <OverallCard title="Frequência geral" goals={goals} checkins={checkins} />
 
       <h3 className="section-title">Metas {isMe ? '' : 'visíveis'}</h3>
       {goals.length === 0 && <div className="card empty muted">Nenhuma meta {isMe ? 'ainda' : 'visível'}.</div>}
-      {goals.map((g) => {
-        const map = checkinMap(checkins.filter((c) => c.goal_id === g.id))
-        const ratio = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, dayRatio(g, v)]))
-        const r = analyze(g, map)
-        return (
-          <Link key={g.id} to={`/meta/${g.id}`} className="card goal-mini" style={{ borderLeftColor: g.color }}>
-            <div className="post-goal-head">
-              <b>
-                {g.title} {g.is_hidden && <Lock size={14} aria-label="Meta oculta" />}
-              </b>
-              <span className="meta-badges">
-                <span className="muted small">{typeOf(g).describe(g)}</span>
-                <span className="badge">nota {r.score}</span>
-                <GroupBadge goal={g} link={false} />
-                <Streak value={r.streak.current} unit={typeOf(g).period === 'week' ? 'semanas' : 'dias'} />
-              </span>
-            </div>
-            <Heatmap map={ratio} color={g.color} weeks={16} small />
-          </Link>
-        )
-      })}
+      {goals.map((g) => (
+        <GoalMiniCard key={g.id} goal={g} checkins={checkins} />
+      ))}
 
       <h3 className="section-title">Posts</h3>
       {posts.length === 0 && <div className="card empty muted">Nenhum post.</div>}

@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router-dom'
 import { DEMO } from './lib/supabase'
 import { AuthProvider } from './auth'
 import App from './App'
+import './lib/install'
 import './styles.css'
 
 const Router = DEMO ? HashRouter : BrowserRouter

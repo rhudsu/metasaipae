@@ -1,10 +1,10 @@
 import { Check } from 'lucide-react'
 import { addDays, toKey, today, WEEKDAYS } from '../lib/dates'
 
-export default function WeekStrip({ ratioMap, start, color, selected, onSelect }) {
+export default function WeekStrip({ ratioMap, start, color, selected, onSelect, compact }) {
   const end = today()
   return (
-    <div className="week-strip">
+    <div className={`week-strip${compact ? ' compact' : ''}`}>
       {Array.from({ length: 7 }, (_, i) => {
         const d = addDays(start, i)
         const n = d.getTime() === end.getTime() ? 'Hoje' : WEEKDAYS[d.getDay()]
@@ -26,7 +26,7 @@ export default function WeekStrip({ ratioMap, start, color, selected, onSelect }
               className={`ws-dot${r >= 1 ? ' full' : ''}`}
               style={{ '--c': color, '--p': Math.round(r * 100), opacity: future ? 0.35 : 1 }}
             >
-              {r >= 1 ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : d.getDate()}
+              {r >= 1 ? <Check size={compact ? 13 : 18} strokeWidth={3} aria-hidden="true" /> : d.getDate()}
             </span>
           </button>
         )

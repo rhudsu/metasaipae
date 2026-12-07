@@ -1,6 +1,6 @@
 import { addDays, toKey, today } from './dates'
 
-export const DEMO_KEY = 'metas-demo-v2'
+export const DEMO_KEY = 'metas-demo-v5'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -14,8 +14,16 @@ function rand(seed) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647)
 }
 
+const NOTES = {
+  g1: { 1: 'Treino de costas, carga nova no remada', 3: 'Perna. Sofri mas fui' },
+  g5: { 0: '5 km leves antes do trabalho', 2: 'Intervalado na pista' },
+  g11: { 1: 'Recusei o bolo do aniversário, orgulho' },
+}
+
 function seed() {
   const start = addDays(today(), -120).toISOString()
+  const s3 = toKey(addDays(today(), -4)), e3 = toKey(addDays(today(), 5)), c3 = addDays(today(), -4).toISOString()
+  const s4 = toKey(addDays(today(), -12)), e4 = toKey(addDays(today(), -6)), c4 = addDays(today(), -12).toISOString()
   const profiles = [
     { id: ME, name: 'Você', avatar_url: null, bio: 'Testando o app 💪' },
     { id: 'ana', name: 'Ana Souza', avatar_url: null, bio: 'Corrida e água' },
@@ -40,17 +48,28 @@ function seed() {
     g('g12', 'beto', 'Sem açúcar', 'daily', 1, '#e3b341', { group_goal_id: 'gg1' }),
     g('g13', 'carla', 'Sem açúcar', 'daily', 1, '#e3b341', { group_goal_id: 'gg1' }),
     g('g14', 'beto', 'Dormir 8h', 'weekly', 5, '#58a6ff', { group_goal_id: 'gg2' }),
+    g('g15', 'ana', '10 dias de treino', 'daily', 1, '#F97316', { group_goal_id: 'gg3', require_photo: true, created_at: c3 }),
+    g('g16', 'beto', '10 dias de treino', 'daily', 1, '#F97316', { group_goal_id: 'gg3', require_photo: true, created_at: c3 }),
+    g('g17', 'carla', '10 dias de treino', 'daily', 1, '#F97316', { group_goal_id: 'gg3', require_photo: true, created_at: c3 }),
+    g('g18', 'ana', 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
+    g('g19', ME, 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
+    g('g20', 'carla', 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
   ]
-  const odds = { g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6 }
+  const windows = { g15: [s3, e3], g16: [s3, e3], g17: [s3, e3], g18: [s4, e4], g19: [s4, e4], g20: [s4, e4] }
+  const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6 }
   const r = rand(42)
   const checkins = []
   for (const goal of goals) {
     for (let i = 119; i >= (goal.user_id === ME ? 1 : 0); i--) {
       const improving = 0.75 + (0.25 * (120 - i)) / 120
       if (r() > odds[goal.id] * improving) continue
+      const day = toKey(addDays(today(), -i))
+      const w = windows[goal.id]
+      if (w && (day < w[0] || day > w[1])) continue
       const full = goal.type === 'liquid' || goal.type === 'count'
       const value = full ? Math.round(goal.target * (r() < 0.8 ? 1 + r() * 0.2 : 0.4 + r() * 0.5)) : 1
-      checkins.push({ goal_id: goal.id, user_id: goal.user_id, day: toKey(addDays(today(), -i)), value })
+      const photo_url = goal.require_photo ? photo('🏋️', goal.user_id === 'ana' ? '#ffa657' : goal.user_id === 'beto' ? '#ff7b72' : '#39d353', '#1f2937') : null
+      checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value, note: NOTES[goal.id]?.[i] || null, photo_url })
     }
   }
   const ago = (h) => new Date(Date.now() - h * 3600000).toISOString()
@@ -65,11 +84,27 @@ function seed() {
     goals,
     checkins,
     posts,
-    groups: [{ id: 'grp1', name: 'Galera do Shape', invite_code: 'demo1234', owner_id: 'ana', created_at: start }],
-    members: profiles.map((p) => ({ group_id: 'grp1', user_id: p.id, joined_at: start })),
+    groups: [{ id: 'grp1', name: 'Galera do Shape', invite_code: 'demo1234', owner_id: 'ana', allow_backfill: true, created_at: start }],
+    members: profiles.map((p) => ({ group_id: 'grp1', user_id: p.id, joined_at: start, role: p.id === 'ana' || p.id === ME ? 'admin' : 'member' })),
+    bans: [],
+    comments: [
+      { id: 'cm1', post_id: 'p1', user_id: 'beto', text: 'Monstra! Semana que vem eu vou junto', created_at: ago(1.5) },
+      { id: 'cm2', post_id: 'p1', user_id: 'carla', text: 'Que ritmo 👏', created_at: ago(1) },
+      { id: 'cm3', post_id: 'p3', user_id: 'ana', text: 'Amanhã ninguém anda kkkk', created_at: ago(18) },
+    ],
+    reactions: [
+      { post_id: 'p1', user_id: 'beto', emoji: '🔥' },
+      { post_id: 'p1', user_id: 'carla', emoji: '🔥' },
+      { post_id: 'p1', user_id: 'carla', emoji: '👏' },
+      { post_id: 'p2', user_id: 'ana', emoji: '💪' },
+      { post_id: 'p3', user_id: 'beto', emoji: '😂' },
+      { post_id: 'p4', user_id: 'ana', emoji: '❤️' },
+    ],
     groupGoals: [
       { id: 'gg1', group_id: 'grp1', created_by: 'ana', title: 'Sem açúcar', type: 'daily', target: 1, unit: null, color: '#e3b341', created_at: start },
       { id: 'gg2', group_id: 'grp1', created_by: 'beto', title: 'Dormir 8h', type: 'weekly', target: 5, unit: null, color: '#58a6ff', created_at: addDays(today(), -10).toISOString() },
+      { id: 'gg3', group_id: 'grp1', created_by: 'ana', title: '10 dias de treino', type: 'daily', target: 1, unit: null, color: '#F97316', require_photo: true, starts_on: s3, ends_on: e3, created_at: c3 },
+      { id: 'gg4', group_id: 'grp1', created_by: 'carla', title: 'Semana sem delivery', type: 'daily', target: 1, unit: null, color: '#22C55E', starts_on: s4, ends_on: e4, created_at: c4 },
     ],
     declines: [],
     changes: [{ id: 'c1', goal_id: 'g2', user_id: ME, old_target: 2000, new_target: 2500, reason: 'Você cumpriu 88% nas últimas semanas.', created_at: addDays(today(), -30).toISOString() }],
@@ -104,7 +139,7 @@ function withGroup(g) {
   const gg = g.group_goal_id && db.groupGoals.find((x) => x.id === g.group_goal_id)
   if (!gg) return { ...g, group_goals: null }
   const grp = db.groups.find((x) => x.id === gg.group_id)
-  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, groups: { name: grp?.name } } }
+  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill } } }
 }
 
 export const getGoals = (userId) =>
@@ -150,9 +185,10 @@ export function getCheckins({ userId, goalId, days = 371 }) {
   )
 }
 
-export async function setCheckin(goal, day, value) {
+export async function setCheckin(goal, day, value, note = null, photo_url = null) {
+  if (value > 0 && goal.require_photo && !photo_url) throw new Error('Esta meta exige uma foto para contar o dia')
   db.checkins = db.checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
-  if (value > 0) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value })
+  if (value > 0 || note || photo_url) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: Math.max(0, value), note: note || null, photo_url: photo_url || null })
   save()
 }
 
@@ -184,9 +220,9 @@ export const getMyGroups = () =>
   )
 
 export async function createGroup(name, userId) {
-  const g = { id: uid(), name, invite_code: uid(), owner_id: userId, created_at: new Date().toISOString() }
+  const g = { id: uid(), name, invite_code: uid(), owner_id: userId, allow_backfill: true, created_at: new Date().toISOString() }
   db.groups.push(g)
-  db.members.push({ group_id: g.id, user_id: userId, joined_at: g.created_at })
+  db.members.push({ group_id: g.id, user_id: userId, joined_at: g.created_at, role: 'admin' })
   save()
   return wait(g)
 }
@@ -194,7 +230,36 @@ export async function createGroup(name, userId) {
 export async function getGroup(id) {
   const g = db.groups.find((x) => x.id === id)
   if (!g || !myGroupIds().includes(id)) throw new Error('Grupo não encontrado')
-  return wait({ ...g, members: db.members.filter((m) => m.group_id === id).map((m) => prof(m.user_id)) })
+  return wait({ ...g, members: db.members.filter((m) => m.group_id === id).map((m) => ({ ...prof(m.user_id), role: m.role })) })
+}
+
+export async function updateGroup(id, fields) {
+  Object.assign(db.groups.find((g) => g.id === id), fields)
+  save()
+}
+
+export async function setMemberRole(groupId, userId, role) {
+  db.members.find((m) => m.group_id === groupId && m.user_id === userId).role = role
+  save()
+}
+
+export async function removeMember(groupId, userId) {
+  db.members = db.members.filter((m) => !(m.group_id === groupId && m.user_id === userId))
+  save()
+}
+
+export async function banMember(groupId, userId, byId) {
+  db.bans.push({ group_id: groupId, user_id: userId, banned_by: byId, created_at: new Date().toISOString() })
+  return removeMember(groupId, userId)
+}
+
+export function getBans(groupId) {
+  return wait(db.bans.filter((b) => b.group_id === groupId).map((b) => ({ ...b, name: prof(b.user_id).name, avatar_url: null })))
+}
+
+export async function unbanMember(groupId, userId) {
+  db.bans = db.bans.filter((b) => !(b.group_id === groupId && b.user_id === userId))
+  save()
 }
 
 export async function leaveGroup(groupId, userId) {
@@ -210,6 +275,7 @@ export async function groupPreview(code) {
 export async function joinGroup(code) {
   const g = db.groups.find((x) => x.invite_code === code)
   if (!g) throw new Error('Convite inválido')
+  if (db.bans.some((b) => b.group_id === g.id && b.user_id === ME)) throw new Error('Você foi removido deste grupo e não pode entrar de novo')
   if (!db.members.some((m) => m.group_id === g.id && m.user_id === ME)) db.members.push({ group_id: g.id, user_id: ME, joined_at: new Date().toISOString() })
   save()
   return g.id
@@ -222,17 +288,41 @@ export function getFeed({ userId, limit = 30 } = {}) {
     .slice(0, limit)
     .map((p) => {
       const pr = prof(p.user_id)
-      return { ...p, profiles: { id: pr.id, name: pr.name, avatar_url: pr.avatar_url }, goals: db.goals.find((g) => g.id === p.goal_id) || null }
+      const post_comments = db.comments
+        .filter((c) => c.post_id === p.id)
+        .map((c) => ({ ...c, profiles: { id: c.user_id, name: prof(c.user_id).name, avatar_url: null } }))
+      const post_reactions = db.reactions.filter((r) => r.post_id === p.id)
+      return { ...p, profiles: { id: pr.id, name: pr.name, avatar_url: pr.avatar_url }, goals: db.goals.find((g) => g.id === p.goal_id) || null, post_comments, post_reactions }
     })
   return wait(rows)
 }
 
-export async function createPost({ userId, goalId, text, file }) {
-  const image_url = file ? await toDataUrl(file) : null
+export const uploadPhoto = (userId, file) => toDataUrl(file)
+
+export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
+  const image_url = file ? await toDataUrl(file) : imageUrl
   const p = { id: uid(), user_id: userId, goal_id: goalId || null, text, image_url, created_at: new Date().toISOString() }
   db.posts.push(p)
   save()
   return wait(p)
+}
+
+export async function addComment(postId, userId, text) {
+  const c = { id: uid(), post_id: postId, user_id: userId, text, created_at: new Date().toISOString() }
+  db.comments.push(c)
+  save()
+  return wait({ ...c, profiles: { id: userId, name: prof(userId).name, avatar_url: null } })
+}
+
+export async function deleteComment(id) {
+  db.comments = db.comments.filter((c) => c.id !== id)
+  save()
+}
+
+export async function setReaction(postId, userId, emoji, on) {
+  db.reactions = db.reactions.filter((r) => !(r.post_id === postId && r.user_id === userId && r.emoji === emoji))
+  if (on) db.reactions.push({ post_id: postId, user_id: userId, emoji })
+  save()
 }
 
 export async function deletePost(id) {
@@ -256,7 +346,7 @@ function toDataUrl(file, max = 900) {
   })
 }
 
-const FIELDS = ['title', 'type', 'target', 'unit', 'color']
+const FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo']
 const pick = (o) => Object.fromEntries(FIELDS.map((k) => [k, o[k] ?? null]))
 
 export function getGroupGoals(groupId) {
@@ -277,12 +367,12 @@ export function getPendingGroupGoals(userId) {
   return wait(
     db.groupGoals
       .filter((g) => myGroupIds().includes(g.group_id) && !mine.has(g.id) && !declined.has(g.id))
-      .map((g) => ({ ...g, groups: { name: db.groups.find((x) => x.id === g.group_id)?.name }, profiles: { name: prof(g.created_by).name } }))
+      .map((g) => ({ ...g, groups: { name: db.groups.find((x) => x.id === g.group_id)?.name, allow_backfill: db.groups.find((x) => x.id === g.group_id)?.allow_backfill }, profiles: { name: prof(g.created_by).name } }))
   )
 }
 
 export async function createGroupGoal({ groupId, userId, goal }) {
-  const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, created_at: new Date().toISOString() }
+  const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, created_at: new Date().toISOString() }
   db.groupGoals.push(gg)
   await acceptGroupGoal(gg, userId)
   return wait(gg)

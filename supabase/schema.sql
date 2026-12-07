@@ -215,3 +215,182 @@ create policy "criar metas" on public.goals for insert with check (
   user_id = auth.uid()
   and (group_goal_id is null or exists (select 1 from group_goals gg where gg.id = group_goal_id and is_member(gg.group_id)))
 );
+
+-- Atualização: comentários nos registros e regra de datas anteriores no grupo
+alter table public.checkins add column if not exists note text;
+alter table public.groups add column if not exists allow_backfill boolean not null default true;
+
+create or replace function public.can_log_day(g uuid, d date)
+returns boolean language sql security definer stable set search_path = public as $$
+  select d <= current_date + 1 and (
+    d >= current_date - 1
+    or not exists (
+      select 1 from goals gl
+      join group_goals gg on gg.id = gl.group_goal_id
+      join groups gr on gr.id = gg.group_id
+      where gl.id = g and not gr.allow_backfill
+    )
+  );
+$$;
+
+drop policy if exists "criar checkins" on public.checkins;
+drop policy if exists "editar checkins" on public.checkins;
+drop policy if exists "apagar checkins" on public.checkins;
+
+create policy "criar checkins" on public.checkins for insert
+  with check (user_id = auth.uid() and can_see_goal(goal_id) and can_log_day(goal_id, day));
+create policy "editar checkins" on public.checkins for update
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and can_log_day(goal_id, day));
+create policy "apagar checkins" on public.checkins for delete
+  using (user_id = auth.uid() and can_log_day(goal_id, day));
+
+-- Atualização: administradores, expulsar e banir
+alter table public.group_members add column if not exists role text not null default 'member';
+update public.group_members m set role = 'admin' from public.groups g where g.id = m.group_id and g.owner_id = m.user_id;
+
+create table if not exists public.group_bans (
+  group_id uuid references public.groups(id) on delete cascade,
+  user_id uuid references public.profiles(id) on delete cascade,
+  banned_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+alter table public.group_bans enable row level security;
+
+create or replace function public.is_admin(g uuid)
+returns boolean language sql security definer stable set search_path = public as $$
+  select exists (select 1 from groups where id = g and owner_id = auth.uid())
+      or exists (select 1 from group_members where group_id = g and user_id = auth.uid() and role = 'admin');
+$$;
+
+create or replace function public.group_owner(g uuid)
+returns uuid language sql security definer stable set search_path = public as $$
+  select owner_id from groups where id = g;
+$$;
+
+create or replace function public.add_owner_as_member()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into group_members (group_id, user_id, role) values (new.id, new.owner_id, 'admin');
+  return new;
+end $$;
+
+create or replace function public.join_group(code text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare gid uuid;
+begin
+  select id into gid from groups where invite_code = code;
+  if gid is null then raise exception 'Convite inválido'; end if;
+  if exists (select 1 from group_bans where group_id = gid and user_id = auth.uid()) then
+    raise exception 'Você foi removido deste grupo e não pode entrar de novo';
+  end if;
+  insert into group_members (group_id, user_id) values (gid, auth.uid()) on conflict do nothing;
+  return gid;
+end $$;
+
+drop policy if exists "sair do grupo" on public.group_members;
+create policy "sair ou remover do grupo" on public.group_members for delete
+  using (user_id = auth.uid() or (is_admin(group_id) and user_id <> group_owner(group_id)));
+create policy "admin muda cargo" on public.group_members for update
+  using (is_admin(group_id) and user_id <> group_owner(group_id))
+  with check (role in ('admin', 'member'));
+
+drop policy if exists "dono edita grupo" on public.groups;
+create policy "admin edita grupo" on public.groups for update using (is_admin(id));
+
+drop policy if exists "criador apaga meta do grupo" on public.group_goals;
+create policy "criador ou admin apaga meta do grupo" on public.group_goals for delete
+  using (created_by = auth.uid() or is_admin(group_id));
+
+create policy "admin ve banidos" on public.group_bans for select using (is_admin(group_id));
+create policy "admin bane" on public.group_bans for insert
+  with check (is_admin(group_id) and banned_by = auth.uid() and user_id <> group_owner(group_id));
+create policy "admin desbane" on public.group_bans for delete using (is_admin(group_id));
+
+create or replace function public.group_bans_list(g uuid)
+returns table (user_id uuid, name text, avatar_url text, created_at timestamptz)
+language sql security definer stable set search_path = public as $$
+  select b.user_id, p.name, p.avatar_url, b.created_at
+  from group_bans b join profiles p on p.id = b.user_id
+  where b.group_id = g and is_admin(g)
+  order by b.created_at desc;
+$$;
+
+-- Atualização: desafios de curto período e metas com foto obrigatória
+alter table public.group_goals add column if not exists starts_on date;
+alter table public.group_goals add column if not exists ends_on date;
+alter table public.group_goals add column if not exists require_photo boolean not null default false;
+alter table public.goals add column if not exists require_photo boolean not null default false;
+alter table public.checkins add column if not exists photo_url text;
+
+create or replace function public.can_log_day(g uuid, d date)
+returns boolean language sql security definer stable set search_path = public as $$
+  select d <= current_date + 1
+  and (
+    d >= current_date - 1
+    or not exists (
+      select 1 from goals gl
+      join group_goals gg on gg.id = gl.group_goal_id
+      join groups gr on gr.id = gg.group_id
+      where gl.id = g and not gr.allow_backfill
+    )
+  )
+  and not exists (
+    select 1 from goals gl
+    join group_goals gg on gg.id = gl.group_goal_id
+    where gl.id = g and ((gg.starts_on is not null and d < gg.starts_on) or (gg.ends_on is not null and d > gg.ends_on))
+  );
+$$;
+
+create or replace function public.photo_ok(g uuid, v numeric, photo text)
+returns boolean language sql security definer stable set search_path = public as $$
+  select v <= 0 or photo is not null or not coalesce((select require_photo from goals where id = g), false);
+$$;
+
+drop policy if exists "criar checkins" on public.checkins;
+drop policy if exists "editar checkins" on public.checkins;
+
+create policy "criar checkins" on public.checkins for insert
+  with check (user_id = auth.uid() and can_see_goal(goal_id) and can_log_day(goal_id, day) and photo_ok(goal_id, value, photo_url));
+create policy "editar checkins" on public.checkins for update
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and can_log_day(goal_id, day) and photo_ok(goal_id, value, photo_url));
+
+-- Atualização: comentários e reações nos posts
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  text text not null check (char_length(text) between 1 and 500),
+  created_at timestamptz not null default now()
+);
+create index if not exists post_comments_post on public.post_comments (post_id, created_at);
+
+create table if not exists public.post_reactions (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null check (emoji in ('🔥', '💪', '👏', '😂', '❤️')),
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id, emoji)
+);
+
+create or replace function public.can_see_post(p uuid)
+returns boolean language sql security definer stable set search_path = public as $$
+  select exists (
+    select 1 from posts where id = p and shares_group(user_id) and (goal_id is null or can_see_goal(goal_id))
+  );
+$$;
+
+alter table public.post_comments enable row level security;
+alter table public.post_reactions enable row level security;
+
+create policy "ver comentarios" on public.post_comments for select using (can_see_post(post_id));
+create policy "comentar" on public.post_comments for insert with check (user_id = auth.uid() and can_see_post(post_id));
+create policy "apagar comentario" on public.post_comments for delete using (
+  user_id = auth.uid() or exists (select 1 from posts where id = post_id and posts.user_id = auth.uid())
+);
+
+create policy "ver reacoes" on public.post_reactions for select using (can_see_post(post_id));
+create policy "reagir" on public.post_reactions for insert with check (user_id = auth.uid() and can_see_post(post_id));
+create policy "tirar reacao" on public.post_reactions for delete using (user_id = auth.uid());

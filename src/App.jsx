@@ -12,6 +12,7 @@ import Groups from './pages/Groups'
 import GroupDetail from './pages/GroupDetail'
 import Invite from './pages/Invite'
 import Profile from './pages/Profile'
+import InstallApp from './components/InstallApp'
 
 const PENDING_INVITE = 'convite-pendente'
 
@@ -40,6 +41,7 @@ export default function App() {
     <div className="app">
       {DEMO && <div className="demo-bar">Modo demonstração · dados fictícios salvos só neste navegador</div>}
       <main className="page">
+        {!DEMO && <InstallApp />}
         <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/meta/nova" element={<GoalForm />} />

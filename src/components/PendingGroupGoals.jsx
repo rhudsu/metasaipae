@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { UsersRound } from 'lucide-react'
+import { Camera, Trophy, UsersRound } from 'lucide-react'
+import { challengeLabel, challengeOf } from '../lib/rules'
 import { acceptGroupGoal, declineGroupGoal, getPendingGroupGoals } from '../lib/api'
 import { typeOf } from '../lib/goalTypes'
 
@@ -8,7 +9,7 @@ export default function PendingGroupGoals({ userId, onAccepted }) {
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
-    getPendingGroupGoals(userId).then(setItems).catch(() => setItems([]))
+    getPendingGroupGoals(userId).then((l) => setItems(l.filter((g) => challengeOf(g)?.status !== 'ended'))).catch(() => setItems([]))
   }, [userId])
 
   async function answer(gg, accept) {
@@ -23,14 +24,25 @@ export default function PendingGroupGoals({ userId, onAccepted }) {
   }
 
   if (!items.length) return null
-  return items.map((gg) => (
+  return items.map((gg) => {
+    const ch = challengeOf(gg)
+    return (
     <section key={gg.id} className="card invite-card" style={{ borderColor: gg.color }}>
       <div className="with-icon muted small">
         <UsersRound size={16} aria-hidden="true" />
-        {gg.profiles?.name} propôs no grupo {gg.groups?.name}
+        {ch ? <Trophy size={16} aria-hidden="true" /> : null}
+        {gg.profiles?.name} {ch ? 'lançou um desafio' : 'propôs'} no grupo {gg.groups?.name}
       </div>
       <div className="goal-name">{gg.title}</div>
-      <div className="muted small">{typeOf(gg).describe(gg)}</div>
+      <div className="meta-badges">
+        <span className="muted small">{typeOf(gg).describe(gg)}</span>
+        {ch && <span className={`badge challenge ${ch.status}`}>{ch.total} dias · {challengeLabel(ch)}</span>}
+        {gg.require_photo && (
+          <span className="badge with-icon">
+            <Camera size={13} aria-hidden="true" /> exige foto
+          </span>
+        )}
+      </div>
       <div className="row">
         <button className="btn primary" disabled={busy === gg.id} onClick={() => answer(gg, true)}>
           Aceitar e participar
@@ -40,5 +52,6 @@ export default function PendingGroupGoals({ userId, onAccepted }) {
         </button>
       </div>
     </section>
-  ))
+    )
+  })
 }

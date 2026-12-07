@@ -1,12 +1,14 @@
 import Skeleton from '../components/Skeleton'
 import { ask } from '../lib/ask'
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createGroupGoal, deleteGoal, getGoal, getGroup, saveGoal } from '../lib/api'
 import { COLOR_NAMES, COLORS, GOAL_TYPES } from '../lib/goalTypes'
+import { addDays, toKey, today } from '../lib/dates'
 
-const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false }
+const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false }
+const DURATIONS = [3, 7, 14, 21, 30]
 
 export default function GoalForm() {
   const { id, groupId } = useParams()
@@ -16,6 +18,10 @@ export default function GoalForm() {
   const [goal, setGoal] = useState(id ? null : EMPTY)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [params] = useSearchParams()
+  const [challenge, setChallenge] = useState(params.get('desafio') === '1')
+  const [startsOn, setStartsOn] = useState(toKey(today()))
+  const [days, setDays] = useState(7)
 
   useEffect(() => {
     if (groupId) getGroup(groupId).then((g) => setGroupName(g.name)).catch(() => {})
@@ -43,7 +49,8 @@ export default function GoalForm() {
     setSaving(true)
     try {
       if (groupId) {
-        await createGroupGoal({ groupId, userId: user.id, goal: { ...goal, target: Number(goal.target) || 1 } })
+        const extra = challenge ? { starts_on: startsOn, ends_on: toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)) } : {}
+        await createGroupGoal({ groupId, userId: user.id, goal: { ...goal, ...extra, target: Number(goal.target) || 1 } })
         return navigate(`/grupo/${groupId}`, { replace: true })
       }
       const saved = await saveGoal({
@@ -69,7 +76,7 @@ export default function GoalForm() {
     <form className="form" onSubmit={submit}>
       <header className="page-head">
         <div>
-          <h1>{id ? 'Editar meta' : groupId ? 'Nova meta do grupo' : 'Nova meta'}</h1>
+          <h1>{id ? 'Editar meta' : groupId ? (challenge ? 'Novo desafio' : 'Nova meta do grupo') : 'Nova meta'}</h1>
           {groupId && (
             <p className="muted small">
               Todos de {groupName || 'grupo'} vão receber o convite para aceitar. Você já entra participando.
@@ -138,6 +145,43 @@ export default function GoalForm() {
         ))}
       </div>
 
+      <label className="switch">
+        <input type="checkbox" checked={!!goal.require_photo} onChange={set('require_photo')} />
+        <span>
+          Exigir foto <small className="muted">(o dia só conta com uma foto, tirada na hora ou da galeria)</small>
+        </span>
+      </label>
+
+      {groupId && (
+        <>
+          <label className="switch">
+            <input type="checkbox" checked={challenge} onChange={(e) => setChallenge(e.target.checked)} />
+            <span>
+              Desafio com prazo <small className="muted">(tem início e fim, com ranking e vencedor)</small>
+            </span>
+          </label>
+          {challenge && (
+            <div className="challenge-fields">
+              <div className="label" id="dur-label">Duração</div>
+              <div className="segmented wrap" role="group" aria-labelledby="dur-label">
+                {DURATIONS.map((n) => (
+                  <button type="button" key={n} className={days === n ? 'on' : ''} aria-pressed={days === n} onClick={() => setDays(n)}>
+                    {n} dias
+                  </button>
+                ))}
+              </div>
+              <label>
+                Começa em
+                <input type="date" min={toKey(today())} value={startsOn} onChange={(e) => setStartsOn(e.target.value || toKey(today()))} />
+              </label>
+              <div className="muted small">
+                Termina em {toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)).split('-').reverse().join('/')}. Quem entrar depois ainda pode participar até o fim.
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
       {!groupId && (
       <label className="switch">
         <input type="checkbox" checked={goal.is_hidden} onChange={set('is_hidden')} />
@@ -148,7 +192,7 @@ export default function GoalForm() {
       )}
 
       <button className="btn primary big" disabled={saving}>
-        {saving ? 'Salvando…' : groupId ? 'Criar e convidar o grupo' : 'Salvar'}
+        {saving ? 'Salvando…' : groupId ? (challenge ? 'Lançar desafio' : 'Criar e convidar o grupo') : 'Salvar'}
       </button>
       {id && (
         <button type="button" className="btn danger" onClick={remove}>

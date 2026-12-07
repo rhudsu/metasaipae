@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react'
+import { Camera, ImagePlus, X } from 'lucide-react'
+import { createPost, uploadPhoto } from '../lib/api'
+import { shortDate } from '../lib/dates'
+import { typeOf } from '../lib/goalTypes'
+
+export default function DayEntry({ goal, day, entry, pendingValue, userId, onSave, onCancel }) {
+  const type = typeOf(goal)
+  const camRef = useRef()
+  const galRef = useRef()
+  const [note, setNote] = useState(entry?.note || '')
+  const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState(entry?.photo_url || null)
+  const [share, setShare] = useState(true)
+  const [done, setDone] = useState(pendingValue != null ? pendingValue > 0 : (entry?.value || 0) > 0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => () => file && URL.revokeObjectURL(preview), [file])
+
+  const value = pendingValue != null ? pendingValue : type.input === 'toggle' ? (done ? 1 : 0) : entry?.value || 0
+  const needsPhoto = goal.require_photo && value > 0 && !preview
+
+  function pick(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setFile(f)
+    setPreview(URL.createObjectURL(f))
+  }
+
+  async function save() {
+    if (needsPhoto) return setError('Esta meta exige uma foto. Tire ou escolha uma para contar o dia.')
+    setBusy(true)
+    setError('')
+    try {
+      const photoUrl = file ? await uploadPhoto(userId, file) : preview
+      await onSave(value, note.trim() || null, photoUrl || null)
+      if (file && share) await createPost({ userId, goalId: goal.id, text: note.trim() || `${goal.title} ✔`, imageUrl: photoUrl })
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="day-entry">
+      <div className="day-entry-head">
+        <b>{shortDate(day)}</b>
+        {type.input === 'toggle' && pendingValue == null && (
+          <div className="seg" role="group" aria-label="Fez nesse dia?">
+            <button type="button" className={done ? 'on' : ''} aria-pressed={done} onClick={() => setDone(true)}>
+              Fiz
+            </button>
+            <button type="button" className={!done ? 'on off' : ''} aria-pressed={!done} onClick={() => setDone(false)}>
+              Não fiz
+            </button>
+          </div>
+        )}
+        {type.input === 'amount' && (
+          <span className="muted small">
+            {value} {goal.unit || type.defaultUnit}
+          </span>
+        )}
+      </div>
+
+      {(goal.require_photo || preview || value > 0) && (
+        <div className="photo-pick">
+          {preview ? (
+            <div className="photo-preview">
+              <img src={preview} alt="Foto do registro" />
+              <button type="button" className="icon-btn" aria-label="Remover foto" onClick={() => { setFile(null); setPreview(null) }}>
+                <X size={18} />
+              </button>
+            </div>
+          ) : (
+            <div className="row">
+              <button type="button" className={`btn${goal.require_photo ? ' primary' : ''}`} onClick={() => camRef.current.click()}>
+                <Camera size={18} aria-hidden="true" /> Abrir câmera
+              </button>
+              <button type="button" className="btn" onClick={() => galRef.current.click()}>
+                <ImagePlus size={18} aria-hidden="true" /> Galeria
+              </button>
+            </div>
+          )}
+          {goal.require_photo && !preview && <div className="muted small">Foto obrigatória para contar o dia.</div>}
+          <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+          <input ref={galRef} type="file" accept="image/*" hidden onChange={pick} />
+          {file && (
+            <label className="switch small">
+              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+              <span>Postar a foto no feed</span>
+            </label>
+          )}
+        </div>
+      )}
+
+      <label className="sr-only" htmlFor={`note-${goal.id}`}>Comentário</label>
+      <textarea
+        id={`note-${goal.id}`}
+        rows={2}
+        maxLength={280}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder={value > 0 ? 'Como foi? (opcional)' : 'O que aconteceu? Anotar ajuda a entender o padrão'}
+      />
+      {error && <div className="error">{error}</div>}
+      <div className="row">
+        <button type="button" className="btn primary" disabled={busy} onClick={save}>
+          {busy ? 'Salvando…' : 'Salvar'}
+        </button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  )
+}

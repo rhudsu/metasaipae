@@ -3,7 +3,7 @@ import { typeOf } from '../lib/goalTypes'
 
 export default function Achievements({ goal, map, result, changes }) {
   const weekly = typeOf(goal).period === 'week'
-  const count = Object.keys(map).length
+  const count = Object.values(map).filter((v) => v > 0).length
   const best = result.streak.best
   const list = [
     { icon: Star, title: 'Primeiro passo', desc: 'Primeiro registro', value: count, goal: 1 },

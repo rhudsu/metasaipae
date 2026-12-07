@@ -3,7 +3,7 @@ import { useAuth } from '../auth'
 import { createPost, deletePost, getCheckinsForGoals, getFeed, getGoals } from '../lib/api'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import { Camera } from 'lucide-react'
+import { Camera, ImagePlus } from 'lucide-react'
 
 export default function Feed() {
   const { user } = useAuth()
@@ -61,9 +61,15 @@ export default function Feed() {
         <textarea aria-label="Texto do post" rows={2} placeholder="Como foi hoje? Mostre seu progresso…" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="composer-row">
           <label className="btn file-btn">
-            <Camera size={18} aria-hidden="true" /> {file ? file.name.slice(0, 14) : 'Foto'}
-            <input className="sr-only" type="file" accept="image/*" onChange={(e) => setFile(e.target.files[0] || null)} />
+            <Camera size={18} aria-hidden="true" /> {file ? file.name.slice(0, 12) : 'Câmera'}
+            <input className="sr-only" type="file" accept="image/*" capture="environment" onChange={(e) => setFile(e.target.files[0] || null)} />
           </label>
+          {!file && (
+            <label className="btn file-btn">
+              <ImagePlus size={18} aria-hidden="true" /> Galeria
+              <input className="sr-only" type="file" accept="image/*" onChange={(e) => setFile(e.target.files[0] || null)} />
+            </label>
+          )}
           <select aria-label="Ligar o post a uma meta" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
             <option value="">Sem meta</option>
             {goals.map((g) => (

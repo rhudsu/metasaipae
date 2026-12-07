@@ -1,3 +1,4 @@
+import InstallApp from '../components/InstallApp'
 import { useState } from 'react'
 import { useAuth } from '../auth'
 
@@ -97,6 +98,7 @@ export default function Login({ invited }) {
           Entrar com Google
         </button>
       )}
+      <InstallApp />
     </div>
   )
 }

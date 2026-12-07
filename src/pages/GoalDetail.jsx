@@ -16,7 +16,9 @@ import CheckinControl from '../components/CheckinControl'
 import Analysis from '../components/Analysis'
 import Avatar from '../components/Avatar'
 import Skeleton from '../components/Skeleton'
-import { ArrowRight, Compass, Lock, Rocket } from 'lucide-react'
+import { ArrowRight, Camera, Compass, Lock, Rocket, Trophy } from 'lucide-react'
+import DayEntry from '../components/DayEntry'
+import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const tooltipStyle = { background: '#1a2130', border: '1px solid #323c4f', color: '#f8fafc', borderRadius: 8 }
@@ -30,6 +32,7 @@ export default function GoalDetail() {
   const [selected, setSelected] = useState(null)
   const [manual, setManual] = useState('')
   const [period, setPeriod] = useState('month')
+  const [pending, setPending] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -55,15 +58,29 @@ export default function GoalDetail() {
   const shortPeriod = period === 'week' || period === 'month'
   const unit = goal.unit || type.defaultUnit || ''
 
-  async function changeDay(day, value) {
+  const entryOf = (day) => checkins.find((c) => c.day === day)
+  const diary = checkins.filter((c) => c.note || c.photo_url).sort((a, b) => b.day.localeCompare(a.day))
+  const ch = challengeOf(goal.group_goals)
+
+  async function write(day, value, note, photo_url) {
     const prev = checkins
     const rest = checkins.filter((c) => c.day !== day)
-    setCheckins(value > 0 ? [...rest, { goal_id: goal.id, day, value }] : rest)
+    setCheckins(value > 0 || note || photo_url ? [...rest, { goal_id: goal.id, day, value, note, photo_url }] : rest)
     try {
-      await setCheckin(goal, day, value)
+      await setCheckin(goal, day, value, note, photo_url)
     } catch (e) {
       setCheckins(prev)
-      setError(e.message)
+      throw e
+    }
+  }
+
+  async function changeDay(day, value) {
+    const e = entryOf(day)
+    if (goal.require_photo && value > 0 && !e?.photo_url) return setPending(value)
+    try {
+      await write(day, value, e?.note || null, e?.photo_url || null)
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -95,6 +112,11 @@ export default function GoalDetail() {
               {type.label} · {type.describe(goal)}
             </span>
             <GroupBadge goal={goal} />
+            {goal.require_photo && (
+              <span className="badge with-icon">
+                <Camera size={13} aria-hidden="true" /> exige foto
+              </span>
+            )}
           </div>
         </div>
         {isOwner && (
@@ -106,8 +128,21 @@ export default function GoalDetail() {
 
       {error && <div className="error">{error}</div>}
 
+      {ch && (
+        <Link to={`/grupo/${goal.group_goals.group_id}`} className={`card challenge-banner ${ch.status}`}>
+          <Trophy size={22} aria-hidden="true" />
+          <div>
+            <b>Desafio de {ch.total} dias · {challengeLabel(ch)}</b>
+            <div className="bar">
+              <div style={{ width: `${(ch.elapsed / ch.total) * 100}%`, background: goal.color }} />
+            </div>
+            <div className="muted small">Ver ranking do desafio</div>
+          </div>
+        </Link>
+      )}
+
       <section className="card">
-        <PeriodPicker value={period} onChange={(p) => { setPeriod(p); setSelected(null) }} />
+        <PeriodPicker value={period} onChange={(p) => { setPeriod(p); setSelected(null); setPending(null) }} />
         <PeriodView
           period={period}
           data={pdata}
@@ -115,18 +150,68 @@ export default function GoalDetail() {
           unit={unit}
           showSum={type.input === 'amount'}
           selected={selected}
-          onSelect={isOwner ? (k) => setSelected(k === selected ? null : k) : undefined}
+          onSelect={(k) => { setSelected(k === selected ? null : k); setPending(null) }}
         />
-        {isOwner && !selected && <div className="muted small">Toque em um dia para corrigir o registro.</div>}
-        {isOwner && selected && (
-          <div className="day-editor">
-            <span>
-              {shortDate(selected)}: {map[selected] || 0} {type.input === 'amount' ? unit : map[selected] ? '(feito)' : ''}
-            </span>
-            <CheckinControl goal={goal} value={map[selected] || 0} onChange={(v) => changeDay(selected, v)} />
-          </div>
-        )}
+        {!selected && <div className="muted small">{isOwner ? 'Toque em um dia para registrar, comentar ou pôr foto.' : 'Toque em um dia para ver o comentário.'}</div>}
+        {selected && (() => {
+          const e = entryOf(selected)
+          const rule = canLogDay(goal, selected)
+          if (!isOwner || !rule.ok)
+            return (
+              <div className="day-editor col">
+                <span>
+                  {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : map[selected] ? 'feito' : 'não feito'}
+                </span>
+                {e?.photo_url && <img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
+                {e?.note && <p className="entry-note">{e.note}</p>}
+                {isOwner && <div className="locked-note"><Lock size={14} aria-hidden="true" /> {rule.reason}</div>}
+              </div>
+            )
+          return (
+            <>
+              <div className="day-editor">
+                <span>
+                  {shortDate(selected)}: {map[selected] || 0} {type.input === 'amount' ? unit : map[selected] ? '(feito)' : ''}
+                </span>
+                {type.input === 'amount' && <CheckinControl goal={goal} value={map[selected] || 0} onChange={(v) => changeDay(selected, v)} />}
+              </div>
+              <DayEntry
+                key={`${selected}-${pending}`}
+                goal={goal}
+                day={selected}
+                entry={e}
+                userId={user.id}
+                pendingValue={pending}
+                onCancel={() => { setSelected(null); setPending(null) }}
+                onSave={async (v, note, photo) => {
+                  await write(selected, v, note, photo)
+                  setPending(null)
+                }}
+              />
+            </>
+          )
+        })()}
       </section>
+
+      {diary.length > 0 && (
+        <section className="card">
+          <h3>Diário</h3>
+          <ul className="diary">
+            {diary.slice(0, 20).map((c) => (
+              <li key={c.day} className={Number(c.value) > 0 ? 'did' : 'didnt'}>
+                <button type="button" className="diary-day" onClick={() => setSelected(c.day)}>
+                  <b>{shortDate(c.day)}</b>
+                  <span className="muted small">{Number(c.value) > 0 ? 'fez' : 'não fez'}</span>
+                </button>
+                <div>
+                  {c.photo_url && <img src={c.photo_url} alt={`Foto de ${shortDate(c.day)}`} loading="lazy" />}
+                  {c.note && <p>{c.note}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Analysis result={result} unitLabel={type.period === 'week' ? 'semanas' : 'dias'} />
 

@@ -1,12 +1,12 @@
-import { addDays, startOfWeek, toKey, today } from '../lib/dates'
+import { addDays, fromKey, startOfWeek, toKey, today } from '../lib/dates'
 import { dayRatio, typeOf } from '../lib/goalTypes'
 
-export default function GoalProgress({ goal, map }) {
+export default function GoalProgress({ goal, map, day }) {
   const type = typeOf(goal)
-  const todayKey = toKey(today())
+  const todayKey = day || toKey(today())
 
   if (type.period === 'week') {
-    const ws = startOfWeek(today())
+    const ws = startOfWeek(fromKey(todayKey))
     let done = 0
     for (let i = 0; i < 7; i++) if (dayRatio(goal, map[toKey(addDays(ws, i))]) >= 1) done++
     const pct = Math.min(1, done / goal.target)
