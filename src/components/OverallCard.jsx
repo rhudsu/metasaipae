@@ -5,7 +5,7 @@ import PeriodPicker from './PeriodPicker'
 import PeriodView from './PeriodView'
 
 export default function OverallCard({ title, goals, checkins }) {
-  const [period, setPeriod] = useState('month')
+  const [period, setPeriod] = useState('week')
   const since = goals.length ? new Date(Math.min(...goals.map((g) => new Date(g.created_at)))) : undefined
   const data = overallPeriod(overallMap(goals, checkins), period, since)
   return (

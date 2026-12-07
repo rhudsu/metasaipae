@@ -3,16 +3,24 @@ import { useAuth } from '../auth'
 import { createPost, deletePost, getCheckinsForGoals, getFeed, getGoals } from '../lib/api'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import { Camera, ImagePlus } from 'lucide-react'
+import { Camera, ImagePlus, Send, X } from 'lucide-react'
+import Avatar from '../components/Avatar'
 
 export default function Feed() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const [posts, setPosts] = useState(null)
   const [checkins, setCheckins] = useState([])
   const [goals, setGoals] = useState([])
   const [text, setText] = useState('')
   const [goalId, setGoalId] = useState('')
   const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState(null)
+
+  function pickFile(f) {
+    if (preview) URL.revokeObjectURL(preview)
+    setFile(f || null)
+    setPreview(f ? URL.createObjectURL(f) : null)
+  }
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
 
@@ -36,7 +44,7 @@ export default function Feed() {
     try {
       await createPost({ userId: user.id, goalId, text: text.trim(), file })
       setText('')
-      setFile(null)
+      pickFile(null)
       setGoalId('')
       e.target.reset()
       await load()
@@ -58,28 +66,62 @@ export default function Feed() {
       </header>
 
       <form className="card composer" onSubmit={submit}>
-        <textarea aria-label="Texto do post" rows={2} placeholder="Como foi hoje? Mostre seu progresso…" value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="composer-row">
-          <label className="btn file-btn">
-            <Camera size={18} aria-hidden="true" /> {file ? file.name.slice(0, 12) : 'Câmera'}
-            <input className="sr-only" type="file" accept="image/*" capture="environment" onChange={(e) => setFile(e.target.files[0] || null)} />
-          </label>
-          {!file && (
-            <label className="btn file-btn">
-              <ImagePlus size={18} aria-hidden="true" /> Galeria
-              <input className="sr-only" type="file" accept="image/*" onChange={(e) => setFile(e.target.files[0] || null)} />
-            </label>
-          )}
-          <select aria-label="Ligar o post a uma meta" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-            <option value="">Sem meta</option>
+        <div className="composer-top">
+          <Avatar profile={profile} size={36} />
+          <textarea
+            aria-label="Texto do post"
+            rows={text ? 3 : 1}
+            maxLength={1000}
+            placeholder="Como foi hoje? Mostre seu progresso…"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+
+        {preview && (
+          <div className="photo-preview composer-photo">
+            <img src={preview} alt="Foto do post" />
+            <button type="button" className="icon-btn" aria-label="Remover foto" onClick={() => pickFile(null)}>
+              <X size={18} />
+            </button>
+          </div>
+        )}
+
+        {goals.length > 0 && (
+          <div className="goal-pick" role="group" aria-label="Ligar o post a uma meta">
+            <span className="muted small">Meta:</span>
+            <button type="button" className={`pick${!goalId ? ' on' : ''}`} aria-pressed={!goalId} onClick={() => setGoalId('')}>
+              Nenhuma
+            </button>
             {goals.map((g) => (
-              <option key={g.id} value={g.id}>
+              <button
+                type="button"
+                key={g.id}
+                className={`pick${goalId === g.id ? ' on' : ''}`}
+                style={{ '--c': g.color }}
+                aria-pressed={goalId === g.id}
+                onClick={() => setGoalId(goalId === g.id ? '' : g.id)}
+              >
+                <span className="gc-dot" aria-hidden="true" />
                 {g.title}
-              </option>
+              </button>
             ))}
-          </select>
-          <button className="btn primary" disabled={sending}>
-            {sending ? '…' : 'Postar'}
+          </div>
+        )}
+
+        <div className="composer-bar">
+          <label className="icon-btn file-icon" title="Tirar foto">
+            <Camera size={22} aria-hidden="true" />
+            <span className="sr-only">Tirar foto com a câmera</span>
+            <input className="sr-only" type="file" accept="image/*" capture="environment" onChange={(e) => pickFile(e.target.files[0])} />
+          </label>
+          <label className="icon-btn file-icon" title="Escolher da galeria">
+            <ImagePlus size={22} aria-hidden="true" />
+            <span className="sr-only">Escolher foto da galeria</span>
+            <input className="sr-only" type="file" accept="image/*" onChange={(e) => pickFile(e.target.files[0])} />
+          </label>
+          <button className="btn primary post-btn" disabled={sending || (!text.trim() && !file)}>
+            <Send size={16} aria-hidden="true" /> {sending ? 'Postando…' : 'Postar'}
           </button>
         </div>
       </form>

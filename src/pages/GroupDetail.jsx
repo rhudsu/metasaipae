@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, Camera, Crown, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
+import { Ban, Camera, Check, Copy, Crown, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
 import { useAuth } from '../auth'
 import { acceptGroupGoal, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
 import { checkinMap } from '../lib/analysis'
@@ -56,6 +56,8 @@ export default function GroupDetail() {
   const [data, setData] = useState(null)
   const [period, setPeriod] = useState('week')
   const [copied, setCopied] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [newName, setNewName] = useState('')
   const [error, setError] = useState('')
 
   async function load() {
@@ -90,6 +92,14 @@ export default function GroupDetail() {
   const inviteLink = DEMO
     ? `${window.location.href.split('#')[0]}#/convite/${group.invite_code}`
     : `${window.location.origin}/convite/${group.invite_code}`
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(inviteLink)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {}
+  }
 
   async function share() {
     if (navigator.share) {
@@ -134,13 +144,40 @@ export default function GroupDetail() {
     <>
       <header className="page-head">
         <div>
-          <h1>{group.name}</h1>
+          {renaming ? (
+            <form
+              className="rename-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (newName.trim()) act(() => updateGroup(group.id, { name: newName.trim() })).then(() => setRenaming(false))
+              }}
+            >
+              <input autoFocus aria-label="Nome do grupo" maxLength={40} value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <button className="icon-btn" aria-label="Salvar nome">
+                <Check size={20} />
+              </button>
+              <button type="button" className="icon-btn" aria-label="Cancelar" onClick={() => setRenaming(false)}>
+                <X size={20} />
+              </button>
+            </form>
+          ) : (
+            <h1 className="group-title">
+              {group.name}
+              {admin && (
+                <button className="icon-btn" aria-label="Renomear grupo" onClick={() => { setNewName(group.name); setRenaming(true) }}>
+                  <Pencil size={16} />
+                </button>
+              )}
+            </h1>
+          )}
           <div className="muted small">{group.members.length} membros</div>
         </div>
-        <button className="btn primary" onClick={share}>
-          <UserPlus size={18} aria-hidden="true" />
-          {copied ? 'Link copiado!' : 'Convidar'}
-        </button>
+        {!renaming && (
+          <button className="btn primary" onClick={share}>
+            <UserPlus size={18} aria-hidden="true" />
+            {copied ? 'Link copiado!' : 'Convidar'}
+          </button>
+        )}
       </header>
       {error && <div className="error">{error}</div>}
 
@@ -375,9 +412,24 @@ export default function GroupDetail() {
         </>
       )}
 
-      <section className="card">
-        <div className="muted small">Código de convite</div>
-        <div className="code">{group.invite_code}</div>
+      <section className="card invite-box">
+        <h3>Chame a galera</h3>
+        <p className="muted small">Quem abrir o link cai direto na tela de entrar no grupo.</p>
+        <div className="invite-link">
+          <span>{inviteLink.replace(/^https?:\/\//, '')}</span>
+          <button className="btn" onClick={copy}>
+            {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+            {copied ? 'Copiado' : 'Copiar'}
+          </button>
+        </div>
+        <div className="row">
+          <button className="btn primary" onClick={share}>
+            <Share2 size={16} aria-hidden="true" /> Compartilhar
+          </button>
+          <span className="muted small invite-code">
+            código <b>{group.invite_code}</b>
+          </span>
+        </div>
       </section>
 
       <button className="btn danger" onClick={leave}>
