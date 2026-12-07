@@ -163,9 +163,9 @@ export async function getFeed({ userId, limit = 30 } = {}) {
   return check(await q)
 }
 
-export async function uploadPhoto(userId, file) {
-  const blob = await shrinkImage(file)
-  const path = `${userId}/${Date.now()}.jpg`
+export async function uploadPhoto(userId, file, square = 0) {
+  const blob = await shrinkImage(file, square || 1280, !!square)
+  const path = `${userId}/${square ? 'avatar-' : ''}${Date.now()}.jpg`
   check(await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' }))
   return supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
 }
@@ -196,15 +196,21 @@ export async function deletePost(id) {
   return check(await supabase.from('posts').delete().eq('id', id))
 }
 
-function shrinkImage(file, max = 1280) {
+function shrinkImage(file, max = 1280, square = false) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => {
-      const scale = Math.min(1, max / Math.max(img.width, img.height))
       const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      if (square) {
+        const side = Math.min(img.width, img.height)
+        canvas.width = canvas.height = Math.min(max, side)
+        canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height)
+      } else {
+        const scale = Math.min(1, max / Math.max(img.width, img.height))
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      }
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Falha ao processar a foto'))), 'image/jpeg', 0.82)
       URL.revokeObjectURL(img.src)
     }

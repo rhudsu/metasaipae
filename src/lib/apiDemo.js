@@ -297,7 +297,7 @@ export function getFeed({ userId, limit = 30 } = {}) {
   return wait(rows)
 }
 
-export const uploadPhoto = (userId, file) => toDataUrl(file)
+export const uploadPhoto = (userId, file, square = 0) => toDataUrl(file, square || 900)
 
 export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
   const image_url = file ? await toDataUrl(file) : imageUrl

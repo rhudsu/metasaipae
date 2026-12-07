@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { deletePost, getCheckins, getFeed, getGoals, getProfile, updateProfile } from '../lib/api'
+import { deletePost, getCheckins, getFeed, getGoals, getProfile, updateProfile, uploadPhoto } from '../lib/api'
+import { Camera } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import OverallCard from '../components/OverallCard'
 import GoalMiniCard from '../components/GoalMiniCard'
@@ -16,6 +17,7 @@ export default function Profile() {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ name: '', bio: '' })
   const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
   const isMe = id === user.id
 
   useEffect(() => {
@@ -40,6 +42,29 @@ export default function Profile() {
     reloadProfile()
   }
 
+  async function changeAvatar(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setUploading(true)
+    setError('')
+    try {
+      const avatar_url = await uploadPhoto(user.id, f, 400)
+      await updateProfile(user.id, { avatar_url })
+      setData((d) => ({ ...d, profile: { ...d.profile, avatar_url } }))
+      reloadProfile()
+    } catch (err) {
+      setError(err.message)
+    }
+    setUploading(false)
+  }
+
+  async function removeAvatar() {
+    await updateProfile(user.id, { avatar_url: null })
+    setData({ ...data, profile: { ...profile, avatar_url: null } })
+    reloadProfile()
+  }
+
   async function remove(postId) {
     await deletePost(postId)
     setData({ ...data, posts: posts.filter((p) => p.id !== postId) })
@@ -48,12 +73,27 @@ export default function Profile() {
   return (
     <>
       <section className="profile-head">
-        <Avatar profile={profile} size={72} />
+        {isMe ? (
+          <label className={`avatar-edit${uploading ? ' busy' : ''}`} title="Trocar foto de perfil">
+            <Avatar profile={profile} size={72} />
+            <span className="avatar-cam" aria-hidden="true">
+              <Camera size={16} />
+            </span>
+            <input type="file" accept="image/*" className="sr-only" aria-label="Trocar foto de perfil" disabled={uploading} onChange={changeAvatar} />
+          </label>
+        ) : (
+          <Avatar profile={profile} size={72} />
+        )}
         {editing ? (
           <form className="form" onSubmit={save}>
             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             <input placeholder="Bio curta" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
             <button className="btn primary">Salvar</button>
+            {profile.avatar_url && (
+              <button type="button" className="btn ghost" onClick={removeAvatar}>
+                Remover foto de perfil
+              </button>
+            )}
           </form>
         ) : (
           <div>
@@ -73,6 +113,7 @@ export default function Profile() {
         )}
       </section>
 
+      {error && <div className="error">{error}</div>}
       {isMe && <InstallApp variant="inline" />}
 
       <OverallCard title="Frequência geral" goals={goals} checkins={checkins} />
