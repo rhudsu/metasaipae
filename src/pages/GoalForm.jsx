@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createGroupGoal, deleteGoal, getGoal, getGroup, saveGoal } from '../lib/api'
-import { COLOR_NAMES, COLORS, GOAL_TYPES } from '../lib/goalTypes'
+import { COLOR_NAMES, COLORS, GOAL_TYPES, UNITS } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
 import { fail } from '../lib/notice'
 import { usePrefs } from '../lib/prefs'
@@ -33,6 +33,7 @@ export default function GoalForm() {
   const [challenge, setChallenge] = useState(params.get('desafio') === '1')
   const [startsOn, setStartsOn] = useState(toKey(today()))
   const [days, setDays] = useState(7)
+  const [customUnit, setCustomUnit] = useState(false)
 
   useEffect(() => {
     if (groupId) getGroup(groupId).then((g) => setGroupName(g.name)).catch(() => {})
@@ -48,6 +49,11 @@ export default function GoalForm() {
   if (!goal) return <Skeleton error={error} />
 
   const type = GOAL_TYPES[goal.type]
+  const custom = customUnit || (!!goal.unit && !UNITS.some((u) => u.unit === goal.unit))
+  const pickUnit = (u) => {
+    setCustomUnit(false)
+    setGoal({ ...goal, unit: u.unit, target: id ? goal.target : u.target })
+  }
   const set = (k) => (e) => setGoal({ ...goal, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   function pickType(t) {
@@ -146,7 +152,7 @@ export default function GoalForm() {
 
       <div className="label" id="tipo-label">Tipo</div>
       <div className="type-grid" role="group" aria-labelledby="tipo-label">
-        {Object.entries(GOAL_TYPES).map(([key, t]) => (
+        {Object.entries(GOAL_TYPES).filter(([key, t]) => !t.hidden || goal.type === key).map(([key, t]) => (
           <button
             type="button"
             key={key}
@@ -162,9 +168,29 @@ export default function GoalForm() {
       </div>
       {id && <div className="muted small">O tipo não muda depois de criado.</div>}
 
+      {goal.type === 'count' && (
+        <>
+          <div className="label" id="unidade-label">Unidade</div>
+          <div className="chip-grid unit-grid" role="group" aria-labelledby="unidade-label">
+            {UNITS.map((u) => (
+              <button type="button" key={u.unit} className={!custom && (goal.unit || 'vezes') === u.unit ? 'on' : ''} aria-pressed={!custom && (goal.unit || 'vezes') === u.unit} onClick={() => pickUnit(u)}>
+                {u.unit}
+              </button>
+            ))}
+            <button type="button" className={custom ? 'on' : ''} aria-pressed={custom} onClick={() => { setCustomUnit(true); setGoal({ ...goal, unit: '' }) }}>
+              Outra
+            </button>
+          </div>
+          {custom && (
+            <label>
+              Qual unidade?
+              <input autoFocus maxLength={20} value={goal.unit || ''} onChange={set('unit')} placeholder="flexões, capítulos, kcal…" required />
+            </label>
+          )}
+
       {type.targetLabel && (
         <label>
-          {type.targetLabel}
+          {type.targetLabel}{goal.type === 'count' && goal.unit ? ` (${goal.unit})` : ''}
           <input
             type="number"
             min="1"
@@ -192,11 +218,7 @@ export default function GoalForm() {
         </>
       )}
 
-      {goal.type === 'count' && (
-        <label>
-          Unidade
-          <input value={goal.unit || ''} onChange={set('unit')} placeholder="vezes, páginas, flexões…" />
-        </label>
+        </>
       )}
 
       <div className="label" id="cor-label">Cor</div>

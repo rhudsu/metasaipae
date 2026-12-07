@@ -34,3 +34,20 @@ describe('tipos de meta', () => {
     expect(GOAL_TYPES.count.evolve(50)).toBe(55)
   })
 })
+
+describe('unidades da Contagem', () => {
+  it('Líquido some da criação mas metas antigas continuam funcionando', async () => {
+    const { GOAL_TYPES: T, quickAddsOf } = await import('../../src/lib/goalTypes')
+    expect(T.liquid.hidden).toBe(true)
+    expect(quickAddsOf(goal({ type: 'liquid', target: 2000 }))).toEqual([200, 300, 500])
+  })
+
+  it('botões rápidos seguem a unidade escolhida', async () => {
+    const { quickAddsOf, UNITS } = await import('../../src/lib/goalTypes')
+    expect(quickAddsOf(goal({ type: 'count', unit: 'ml' }))).toEqual([200, 300, 500])
+    expect(quickAddsOf(goal({ type: 'count', unit: 'páginas' }))).toEqual([5, 10, 20])
+    expect(quickAddsOf(goal({ type: 'count', unit: 'capítulos' }))).toEqual([1, 5, 10])
+    expect(quickAddsOf(goal({ type: 'daily' }))).toEqual([])
+    expect(new Set(UNITS.map((u) => u.unit)).size).toBe(UNITS.length)
+  })
+})

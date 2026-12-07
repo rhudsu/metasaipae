@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Ban, Check, RotateCcw, Undo2 } from 'lucide-react'
-import { typeOf } from '../lib/goalTypes'
+import { typeOf, quickAddsOf } from '../lib/goalTypes'
 import { isSlipMode } from '../lib/avoid'
 import { useConfirm } from './Confirm'
 
@@ -50,7 +50,7 @@ export default function CheckinControl({ goal, value = 0, onChange, disabled }) 
   return (
     <div className="amount">
       <div className="quick">
-        {type.quickAdds.map((q) => (
+        {quickAddsOf(goal).map((q) => (
           <button key={q} className="chip" disabled={disabled} onClick={() => onChange(value + q)} aria-label={`Adicionar ${q} ${unit}`}>
             +{q}
           </button>

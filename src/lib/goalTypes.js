@@ -22,6 +22,7 @@ export const GOAL_TYPES = {
     reduce: (t) => Math.max(1, t - 1),
   },
   liquid: {
+    hidden: true,
     label: 'Líquido',
     description: 'ml por dia, ex.: 2 L de água',
     input: 'amount',
@@ -37,7 +38,7 @@ export const GOAL_TYPES = {
   },
   count: {
     label: 'Contagem',
-    description: 'X por dia, ex.: 50 flexões',
+    description: 'Quantidade por dia: ml, páginas, km…',
     input: 'amount',
     targetLabel: 'Quantidade por dia',
     defaultTarget: 10,
@@ -61,6 +62,23 @@ export const GOAL_TYPES = {
     seg: ['Limpo', 'Furei'],
     describe: (g) => (g.track_slips ? 'Evitar · só marca se furar' : 'Evitar · marca os dias limpos'),
   },
+}
+
+export const UNITS = [
+  { unit: 'vezes', target: 10, adds: [1, 5, 10] },
+  { unit: 'ml', target: 2000, adds: [200, 300, 500] },
+  { unit: 'copos', target: 8, adds: [1, 2, 3] },
+  { unit: 'páginas', target: 20, adds: [5, 10, 20] },
+  { unit: 'minutos', target: 30, adds: [5, 15, 30] },
+  { unit: 'km', target: 5, adds: [1, 2, 5] },
+  { unit: 'passos', target: 8000, adds: [1000, 2000, 5000] },
+  { unit: 'repetições', target: 50, adds: [5, 10, 20] },
+]
+
+export function quickAddsOf(goal) {
+  const t = typeOf(goal)
+  if (t.input !== 'amount') return []
+  return UNITS.find((u) => u.unit === (goal.unit || t.defaultUnit))?.adds || t.quickAdds
 }
 
 export function typeOf(goal) {

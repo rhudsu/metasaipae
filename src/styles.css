@@ -1129,3 +1129,4 @@ input[type='password']::-ms-reveal { display: none; }
 .accent-dot.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
 .settings-card .switch { display: flex; }
 :root[data-accent='alice']:not([data-theme='light']):not([data-theme='alice']) .switch input[type='checkbox']:checked::after { background: #0f172a; }
+.chip-grid.unit-grid { grid-template-columns: repeat(3, 1fr); }
