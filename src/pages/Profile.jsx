@@ -8,6 +8,7 @@ import OverallCard from '../components/OverallCard'
 import GoalMiniCard from '../components/GoalMiniCard'
 import InstallApp from '../components/InstallApp'
 import BackButton from '../components/BackButton'
+import { useConfirm } from '../components/Confirm'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
 
@@ -20,6 +21,7 @@ export default function Profile() {
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const isMe = id === user.id
+  const confirm = useConfirm()
 
   useEffect(() => {
     setData(null)
@@ -110,7 +112,7 @@ export default function Profile() {
                 <button className="btn" onClick={() => setEditing(true)}>
                   Editar perfil
                 </button>
-                <button className="btn" onClick={signOut}>
+                <button className="btn" onClick={async () => (await confirm({ title: 'Sair da conta?', message: 'Para voltar, é só entrar com seu e-mail e senha.', confirmLabel: 'Sair' })) && signOut()}>
                   Sair
                 </button>
               </div>

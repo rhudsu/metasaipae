@@ -11,7 +11,7 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { Camera, CalendarDays, Lock, MessageSquareText, Plus, Trophy } from 'lucide-react'
+import { Camera, CalendarDays, Lock, MessageSquareText, Plus, ShieldAlert, Trophy } from 'lucide-react'
 import DayEntry from '../components/DayEntry'
 import DatePickerSheet from '../components/DatePickerSheet'
 import { overallMap } from '../lib/analysis'
@@ -210,6 +210,15 @@ export default function Today() {
             <GoalProgress goal={g} map={map} day={dayKey} />
             {typeOf(g).input === 'amount' && control}
             {!rule.ok && <div className="locked-note"><Lock size={14} aria-hidden="true" /> {rule.reason}</div>}
+            {entry?.invalid && (
+              <div className="invalid-box">
+                <ShieldAlert size={18} aria-hidden="true" />
+                <div>
+                  <b>Invalidado por {entry.invalid.by}</b>
+                  <p>{entry.invalid.reason}</p>
+                </div>
+              </div>
+            )}
             {!isEditing && (entry?.note || entry?.photo_url) && (
               <button type="button" className="entry-preview" onClick={() => rule.ok && setEditing({ id: g.id })}>
                 {entry.photo_url && <img src={entry.photo_url} alt="" />}

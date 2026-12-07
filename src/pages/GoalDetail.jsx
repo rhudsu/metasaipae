@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Bar, BarChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../auth'
-import { evolveGoal, getCheckins, getGoal, getGoalChanges, setCheckin } from '../lib/api'
+import { evolveGoal, getCheckins, getGoal, getGoalChanges, invalidateDay, isGroupAdmin, revalidateDay, setCheckin } from '../lib/api'
+import BottomSheet from '../components/BottomSheet'
+import { useConfirm } from '../components/Confirm'
 import { analyze, checkinMap, dailySeries, weeklySeries } from '../lib/analysis'
 import { shortDate, timeAgo } from '../lib/dates'
 import { typeOf } from '../lib/goalTypes'
@@ -16,7 +18,7 @@ import CheckinControl from '../components/CheckinControl'
 import Analysis from '../components/Analysis'
 import Avatar from '../components/Avatar'
 import Skeleton from '../components/Skeleton'
-import { ArrowRight, Camera, Compass, Lock, Rocket, Trophy } from 'lucide-react'
+import { ArrowRight, Ban, Camera, Compass, Lock, Rocket, ShieldAlert, Trophy, Undo2 } from 'lucide-react'
 import DayEntry from '../components/DayEntry'
 import BackButton from '../components/BackButton'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
@@ -34,6 +36,10 @@ export default function GoalDetail() {
   const [manual, setManual] = useState('')
   const [period, setPeriod] = useState('month')
   const [pending, setPending] = useState(null)
+  const [groupAdmin, setGroupAdmin] = useState(false)
+  const [invalidating, setInvalidating] = useState(null)
+  const [reason, setReason] = useState('')
+  const confirm = useConfirm()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -45,6 +51,38 @@ export default function GoalDetail() {
       })
       .catch((e) => setError(e.message))
   }, [id])
+
+  useEffect(() => {
+    const gid = goal?.group_goals?.group_id
+    if (gid) isGroupAdmin(gid).then(setGroupAdmin).catch(() => setGroupAdmin(false))
+  }, [goal?.group_goals?.group_id])
+
+  async function reloadCheckins() {
+    setCheckins(await getCheckins({ goalId: id }))
+  }
+
+  async function submitInvalid(e) {
+    e.preventDefault()
+    if (reason.trim().length < 3) return
+    try {
+      await invalidateDay(goal.id, invalidating, reason.trim(), user.id)
+      setInvalidating(null)
+      setReason('')
+      await reloadCheckins()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function undoInvalid(day) {
+    if (!(await confirm({ title: 'Desfazer invalidação?', message: 'O dia volta a contar normalmente.', confirmLabel: 'Desfazer' }))) return
+    try {
+      await revalidateDay(goal.id, day)
+      await reloadCheckins()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
 
   const map = useMemo(() => checkinMap(checkins), [checkins])
 
@@ -158,6 +196,24 @@ export default function GoalDetail() {
         {selected && (() => {
           const e = entryOf(selected)
           const rule = canLogDay(goal, selected)
+          const invalidBox = e?.invalid ? (
+            <div className="invalid-box">
+              <ShieldAlert size={18} aria-hidden="true" />
+              <div>
+                <b>Dia invalidado por {e.invalid.by}</b>
+                <p>{e.invalid.reason}</p>
+              </div>
+              {groupAdmin && (
+                <button type="button" className="icon-btn" aria-label="Desfazer invalidação" onClick={() => undoInvalid(selected)}>
+                  <Undo2 size={18} />
+                </button>
+              )}
+            </div>
+          ) : groupAdmin && !isOwner && Number(e?.value) > 0 ? (
+            <button type="button" className="btn invalid-btn" onClick={() => { setReason(''); setInvalidating(selected) }}>
+              <Ban size={16} aria-hidden="true" /> Invalidar este dia
+            </button>
+          ) : null
           if (!isOwner || !rule.ok)
             return (
               <div className="day-editor col">
@@ -167,6 +223,7 @@ export default function GoalDetail() {
                 {e?.photo_url && <img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
                 {e?.note && <p className="entry-note">{e.note}</p>}
                 {isOwner && <div className="locked-note"><Lock size={14} aria-hidden="true" /> {rule.reason}</div>}
+                {invalidBox}
               </div>
             )
           return (
@@ -177,6 +234,7 @@ export default function GoalDetail() {
                 </span>
                 {type.input === 'amount' && <CheckinControl goal={goal} value={map[selected] || 0} onChange={(v) => changeDay(selected, v)} />}
               </div>
+              {invalidBox}
               <DayEntry
                 key={`${selected}-${pending}`}
                 goal={goal}
@@ -200,10 +258,10 @@ export default function GoalDetail() {
           <h3>Diário</h3>
           <ul className="diary">
             {diary.slice(0, 20).map((c) => (
-              <li key={c.day} className={Number(c.value) > 0 ? 'did' : 'didnt'}>
+              <li key={c.day} className={c.invalid ? 'invalid' : Number(c.value) > 0 ? 'did' : 'didnt'}>
                 <button type="button" className="diary-day" onClick={() => setSelected(c.day)}>
                   <b>{shortDate(c.day)}</b>
-                  <span className="muted small">{Number(c.value) > 0 ? 'fez' : 'não fez'}</span>
+                  <span className="muted small">{c.invalid ? 'invalidado' : Number(c.value) > 0 ? 'fez' : 'não fez'}</span>
                 </button>
                 <div>
                   {c.photo_url && <img src={c.photo_url} alt={`Foto de ${shortDate(c.day)}`} loading="lazy" />}
@@ -309,6 +367,20 @@ export default function GoalDetail() {
           </ul>
         </section>
       )}
+      <BottomSheet open={!!invalidating} onClose={() => setInvalidating(null)} title="Invalidar dia">
+        <form className="sheet-stack" onSubmit={submitInvalid}>
+          <p className="muted sheet-text">
+            {invalidating && shortDate(invalidating)} deixa de contar para {goal.profiles?.name?.split(' ')[0] || 'a pessoa'} no ranking e nas estatísticas. A pessoa vê a justificativa.
+          </p>
+          <label className="field">
+            Justificativa
+            <textarea rows={3} maxLength={300} required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: a foto é de outro dia" />
+          </label>
+          <button className="btn big danger-solid" disabled={reason.trim().length < 3}>
+            Invalidar
+          </button>
+        </form>
+      </BottomSheet>
     </>
   )
 }

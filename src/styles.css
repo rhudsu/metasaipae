@@ -898,3 +898,12 @@ textarea { resize: none; }
 .pass-field input { padding-right: 52px; }
 .pass-field .icon-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
 input[type='password']::-ms-reveal { display: none; }
+.rule { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); margin-bottom: var(--space-1); }
+.rule .label { font-weight: 600; }
+.invalid-box { display: flex; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: 12px; background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.4); color: var(--text); font-size: 0.92rem; }
+.invalid-box > svg { color: var(--danger); flex: 0 0 auto; margin-top: 2px; }
+.invalid-box > div { flex: 1; }
+.invalid-box p { margin: 2px 0 0; color: var(--text-muted); }
+.invalid-btn { color: var(--danger); margin-top: var(--space-3); align-self: flex-start; }
+.diary li.invalid { border-left-color: var(--warning); }
+.field { display: flex; flex-direction: column; gap: var(--space-2); font-weight: 600; }

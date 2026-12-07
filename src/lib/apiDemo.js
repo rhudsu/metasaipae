@@ -1,6 +1,7 @@
 import { addDays, toKey, today } from './dates'
+import { applyInvalidations } from './invalid'
 
-export const DEMO_KEY = 'metas-demo-v5'
+export const DEMO_KEY = 'metas-demo-v6'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -72,6 +73,9 @@ function seed() {
       checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value, note: NOTES[goal.id]?.[i] || null, photo_url })
     }
   }
+  const inv = toKey(addDays(today(), -2))
+  if (!checkins.some((c) => c.goal_id === 'g16' && c.day === inv))
+    checkins.push({ goal_id: 'g16', user_id: 'beto', day: inv, value: 1, note: null, photo_url: photo('🏋️', '#ff7b72', '#1f2937') })
   const ago = (h) => new Date(Date.now() - h * 3600000).toISOString()
   const posts = [
     { id: 'p1', user_id: 'ana', goal_id: 'g5', text: '10 km hoje! Melhor tempo do mês 🏃‍♀️', image_url: photo('🏃‍♀️', '#ffa657', '#d9480f'), created_at: ago(2) },
@@ -84,9 +88,10 @@ function seed() {
     goals,
     checkins,
     posts,
-    groups: [{ id: 'grp1', name: 'Galera do Shape', invite_code: 'demo1234', owner_id: 'ana', allow_backfill: true, created_at: start }],
+    groups: [{ id: 'grp1', name: 'Galera do Shape', invite_code: 'demo1234', owner_id: 'ana', allow_backfill: true, allow_yesterday: true, ranking_all_goals: true, created_at: start }],
     members: profiles.map((p) => ({ group_id: 'grp1', user_id: p.id, joined_at: start, role: p.id === 'ana' || p.id === ME ? 'admin' : 'member' })),
     bans: [],
+    invalidations: [{ goal_id: 'g16', day: toKey(addDays(today(), -2)), invalidated_by: 'ana', reason: 'A foto é do treino de ontem, não deste dia.', created_at: ago(30) }],
     comments: [
       { id: 'cm1', post_id: 'p1', user_id: 'beto', text: 'Monstra! Semana que vem eu vou junto', created_at: ago(1.5) },
       { id: 'cm2', post_id: 'p1', user_id: 'carla', text: 'Que ritmo 👏', created_at: ago(1) },
@@ -139,7 +144,7 @@ function withGroup(g) {
   const gg = g.group_goal_id && db.groupGoals.find((x) => x.id === g.group_goal_id)
   if (!gg) return { ...g, group_goals: null }
   const grp = db.groups.find((x) => x.id === gg.group_id)
-  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill } } }
+  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill, allow_yesterday: grp?.allow_yesterday } } }
 }
 
 export const getGoals = (userId) =>
@@ -175,14 +180,34 @@ export async function deleteGoal(id) {
 export function getCheckins({ userId, goalId, days = 371 }) {
   const from = toKey(addDays(today(), -days))
   return wait(
-    db.checkins.filter(
-      (c) =>
-        c.day >= from &&
-        (!userId || c.user_id === userId) &&
-        (!goalId || c.goal_id === goalId) &&
-        visible(db.goals.find((g) => g.id === c.goal_id))
+    withInv(
+      db.checkins.filter(
+        (c) =>
+          c.day >= from &&
+          (!userId || c.user_id === userId) &&
+          (!goalId || c.goal_id === goalId) &&
+          visible(db.goals.find((g) => g.id === c.goal_id))
+      )
     )
   )
+}
+
+const withInv = (list) => applyInvalidations(list, db.invalidations.map((i) => ({ ...i, profiles: { name: prof(i.invalidated_by)?.name } })))
+
+export async function invalidateDay(goalId, day, reason, byId) {
+  db.invalidations = db.invalidations.filter((i) => !(i.goal_id === goalId && i.day === day))
+  db.invalidations.push({ goal_id: goalId, day, reason, invalidated_by: byId, created_at: new Date().toISOString() })
+  save()
+}
+
+export async function revalidateDay(goalId, day) {
+  db.invalidations = db.invalidations.filter((i) => !(i.goal_id === goalId && i.day === day))
+  save()
+}
+
+export async function isGroupAdmin(groupId) {
+  const g = db.groups.find((x) => x.id === groupId)
+  return g?.owner_id === ME || db.members.some((m) => m.group_id === groupId && m.user_id === ME && m.role === 'admin')
 }
 
 export async function setCheckin(goal, day, value, note = null, photo_url = null) {
@@ -194,7 +219,7 @@ export async function setCheckin(goal, day, value, note = null, photo_url = null
 
 export function getCheckinsForGoals(goalIds, days = 120) {
   const from = toKey(addDays(today(), -days))
-  return wait(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from))
+  return wait(withInv(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from)))
 }
 
 export const getGoalsOfUsers = (ids) => wait(db.goals.filter((g) => ids.includes(g.user_id) && !g.archived && visible(g)))
@@ -262,8 +287,20 @@ export async function unbanMember(groupId, userId) {
   save()
 }
 
-export async function leaveGroup(groupId, userId) {
-  db.members = db.members.filter((m) => !(m.group_id === groupId && m.user_id === userId))
+export async function leaveGroup(groupId) {
+  const g = db.groups.find((x) => x.id === groupId)
+  if (g?.owner_id === ME) {
+    const heir = db.members
+      .filter((m) => m.group_id === groupId && m.user_id !== ME)
+      .sort((a, b) => (b.role === 'admin') - (a.role === 'admin') || a.joined_at.localeCompare(b.joined_at))[0]
+    if (!heir) {
+      db.groups = db.groups.filter((x) => x.id !== groupId)
+    } else {
+      g.owner_id = heir.user_id
+      heir.role = 'admin'
+    }
+  }
+  db.members = db.members.filter((m) => !(m.group_id === groupId && m.user_id === ME))
   save()
 }
 
@@ -367,7 +404,7 @@ export function getPendingGroupGoals(userId) {
   return wait(
     db.groupGoals
       .filter((g) => myGroupIds().includes(g.group_id) && !mine.has(g.id) && !declined.has(g.id))
-      .map((g) => ({ ...g, groups: { name: db.groups.find((x) => x.id === g.group_id)?.name, allow_backfill: db.groups.find((x) => x.id === g.group_id)?.allow_backfill }, profiles: { name: prof(g.created_by).name } }))
+      .map((g) => ({ ...g, groups: { name: db.groups.find((x) => x.id === g.group_id)?.name, allow_backfill: db.groups.find((x) => x.id === g.group_id)?.allow_backfill, allow_yesterday: db.groups.find((x) => x.id === g.group_id)?.allow_yesterday }, profiles: { name: prof(g.created_by).name } }))
   )
 }
 

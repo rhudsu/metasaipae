@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { addDays, toKey, today } from './dates'
+import { applyInvalidations } from './invalid'
 
 function check({ data, error }) {
   if (error) throw error
@@ -18,7 +19,7 @@ export async function getGoals(userId) {
   return check(
     await supabase
       .from('goals')
-      .select('*, group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill))')
+      .select('*, group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))')
       .eq('user_id', userId)
       .eq('archived', false)
       .order('created_at')
@@ -27,7 +28,7 @@ export async function getGoals(userId) {
 
 export async function getGoal(id) {
   return check(
-    await supabase.from('goals').select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill))').eq('id', id).single()
+    await supabase.from('goals').select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))').eq('id', id).single()
   )
 }
 
@@ -47,7 +48,28 @@ export async function getCheckins({ userId, goalId, days = 371 }) {
   let q = supabase.from('checkins').select('goal_id, day, value, note, photo_url').gte('day', toKey(addDays(today(), -days)))
   if (userId) q = q.eq('user_id', userId)
   if (goalId) q = q.eq('goal_id', goalId)
-  return check(await q)
+  return withInvalidations(check(await q))
+}
+
+async function withInvalidations(checkins) {
+  const ids = [...new Set(checkins.map((c) => c.goal_id))]
+  if (!ids.length) return checkins
+  const invs = check(
+    await supabase.from('checkin_invalidations').select('goal_id, day, reason, created_at, profiles(name)').in('goal_id', ids)
+  )
+  return applyInvalidations(checkins, invs)
+}
+
+export async function invalidateDay(goalId, day, reason, byId) {
+  return check(await supabase.from('checkin_invalidations').insert({ goal_id: goalId, day, reason, invalidated_by: byId }))
+}
+
+export async function revalidateDay(goalId, day) {
+  return check(await supabase.from('checkin_invalidations').delete().eq('goal_id', goalId).eq('day', day))
+}
+
+export async function isGroupAdmin(groupId) {
+  return check(await supabase.rpc('is_admin', { g: groupId }))
 }
 
 export async function setCheckin(goal, day, value, note = null, photo_url = null) {
@@ -63,12 +85,14 @@ export async function setCheckin(goal, day, value, note = null, photo_url = null
 
 export async function getCheckinsForGoals(goalIds, days = 120) {
   if (!goalIds.length) return []
-  return check(
-    await supabase
-      .from('checkins')
-      .select('goal_id, user_id, day, value, note, photo_url')
-      .in('goal_id', goalIds)
-      .gte('day', toKey(addDays(today(), -days)))
+  return withInvalidations(
+    check(
+      await supabase
+        .from('checkins')
+        .select('goal_id, user_id, day, value, note, photo_url')
+        .in('goal_id', goalIds)
+        .gte('day', toKey(addDays(today(), -days)))
+    )
   )
 }
 
@@ -140,8 +164,8 @@ export async function unbanMember(groupId, userId) {
   return check(await supabase.from('group_bans').delete().eq('group_id', groupId).eq('user_id', userId))
 }
 
-export async function leaveGroup(groupId, userId) {
-  return check(await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId))
+export async function leaveGroup(groupId) {
+  return check(await supabase.rpc('leave_group', { g: groupId }))
 }
 
 export async function groupPreview(code) {
@@ -234,7 +258,7 @@ export async function getGroupGoals(groupId) {
 }
 
 export async function getPendingGroupGoals(userId) {
-  const all = check(await supabase.from('group_goals').select('*, groups(name, allow_backfill), profiles!group_goals_created_by_fkey(name)'))
+  const all = check(await supabase.from('group_goals').select('*, groups(name, allow_backfill, allow_yesterday), profiles!group_goals_created_by_fkey(name)'))
   const mine = check(await supabase.from('goals').select('group_goal_id').eq('user_id', userId).not('group_goal_id', 'is', null))
   const declined = check(await supabase.from('group_goal_declines').select('group_goal_id').eq('user_id', userId))
   const skip = new Set([...mine, ...declined].map((x) => x.group_goal_id))

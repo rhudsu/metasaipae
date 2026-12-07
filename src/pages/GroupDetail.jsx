@@ -87,7 +87,8 @@ export default function GroupDetail() {
 
   const ranking = group.members
     .map((m) => {
-      const mine = goals.filter((g) => g.user_id === m.id)
+      const pool = group.ranking_all_goals === false ? participations : goals
+      const mine = pool.filter((g) => g.user_id === m.id)
       const score = mine.length ? mine.reduce((s, g) => s + scoreOf(g, checkins, period).pct, 0) / mine.length : null
       return { profile: m, goals: mine.length, score }
     })
@@ -139,9 +140,20 @@ export default function GroupDetail() {
   }
 
   async function leave() {
-    if (!(await confirm({ title: 'Sair do grupo?', message: 'Suas metas do grupo continuam com você. Para voltar, precisa de um novo convite.', confirmLabel: 'Sair', danger: true }))) return
-    await leaveGroup(group.id, user.id)
-    navigate('/grupos', { replace: true })
+    let message = 'Suas metas do grupo continuam com você. Para voltar, precisa de um novo convite.'
+    if (group.owner_id === user.id) {
+      const heir = group.members
+        .filter((m) => m.id !== user.id)
+        .sort((a, b) => (b.role === 'admin') - (a.role === 'admin'))[0]
+      message = heir ? `Você criou este grupo. Ao sair, ${heir.name} vira o dono.` : 'Você é o único membro. Ao sair, o grupo é apagado.'
+    }
+    if (!(await confirm({ title: 'Sair do grupo?', message, confirmLabel: 'Sair', danger: true }))) return
+    try {
+      await leaveGroup(group.id)
+      navigate('/grupos', { replace: true })
+    } catch (e) {
+      setError(e.message)
+    }
   }
 
   return (
@@ -329,7 +341,7 @@ export default function GroupDetail() {
       </div>
       <section className="card">
         <PeriodPicker value={period} onChange={setPeriod} options={['week', 'month', 'quarter']} />
-        <Ranking rows={ranking} label={(r) => `${r.goals} metas visíveis`} />
+        <Ranking rows={ranking} label={(r) => `${r.goals} ${r.goals === 1 ? 'meta' : 'metas'}`} />
       </section>
 
       <h3 className="section-title">Membros</h3>
@@ -364,18 +376,35 @@ export default function GroupDetail() {
         <>
           <h3 className="section-title">Regras do grupo</h3>
           <section className="card">
+            <div className="rule">
+              <div className="label" id="rule-days">Dias que valem nas metas do grupo</div>
+              <div className="chip-grid three" role="group" aria-labelledby="rule-days">
+                {[
+                  { key: 'any', label: 'Qualquer dia', fields: { allow_backfill: true, allow_yesterday: true } },
+                  { key: 'yesterday', label: 'Hoje e ontem', fields: { allow_backfill: false, allow_yesterday: true } },
+                  { key: 'today', label: 'Só hoje', fields: { allow_backfill: false, allow_yesterday: false } },
+                ].map((o) => {
+                  const cur = group.allow_backfill !== false ? 'any' : group.allow_yesterday !== false ? 'yesterday' : 'today'
+                  return (
+                    <button key={o.key} type="button" className={cur === o.key ? 'on' : ''} aria-pressed={cur === o.key} onClick={() => cur !== o.key && act(() => updateGroup(group.id, o.fields))}>
+                      {o.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             <label className="switch">
               <span>
-                Registrar dias anteriores
+                Ranking com metas pessoais
                 <small className="muted">
-                  {group.allow_backfill !== false ? 'Qualquer dia passado vale nas metas do grupo.' : 'Só hoje e ontem valem nas metas do grupo.'}
+                  {group.ranking_all_goals !== false ? 'Conta as metas visíveis de cada um, não só as do grupo.' : 'Conta só as metas e desafios do grupo.'}
                 </small>
               </span>
               <input
                 type="checkbox"
                 role="switch"
-                checked={group.allow_backfill !== false}
-                onChange={(e) => act(() => updateGroup(group.id, { allow_backfill: e.target.checked }))}
+                checked={group.ranking_all_goals !== false}
+                onChange={(e) => act(() => updateGroup(group.id, { ranking_all_goals: e.target.checked }))}
               />
             </label>
           </section>

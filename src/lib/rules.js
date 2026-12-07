@@ -27,7 +27,10 @@ export function canLogDay(goal, key) {
   const gg = goal.group_goals
   if (gg?.starts_on && key < gg.starts_on) return { ok: false, reason: 'O desafio ainda não tinha começado nesse dia.' }
   if (gg?.ends_on && key > gg.ends_on) return { ok: false, reason: 'O desafio já tinha acabado nesse dia.' }
-  if (gg?.groups && gg.groups.allow_backfill === false && key < toKey(addDays(now, -1)))
-    return { ok: false, reason: `O grupo ${gg.groups.name || ''} só aceita registro de hoje e de ontem.` }
+  if (gg?.groups && gg.groups.allow_backfill === false) {
+    const yesterday = gg.groups.allow_yesterday !== false
+    if (key < toKey(addDays(now, yesterday ? -1 : 0)))
+      return { ok: false, reason: yesterday ? 'Neste grupo só valem hoje e ontem.' : 'Neste grupo só vale o dia de hoje.' }
+  }
   return { ok: true }
 }
