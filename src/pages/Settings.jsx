@@ -3,7 +3,7 @@ import { useAuth } from '../auth'
 import BackButton from '../components/BackButton'
 import { useConfirm } from '../components/Confirm'
 import { updateProfile } from '../lib/api'
-import { fail, notify } from '../lib/notice'
+import { fail, notify, undone } from '../lib/notice'
 import { prefsOf } from '../lib/prefs'
 import { enablePush, pushState, testPush } from '../lib/push'
 import { ACCENTS, THEMES, getAccent, getTheme, resolvedTheme, setAccent, setTheme } from '../lib/theme'
@@ -40,7 +40,7 @@ const PUSH_TEXT = {
 }
 
 export default function Settings() {
-  const { user, profile, reloadProfile, signOut } = useAuth()
+  const { user, profile, patchProfile, signOut } = useAuth()
   const confirm = useConfirm()
   const [prefs, setPrefs] = useState(prefsOf(profile))
   const [info, setInfo] = useState(null)
@@ -61,10 +61,10 @@ export default function Settings() {
     setPrefs(next)
     try {
       await updateProfile(user.id, { prefs: next })
-      reloadProfile()
+      patchProfile({ prefs: next })
     } catch (e) {
       setPrefs(prev)
-      fail(e)
+      undone(e)
     }
   }
 

@@ -9,9 +9,9 @@ import Img from '../components/Img'
 import { MedalIcon } from '../components/Medals'
 import Skeleton from '../components/Skeleton'
 import { getCheckins, getFeed, getFollowCounts, getGoals, getProjects, updateProfile, uploadCanvas } from '../lib/api'
-import { readCache } from '../lib/cache'
+import { readCache, writeCache } from '../lib/cache'
 import { medalsOf, profileStats, TIERS } from '../lib/medals'
-import { fail, notify } from '../lib/notice'
+import { fail, notify, undone } from '../lib/notice'
 
 const LIMITS = { name: 40, bio: 160, focus: 80, location: 60, link: 200 }
 
@@ -22,7 +22,7 @@ export function normalizeLink(v) {
 }
 
 export default function ProfileEdit() {
-  const { user, profile, reloadProfile } = useAuth()
+  const { user, profile, patchProfile } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState(null)
   const [crop, setCrop] = useState(null)
@@ -67,12 +67,16 @@ export default function ProfileEdit() {
   async function cropped(canvas) {
     const kind = crop.kind
     setCrop(null)
+    const field = kind === 'cover' ? 'cover_url' : 'avatar_url'
+    const before = form[field]
+    setForm((f) => ({ ...f, [field]: canvas.toDataURL('image/jpeg', 0.85) }))
     setBusy(true)
     try {
       const url = await uploadCanvas(user.id, canvas, kind === 'cover' ? 'capa-perfil' : 'avatar')
-      setForm((f) => ({ ...f, [kind === 'cover' ? 'cover_url' : 'avatar_url']: url }))
+      setForm((f) => ({ ...f, [field]: url }))
     } catch (e) {
-      fail(e, setError)
+      setForm((f) => ({ ...f, [field]: before }))
+      undone(e)
     }
     setBusy(false)
   }
@@ -83,18 +87,21 @@ export default function ProfileEdit() {
     if (link && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(link)) return setError('Esse link não parece um endereço válido.')
     setBusy(true)
     setError('')
+    const fields = {
+      name: form.name.trim(),
+      bio: form.bio.trim() || null,
+      focus: form.focus.trim() || null,
+      location: form.location.trim() || null,
+      link,
+      featured_badge: form.featured_badge,
+      avatar_url: form.avatar_url,
+      cover_url: form.cover_url,
+    }
     try {
-      await updateProfile(user.id, {
-        name: form.name.trim(),
-        bio: form.bio.trim() || null,
-        focus: form.focus.trim() || null,
-        location: form.location.trim() || null,
-        link,
-        featured_badge: form.featured_badge,
-        avatar_url: form.avatar_url,
-        cover_url: form.cover_url,
-      })
-      await reloadProfile()
+      await updateProfile(user.id, fields)
+      patchProfile(fields)
+      const page = readCache(`profile:${user.id}`)
+      if (page?.profile) writeCache(`profile:${user.id}`, { ...page, profile: { ...page.profile, ...fields } })
       notify('Perfil atualizado.', 'info')
       navigate(`/perfil/${user.id}`, { replace: true })
     } catch (err) {

@@ -17,7 +17,7 @@ import BottomSheet from '../components/BottomSheet'
 import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
 import ImageCropper from '../components/ImageCropper'
-import { fail } from '../lib/notice'
+import { fail, optimistic } from '../lib/notice'
 import Img from '../components/Img'
 import Fab from '../components/Fab'
 
@@ -134,7 +134,11 @@ export default function GroupDetail() {
               {parts.length === 1 ? 'participante' : 'participantes'}
             </div>
           </div>
-          {mine ? (
+          {mine?.pending ? (
+            <span className="btn" aria-disabled="true">
+              Participando
+            </span>
+          ) : mine ? (
             <Link className="btn" to={`/meta/${mine.id}`}>
               Minha meta
             </Link>
@@ -224,23 +228,21 @@ export default function GroupDetail() {
     } catch {}
   }
 
-  async function join(gg) {
-    try {
-      await acceptGroupGoal(gg, user.id)
-      await load()
-    } catch (e) {
-      fail(e, setError)
-    }
+  async function act(fn, confirmText, patch) {
+    if (confirmText && !(await confirm(confirmText))) return false
+    const before = data
+    const ok = await optimistic(setData, before, patch ? patch(before) : before, fn)
+    if (ok) load().catch(() => {})
+    return ok
   }
 
-  async function act(fn, confirmText) {
-    if (confirmText && !(await confirm(confirmText))) return
-    try {
-      await fn()
-      await load()
-    } catch (e) {
-      fail(e, setError)
-    }
+  const withGroup = (fields) => (d) => ({ ...d, group: { ...d.group, ...fields } })
+  const withMembers = (fn) => (d) => ({ ...d, group: { ...d.group, members: fn(d.group.members) } })
+
+  function join(gg) {
+    const me = group.members.find((m) => m.id === user.id)
+    const temp = { ...gg, id: `novo-${gg.id}`, user_id: user.id, group_goal_id: gg.id, profiles: me, created_at: new Date().toISOString(), pending: true }
+    return act(() => acceptGroupGoal(gg, user.id), null, (d) => ({ ...d, participations: [...d.participations, temp] }))
   }
 
   async function leave() {
@@ -268,9 +270,9 @@ export default function GroupDetail() {
 
   async function saveCover(canvas) {
     setCoverBusy(true)
-    await act(async () => updateGroup(group.id, { cover_url: await uploadCanvas(user.id, canvas, 'capa') }))
-    setCoverBusy(false)
     setCoverFile(null)
+    await act(async () => updateGroup(group.id, { cover_url: await uploadCanvas(user.id, canvas, 'capa') }), null, withGroup({ cover_url: canvas.toDataURL('image/jpeg', 0.8) }))
+    setCoverBusy(false)
   }
 
   const coverInput = admin && <input type="file" accept="image/*" className="sr-only" disabled={coverBusy} onChange={changeCover} aria-label="Trocar foto de capa do grupo" />
@@ -286,7 +288,10 @@ export default function GroupDetail() {
               className="rename-form"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (newName.trim()) act(() => updateGroup(group.id, { name: newName.trim() })).then(() => setRenaming(false))
+                const name = newName.trim()
+                if (!name) return
+                setRenaming(false)
+                act(() => updateGroup(group.id, { name }), null, withGroup({ name }))
               }}
             >
               <input autoFocus aria-label="Nome do grupo" maxLength={40} value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -400,7 +405,7 @@ export default function GroupDetail() {
                 ].map((o) => {
                   const cur = group.allow_backfill !== false ? 'any' : group.allow_yesterday !== false ? 'yesterday' : 'today'
                   return (
-                    <button key={o.key} type="button" className={cur === o.key ? 'on' : ''} aria-pressed={cur === o.key} onClick={() => cur !== o.key && act(() => updateGroup(group.id, o.fields))}>
+                    <button key={o.key} type="button" className={cur === o.key ? 'on' : ''} aria-pressed={cur === o.key} onClick={() => cur !== o.key && act(() => updateGroup(group.id, o.fields), null, withGroup(o.fields))}>
                       {o.label}
                     </button>
                   )
@@ -418,7 +423,7 @@ export default function GroupDetail() {
                 type="checkbox"
                 role="switch"
                 checked={group.ranking_all_goals !== false}
-                onChange={(e) => act(() => updateGroup(group.id, { ranking_all_goals: e.target.checked }))}
+                onChange={(e) => act(() => updateGroup(group.id, { ranking_all_goals: e.target.checked }), null, withGroup({ ranking_all_goals: e.target.checked }))}
               />
             </label>
           </section>
@@ -433,7 +438,7 @@ export default function GroupDetail() {
                         <Avatar profile={{ name: b.name, avatar_url: b.avatar_url }} size={34} />
                         <b>{b.name}</b>
                       </div>
-                      <button className="btn" onClick={() => act(() => unbanMember(group.id, b.user_id), { title: `Desbanir ${b.name}?`, message: 'A pessoa volta a poder entrar pelo convite.', confirmLabel: 'Desbanir' })}>
+                      <button className="btn" onClick={() => act(() => unbanMember(group.id, b.user_id), { title: `Desbanir ${b.name}?`, message: 'A pessoa volta a poder entrar pelo convite.', confirmLabel: 'Desbanir' }, (d) => ({ ...d, bans: d.bans.filter((x) => x.user_id !== b.user_id) }))}>
                         Desbanir
                       </button>
                     </li>
@@ -472,7 +477,7 @@ export default function GroupDetail() {
         {managing && (
           <div className="sheet-actions">
             {managing.role === 'admin' ? (
-              <button className="sheet-action" onClick={() => { setManaging(null); act(() => setMemberRole(group.id, managing.id, 'member')) }}>
+              <button className="sheet-action" onClick={() => { setManaging(null); const m = managing; act(() => setMemberRole(group.id, m.id, 'member'), null, withMembers((list) => list.map((x) => (x.id === m.id ? { ...x, role: 'member' } : x)))) }}>
                 <ShieldOff size={20} aria-hidden="true" />
                 <span>
                   Tirar de administrador
@@ -480,7 +485,7 @@ export default function GroupDetail() {
                 </span>
               </button>
             ) : (
-              <button className="sheet-action" onClick={() => { setManaging(null); act(() => setMemberRole(group.id, managing.id, 'admin')) }}>
+              <button className="sheet-action" onClick={() => { setManaging(null); const m = managing; act(() => setMemberRole(group.id, m.id, 'admin'), null, withMembers((list) => list.map((x) => (x.id === m.id ? { ...x, role: 'admin' } : x)))) }}>
                 <Shield size={20} aria-hidden="true" />
                 <span>
                   Tornar administrador
@@ -493,7 +498,7 @@ export default function GroupDetail() {
               onClick={() => {
                 const m = managing
                 setManaging(null)
-                act(() => removeMember(group.id, m.id), { title: `Expulsar ${m.name}?`, message: 'A pessoa sai do grupo, mas pode voltar pelo convite.', confirmLabel: 'Expulsar', danger: true })
+                act(() => removeMember(group.id, m.id), { title: `Expulsar ${m.name}?`, message: 'A pessoa sai do grupo, mas pode voltar pelo convite.', confirmLabel: 'Expulsar', danger: true }, withMembers((list) => list.filter((x) => x.id !== m.id)))
               }}
             >
               <UserMinus size={20} aria-hidden="true" />
@@ -507,7 +512,10 @@ export default function GroupDetail() {
               onClick={() => {
                 const m = managing
                 setManaging(null)
-                act(() => banMember(group.id, m.id, user.id), { title: `Banir ${m.name}?`, message: 'A pessoa sai e não consegue entrar de novo, nem com o convite. Dá para desbanir depois.', confirmLabel: 'Banir', danger: true })
+                act(() => banMember(group.id, m.id, user.id), { title: `Banir ${m.name}?`, message: 'A pessoa sai e não consegue entrar de novo, nem com o convite. Dá para desbanir depois.', confirmLabel: 'Banir', danger: true }, (d) => ({
+                  ...withMembers((list) => list.filter((x) => x.id !== m.id))(d),
+                  bans: [...d.bans, { user_id: m.id, name: m.name, avatar_url: m.avatar_url }],
+                }))
               }}
             >
               <Ban size={20} aria-hidden="true" />

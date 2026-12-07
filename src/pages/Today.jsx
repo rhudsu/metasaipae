@@ -21,7 +21,7 @@ import { overallMap } from '../lib/analysis'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { analyze } from '../lib/analysis'
 import { isSlipMode } from '../lib/avoid'
-import { fail } from '../lib/notice'
+import { undone } from '../lib/notice'
 import Img from '../components/Img'
 import Fab from '../components/Fab'
 
@@ -36,7 +36,6 @@ export default function Today() {
   const { user, profile } = useAuth()
   const [goals, setGoals] = usePersisted(`today-goals:${user.id}`, null)
   const [checkins, setCheckins] = usePersisted(`today-checkins:${user.id}`, [])
-  const [saving, setSaving] = useState(null)
   const [error, setError] = useState('')
   const [dayKey, setDayKey] = useState(toKey(today()))
   const [editing, setEditing] = useState(null)
@@ -82,13 +81,11 @@ export default function Today() {
   async function change(goal, value) {
     const entry = entryOf(goal.id)
     if (goal.require_photo && value > 0 && !entry?.photo_url) return setEditing({ id: goal.id, pendingValue: value })
-    setSaving(goal.id)
     try {
       await write(goal, value, entry?.note || null, entry?.photo_url || null)
     } catch (e) {
-      fail(e, setError)
+      undone(e)
     }
-    setSaving(null)
   }
 
   if (!goals) return <Skeleton error={error} />
@@ -212,7 +209,7 @@ export default function Today() {
       {results.map(({ g, map, r, done, rule, entry, ch }) => {
         const value = isSlipMode(g) ? map[dayKey] : map[dayKey] || 0
         const isEditing = editing?.id === g.id
-        const control = rule.ok && <CheckinControl goal={g} value={value} disabled={saving === g.id} onChange={(v) => change(g, v)} />
+        const control = rule.ok && <CheckinControl goal={g} value={value} onChange={(v) => change(g, v)} />
         return (
           <section className={`card goal-card${done ? ' is-done' : ''}`} key={g.id} style={{ borderLeftColor: g.color }}>
             <div className="goal-head">
@@ -266,9 +263,11 @@ export default function Today() {
                 userId={user.id}
                 pendingValue={editing.pendingValue}
                 onCancel={() => setEditing(null)}
-                onSave={async (v, note, photo) => {
-                  await write(g, v, note, photo)
+                onSave={(v, note, photo) => {
+                  const saving = write(g, v, note, photo)
+                  saving.catch(undone)
                   setEditing(null)
+                  return saving
                 }}
               />
             )}

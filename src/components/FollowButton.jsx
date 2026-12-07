@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { UserCheck, UserPlus, Users } from 'lucide-react'
 import { follow, unfollow } from '../lib/api'
 import { useConfirm } from './Confirm'
+import { undone } from '../lib/notice'
 
 export default function FollowButton({ me, person, onChange, small }) {
   const confirm = useConfirm()
-  const [busy, setBusy] = useState(false)
-  const { iFollow, followsMe } = person
+  const [shown, setShown] = useState(null)
+  const cur = shown && shown.id === person.id ? shown : person
+  const { iFollow, followsMe } = cur
   const cls = `btn${small ? ' small' : ''}`
 
   async function toggle() {
@@ -19,29 +21,32 @@ export default function FollowButton({ me, person, onChange, small }) {
       })
       if (!ok) return
     }
-    setBusy(true)
+    const next = { ...cur, iFollow: !iFollow }
+    setShown(next)
+    onChange?.(next)
     try {
       await (iFollow ? unfollow(me, person.id) : follow(me, person.id))
-      onChange?.({ ...person, iFollow: !iFollow })
-    } finally {
-      setBusy(false)
+    } catch (e) {
+      setShown(cur)
+      onChange?.(cur)
+      undone(e)
     }
   }
 
   if (iFollow && followsMe)
     return (
-      <button type="button" className={`${cls} friends`} disabled={busy} onClick={toggle} aria-label={`Amigos com ${person.name}. Toque para deixar de seguir`}>
+      <button type="button" className={`${cls} friends`} onClick={toggle} aria-label={`Amigos com ${person.name}. Toque para deixar de seguir`}>
         <Users size={16} aria-hidden="true" /> Amigos
       </button>
     )
   if (iFollow)
     return (
-      <button type="button" className={cls} disabled={busy} onClick={toggle} aria-label={`Seguindo ${person.name}. Toque para deixar de seguir`}>
+      <button type="button" className={cls} onClick={toggle} aria-label={`Seguindo ${person.name}. Toque para deixar de seguir`}>
         <UserCheck size={16} aria-hidden="true" /> Seguindo
       </button>
     )
   return (
-    <button type="button" className={`${cls} primary`} disabled={busy} onClick={toggle}>
+    <button type="button" className={`${cls} primary`} onClick={toggle}>
       <UserPlus size={16} aria-hidden="true" /> {followsMe ? 'Seguir de volta' : 'Seguir'}
     </button>
   )

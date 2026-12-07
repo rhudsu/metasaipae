@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
+import { undone } from '../lib/notice'
 import { usePersisted } from '../lib/usePersisted'
 import { Camera, Trophy, UsersRound } from 'lucide-react'
 import { challengeLabel, challengeOf } from '../lib/rules'
@@ -7,20 +8,20 @@ import { typeOf } from '../lib/goalTypes'
 
 export default function PendingGroupGoals({ userId, onAccepted }) {
   const [items, setItems] = usePersisted(`pending:${userId}`, [])
-  const [busy, setBusy] = useState(null)
 
   useEffect(() => {
     getPendingGroupGoals(userId).then((l) => setItems(l.filter((g) => challengeOf(g)?.status !== 'ended'))).catch(() => {})
   }, [userId])
 
   async function answer(gg, accept) {
-    setBusy(gg.id)
+    const before = items
+    setItems((list) => list.filter((x) => x.id !== gg.id))
     try {
       if (accept) onAccepted(await acceptGroupGoal(gg, userId), gg)
       else await declineGroupGoal(gg.id, userId)
-      setItems((list) => list.filter((x) => x.id !== gg.id))
-    } finally {
-      setBusy(null)
+    } catch (e) {
+      setItems(before)
+      undone(e)
     }
   }
 
@@ -45,10 +46,10 @@ export default function PendingGroupGoals({ userId, onAccepted }) {
         )}
       </div>
       <div className="row">
-        <button className="btn primary" disabled={busy === gg.id} onClick={() => answer(gg, true)}>
+        <button className="btn primary" onClick={() => answer(gg, true)}>
           Participar
         </button>
-        <button className="btn" disabled={busy === gg.id} onClick={() => answer(gg, false)}>
+        <button className="btn" onClick={() => answer(gg, false)}>
           Agora não
         </button>
       </div>

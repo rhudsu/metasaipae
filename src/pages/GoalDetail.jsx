@@ -23,7 +23,7 @@ import { ArrowRight, Ban, Camera, Compass, Lock, Rocket, ShieldAlert, Trophy, Un
 import DayEntry from '../components/DayEntry'
 import BackButton from '../components/BackButton'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
-import { fail } from '../lib/notice'
+import { fail, optimistic, undone } from '../lib/notice'
 import Img from '../components/Img'
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -37,6 +37,7 @@ export default function GoalDetail() {
   const [changes, setChanges] = usePersisted(`goal-changes:${id}`, [])
   const [selected, setSelected] = useState(null)
   const [manual, setManual] = useState('')
+  const [saves, setSaves] = useState(0)
   const [period, setPeriod] = useState('month')
   const [pending, setPending] = useState(null)
   const [groupAdmin, setGroupAdmin] = useState(false)
@@ -67,24 +68,18 @@ export default function GoalDetail() {
   async function submitInvalid(e) {
     e.preventDefault()
     if (reason.trim().length < 3) return
-    try {
-      await invalidateDay(goal.id, invalidating, reason.trim(), user.id)
-      setInvalidating(null)
-      setReason('')
-      await reloadCheckins()
-    } catch (err) {
-      fail(err, setError)
-    }
+    const day = invalidating
+    const why = reason.trim()
+    setInvalidating(null)
+    setReason('')
+    const next = checkins.map((c) => (c.day === day && !c.invalid ? { ...c, value: 0, original_value: c.value, invalid: { reason: why, by: 'você', at: new Date().toISOString() } } : c))
+    if (await optimistic(setCheckins, checkins, next, () => invalidateDay(goal.id, day, why, user.id))) reloadCheckins().catch(() => {})
   }
 
   async function undoInvalid(day) {
     if (!(await confirm({ title: 'Desfazer invalidação?', message: 'O dia volta a contar normalmente.', confirmLabel: 'Desfazer' }))) return
-    try {
-      await revalidateDay(goal.id, day)
-      await reloadCheckins()
-    } catch (err) {
-      fail(err, setError)
-    }
+    const next = checkins.map((c) => (c.day === day && c.invalid ? (({ invalid, original_value, ...rest }) => ({ ...rest, value: original_value ?? rest.value }))(c) : c))
+    if (await optimistic(setCheckins, checkins, next, () => revalidateDay(goal.id, day))) reloadCheckins().catch(() => {})
   }
 
   const map = useMemo(() => checkinMap(checkins), [checkins])
@@ -122,19 +117,17 @@ export default function GoalDetail() {
     try {
       await write(day, value, e?.note || null, e?.photo_url || null)
     } catch (err) {
-      fail(err, setError)
+      undone(err)
     }
   }
 
   async function evolve(newTarget, reason) {
-    try {
-      const updated = await evolveGoal(goal, newTarget, reason)
-      setGoal({ ...goal, ...updated })
-      setChanges(await getGoalChanges(goal.id))
-      setManual('')
-    } catch (e) {
-      fail(e, setError)
-    }
+    const prevChanges = changes
+    setManual('')
+    setChanges([{ id: `tmp-${Date.now()}`, goal_id: goal.id, old_target: goal.target, new_target: newTarget, reason, created_at: new Date().toISOString() }, ...(changes || [])])
+    const ok = await optimistic(setGoal, goal, { ...goal, target: newTarget }, () => evolveGoal(goal, newTarget, reason))
+    if (ok) getGoalChanges(goal.id).then(setChanges).catch(() => {})
+    else setChanges(prevChanges)
   }
 
   return (
@@ -239,16 +232,19 @@ export default function GoalDetail() {
               </div>
               {invalidBox}
               <DayEntry
-                key={`${selected}-${pending}`}
+                key={`${selected}-${pending}-${saves}`}
                 goal={goal}
                 day={selected}
                 entry={e}
                 userId={user.id}
                 pendingValue={pending}
                 onCancel={() => { setSelected(null); setPending(null) }}
-                onSave={async (v, note, photo) => {
-                  await write(selected, v, note, photo)
+                onSave={(v, note, photo) => {
+                  const saving = write(selected, v, note, photo)
+                  saving.catch(undone)
                   setPending(null)
+                  setSaves((n) => n + 1)
+                  return saving
                 }}
               />
             </>

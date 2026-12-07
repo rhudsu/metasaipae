@@ -13,7 +13,7 @@ import InstallApp from '../components/InstallApp'
 import BackButton from '../components/BackButton'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import { fail } from '../lib/notice'
+import { optimistic } from '../lib/notice'
 import { overlayFeed } from '../lib/pending'
 import { useOutbox } from '../lib/useOutbox'
 import Img from '../components/Img'
@@ -55,13 +55,8 @@ export default function Profile() {
     if (r.iFollow && r.followsMe) getGoals(id).then((g) => setData((x) => ({ ...x, goals: g }))).catch(() => {})
   }
 
-  async function remove(postId) {
-    try {
-      await deletePost(postId)
-      setData({ ...data, posts: posts.filter((p) => p.id !== postId) })
-    } catch (e) {
-      fail(e, setError)
-    }
+  function remove(postId) {
+    return optimistic(setData, data, { ...data, posts: posts.filter((p) => p.id !== postId) }, () => deletePost(postId))
   }
 
   return (

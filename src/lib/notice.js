@@ -32,3 +32,20 @@ if (typeof window !== 'undefined')
     ev.preventDefault()
     notify(OFFLINE_SEND, 'offline')
   })
+
+export function undone(e) {
+  const offline = isNetworkError(e)
+  notify(offline ? 'Sem internet. Voltou como estava.' : `Não deu para salvar (${e?.message || e}). Voltou como estava.`, offline ? 'offline' : 'error')
+}
+
+export async function optimistic(set, before, after, run) {
+  set(after)
+  try {
+    await run()
+    return true
+  } catch (e) {
+    set(before)
+    undone(e)
+    return false
+  }
+}

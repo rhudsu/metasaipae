@@ -7,6 +7,7 @@ import { useAuth } from '../auth'
 import { createGroup, getMyGroups } from '../lib/api'
 import { COLORS } from '../lib/goalTypes'
 import { fail } from '../lib/notice'
+import { writeCache } from '../lib/cache'
 import Fab from '../components/Fab'
 
 function colorOf(name) {
@@ -16,7 +17,7 @@ function colorOf(name) {
 }
 
 export default function Groups() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const navigate = useNavigate()
   const [groups, setGroups] = usePersisted(`groups:${user.id}`, null)
   const [panel, setPanel] = useState(null)
@@ -35,6 +36,8 @@ export default function Groups() {
     setBusy(true)
     try {
       const g = await createGroup(name.trim(), user.id)
+      const me = { id: user.id, name: profile?.name, avatar_url: profile?.avatar_url, role: 'admin' }
+      writeCache(`group:${g.id}`, { group: { ...g, members: [me] }, goals: [], groupGoals: [], participations: [], checkins: [], admin: true, bans: [] })
       navigate(`/grupo/${g.id}`)
     } catch (err) {
       fail(err, setError)

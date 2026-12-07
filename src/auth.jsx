@@ -46,6 +46,12 @@ export function AuthProvider({ children }) {
     user: session?.user ?? null,
     profile,
     reloadProfile,
+    patchProfile: (fields) =>
+      setProfile((p) => {
+        const next = { ...p, ...fields }
+        if (userId) writeCache(`me:${userId}`, next)
+        return next
+      }),
     signInGoogle: () =>
       supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }),
     signInEmail: (email, password) => supabase.auth.signInWithPassword({ email, password }),

@@ -10,7 +10,7 @@ import Avatar from './Avatar'
 import GoalChip from './GoalChip'
 import PhotoViewer from './PhotoViewer'
 import Img from './Img'
-import { fail } from '../lib/notice'
+import { optimistic, undone } from '../lib/notice'
 import MentionField, { useMentions } from './MentionField'
 import RichText from './RichText'
 import { encodeMentions, plainText } from '../lib/mentions'
@@ -32,47 +32,40 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
   const [deleting, setDeleting] = useState(false)
   const [text, setText] = useState('')
   const mentions = useMentions()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const canComment = post.user_id === user.id || post.profiles?.prefs?.allow_comments !== false
 
   async function react(emoji) {
     const mine = reactions.some((r) => r.user_id === user.id && r.emoji === emoji)
     const prev = reactions
-    setReactions(mine ? reactions.filter((r) => !(r.user_id === user.id && r.emoji === emoji)) : [...reactions, { user_id: user.id, emoji }])
-    try {
-      await setReaction(post.id, user.id, emoji, !mine)
-    } catch (e) {
-      setReactions(prev)
-      fail(e, setError)
-    }
+    const next = mine ? reactions.filter((r) => !(r.user_id === user.id && r.emoji === emoji)) : [...reactions, { user_id: user.id, emoji }]
+    await optimistic(setReactions, prev, next, () => setReaction(post.id, user.id, emoji, !mine))
   }
 
   async function send(e) {
     e.preventDefault()
     const t = text.trim()
     if (!t) return
-    setBusy(true)
+    const body = encodeMentions(t, mentions.picked)
+    const temp = { id: `tmp-${Date.now()}`, text: body, user_id: user.id, created_at: new Date().toISOString(), profiles: profile }
+    setComments((list) => [...list, temp])
+    setText('')
+    mentions.reset()
     try {
-      const c = await addComment(post.id, user.id, encodeMentions(t, mentions.picked))
-      setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, { ...c, profiles: profile }]))
-      setText('')
-      mentions.reset()
-      setError('')
+      const c = await addComment(post.id, user.id, body)
+      setComments((list) => {
+        const rest = list.filter((x) => x.id !== temp.id)
+        return rest.some((x) => x.id === c.id) ? rest : [...rest, { ...c, profiles: profile }]
+      })
     } catch (err) {
-      fail(err, setError)
+      setComments((list) => list.filter((x) => x.id !== temp.id))
+      setText(t)
+      undone(err)
     }
-    setBusy(false)
   }
 
   async function removeComment(id) {
     if (!(await confirm({ title: 'Apagar comentário?', confirmLabel: 'Apagar', danger: true }))) return
-    try {
-      await deleteComment(id)
-      setComments(comments.filter((c) => c.id !== id))
-    } catch (e) {
-      fail(e, setError)
-    }
+    await optimistic(setComments, comments, comments.filter((c) => c.id !== id), () => deleteComment(id))
   }
 
 
@@ -85,10 +78,12 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         </Link>
         {post.pending ? (
           <span className="muted small pending-tag"><CloudOff size={13} aria-hidden="true" /> Aguardando internet</span>
+        ) : post.sending ? (
+          <span className="muted small">Enviando…</span>
         ) : (
           <span className="muted small">{timeAgo(post.created_at)}</span>
         )}
-        {canDelete && (
+        {canDelete && !post.sending && (
           <button className="icon-btn post-menu" aria-label="Opções do post" onClick={() => setMenu(true)}>
             <MoreHorizontal size={20} />
           </button>
@@ -107,7 +102,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
       <PhotoViewer src={viewing ? post.image_url : null} alt={plainText(post.text) || `Foto de ${post.profiles.name}`} onClose={() => setViewing(false)} />
       {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
-      {!post.pending && <div className="reactions" role="group" aria-label="Reações">
+      {!post.pending && !post.sending && <div className="reactions" role="group" aria-label="Reações">
         {EMOJIS.map((e) => {
           const n = reactions.filter((r) => r.emoji === e).length
           const mine = reactions.some((r) => r.user_id === user.id && r.emoji === e)
@@ -142,7 +137,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
                 </span>
                 <div className="muted small">{c.pending ? 'Aguardando internet' : timeAgo(c.created_at)}</div>
               </div>
-              {(c.user_id === user.id || post.user_id === user.id) && (
+              {(c.user_id === user.id || post.user_id === user.id) && !String(c.id).startsWith('tmp-') && (
                 <button type="button" className="icon-btn" aria-label="Apagar comentário" onClick={() => removeComment(c.id)}>
                   <Trash2 size={15} />
                 </button>
@@ -155,17 +150,16 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
       {open && canComment && (
         <form className="comment-form" onSubmit={send}>
           <MentionField autoFocus={comments.length === 0} aria-label="Escreva um comentário" placeholder="Comentar… use @ para marcar" maxLength={500} value={text} onChange={setText} mentions={mentions} />
-          <button className="icon-btn send" disabled={busy || !text.trim()} aria-label="Enviar comentário">
+          <button className="icon-btn send" disabled={!text.trim()} aria-label="Enviar comentário">
             <Send size={18} />
           </button>
         </form>
       )}
-      {error && <div className="error small-error">{error}</div>}
       <BottomSheet open={menu} onClose={() => { setMenu(false); setConfirmDel(false) }} title={confirmDel ? 'Apagar este post?' : 'Opções do post'}>
         {confirmDel ? (
           <div className="sheet-stack">
             <p className="muted">O post some do feed de todo mundo, junto com as reações e os comentários. Não dá para desfazer.</p>
-            <button className="btn danger-solid big" disabled={deleting} onClick={async () => { setDeleting(true); await onDelete(post.id) }}>
+            <button className="btn danger-solid big" disabled={deleting} onClick={async () => { setDeleting(true); setMenu(false); setConfirmDel(false); await onDelete(post.id); setDeleting(false) }}>
               <Trash2 size={18} aria-hidden="true" /> {deleting ? 'Apagando…' : 'Sim, apagar'}
             </button>
             <button className="btn big" onClick={() => setConfirmDel(false)}>

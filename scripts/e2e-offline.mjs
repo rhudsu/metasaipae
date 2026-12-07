@@ -242,6 +242,38 @@ await step('marcar amigo com @ no post e no comentário', async () => {
   await card.locator('.comments .mention').first().waitFor({ timeout: 4000 })
 })
 
+await step('botões mudam na hora mesmo com o banco lento', async () => {
+  await page.evaluate(() => (globalThis.__demoLatency = 2000))
+  const fast = async (what, act, check, arg = null) => {
+    const t = Date.now()
+    await act()
+    await page.waitForFunction(check, arg, { timeout: 600 }).catch(() => {
+      throw new Error(`${what} demorou mais que 600 ms`)
+    })
+    return Date.now() - t
+  }
+  await page.evaluate(() => (location.hash = '#/grupo/grp1'))
+  await page.locator('button:has-text("Só hoje")').waitFor({ timeout: 8000 })
+  await fast('regra do grupo', () => page.click('button:has-text("Só hoje")'), () => [...document.querySelectorAll('button[aria-pressed="true"]')].some((b) => b.textContent.includes('Só hoje')))
+  await fast('ranking do grupo', () => page.locator('.switch', { hasText: 'Ranking com metas pessoais' }).locator('input').click(), () => [...document.querySelectorAll('.switch')].some((l) => l.textContent.includes('Ranking com metas pessoais') && !l.querySelector('input').checked))
+  await page.evaluate(() => (location.hash = '#/perfil/carla'))
+  await page.locator('.profile-action button').waitFor({ timeout: 8000 })
+  const before = await page.locator('.profile-action button').innerText()
+  await fast('seguir', () => page.click('.profile-action button'), (b) => document.querySelector('.profile-action button')?.innerText !== b, before)
+  await page.evaluate(() => (globalThis.__demoLatency = 60))
+  await page.waitForTimeout(2500)
+})
+
+await step('se não salvar, a tela volta como estava e avisa', async () => {
+  await go('#/grupo/grp1')
+  await ctx.setOffline(true)
+  await page.click('button:has-text("Qualquer dia")')
+  await toast('Voltou como estava')
+  const on = await page.locator('button[aria-pressed="true"]', { hasText: 'Só hoje' }).count()
+  await ctx.setOffline(false)
+  expect(on === 1, 'a regra não voltou para a anterior')
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()

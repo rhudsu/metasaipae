@@ -10,7 +10,7 @@ import BackButton from '../components/BackButton'
 import BottomSheet from '../components/BottomSheet'
 import Skeleton from '../components/Skeleton'
 import { useConfirm } from '../components/Confirm'
-import { fail } from '../lib/notice'
+import { undone } from '../lib/notice'
 import { usePrefs } from '../lib/prefs'
 
 const STATUS = [
@@ -49,10 +49,12 @@ export default function ProjectDetail() {
 
   async function run(fn) {
     setError('')
+    const before = project
     try {
       await fn()
     } catch (e) {
-      fail(e, setError)
+      setProject(before)
+      undone(e)
       getProject(id).then(setProject).catch(() => {})
     }
   }
@@ -71,8 +73,11 @@ export default function ProjectDetail() {
     setDraft('')
     run(async () => {
       const last = steps.length ? Math.max(...steps.map((s) => s.position)) : 0
-      const s = await addStep(project.id, title.slice(0, 120), Math.max(last + 1, Date.now() / 1000))
-      setProject((p) => ({ ...p, project_steps: [...p.project_steps, s] }))
+      const position = Math.max(last + 1, Date.now() / 1000)
+      const temp = { id: `tmp-${Date.now()}`, project_id: project.id, title: title.slice(0, 120), status: 'todo', position, created_at: new Date().toISOString() }
+      setProject((p) => ({ ...p, project_steps: [...p.project_steps, temp] }))
+      const s = await addStep(project.id, temp.title, position)
+      setProject((p) => ({ ...p, project_steps: p.project_steps.map((x) => (x.id === temp.id ? s : x)) }))
     })
   }
 
@@ -101,16 +106,16 @@ export default function ProjectDetail() {
     if (!(await confirm({ title: 'Concluir projeto?', message: 'Vai aparecer um post no feed dos seus grupos comemorando.', confirmLabel: 'Concluir' }))) return
     run(async () => {
       const done_at = new Date().toISOString()
-      await saveProject({ ...project, done_at })
       setProject((p) => ({ ...p, done_at }))
+      await saveProject({ ...project, done_at })
       if (!project.is_hidden && prefs.post_projects) await createPost({ userId: user.id, goalId: null, text: `🏁 Concluí o projeto "${project.title}"! Foram ${total} etapas.` })
     })
   }
 
   const reopen = () =>
     run(async () => {
-      await saveProject({ ...project, done_at: null })
       setProject((p) => ({ ...p, done_at: null }))
+      await saveProject({ ...project, done_at: null })
     })
 
   const current = open && steps.find((s) => s.id === open)
