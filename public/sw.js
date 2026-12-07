@@ -1,4 +1,4 @@
-const CACHE = 'metas-v4'
+const CACHE = 'metas-v5'
 const IMAGES = 'metas-img-v1'
 const IMAGE_LIMIT = 400
 
@@ -55,4 +55,35 @@ self.addEventListener('fetch', (e) => {
   if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/storage/v1/object/public/')) {
     e.respondWith(cacheFirst(req, IMAGES, IMAGE_LIMIT, true).catch(() => Response.error()))
   }
+})
+
+self.addEventListener('push', (e) => {
+  let msg = {}
+  try {
+    msg = e.data ? e.data.json() : {}
+  } catch {
+    msg = { body: e.data?.text() }
+  }
+  e.waitUntil(
+    self.registration.showNotification(msg.title || 'Metas com Amigos', {
+      body: msg.body || '',
+      tag: msg.tag,
+      renotify: !!msg.tag,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: msg.url || '/' },
+    })
+  )
+})
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const url = new URL(e.notification.data?.url || '/', self.location.origin).href
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.location.origin))
+      if (open) return open.focus().then((c) => c.navigate?.(url) || c)
+      return self.clients.openWindow(url)
+    })
+  )
 })

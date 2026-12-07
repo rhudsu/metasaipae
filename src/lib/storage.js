@@ -1,15 +1,15 @@
 const LIMIT_KEY = 'metas-storage-limit'
 export const IMAGE_CACHE = 'metas-img-v1'
-export const APP_CACHE = 'metas-v4'
-export const DEFAULT_LIMIT = 100 * 1024 * 1024
-export const MAX_LIMIT = 500 * 1024 * 1024
+export const APP_CACHE = 'metas-v5'
+export const DEFAULT_LIMIT = 50 * 1024 * 1024
+export const MAX_LIMIT = 50 * 1024 * 1024
 const MB = 1024 * 1024
 
 export const isGoalKey = (k) => /^mc1:(today|goal|project|outbox|up:|me:)/.test(k)
 const isCacheKey = (k) => k.startsWith('mc1:')
 
 export function getLimit() {
-  return Number(localStorage.getItem(LIMIT_KEY)) || DEFAULT_LIMIT
+  return Math.min(MAX_LIMIT, Number(localStorage.getItem(LIMIT_KEY)) || DEFAULT_LIMIT)
 }
 
 export function setLimit(bytes) {

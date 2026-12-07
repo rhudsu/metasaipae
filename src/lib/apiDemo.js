@@ -232,6 +232,7 @@ export async function deleteGoal(id) {
   if (offline()) throw netFail()
   db.goals = db.goals.filter((g) => g.id !== id)
   db.checkins = db.checkins.filter((c) => c.goal_id !== id)
+  db.reminders = (db.reminders || []).filter((r) => r.goal_id !== id)
   save()
 }
 
@@ -619,3 +620,17 @@ export async function unfollow(userId, otherId) {
 
 export const getFollowCounts = (u) =>
   wait({ followers: db.follows.filter((f) => f.followee_id === u).length, following: db.follows.filter((f) => f.follower_id === u).length })
+
+export const getReminder = (goalId) => wait((db.reminders || []).find((r) => r.goal_id === goalId) || null)
+
+export async function saveReminder(rem) {
+  if (offline()) throw netFail()
+  db.reminders = [...(db.reminders || []).filter((r) => r.goal_id !== rem.goal_id), { every_min: 60, ...rem, last_sent_at: null }]
+  save()
+}
+
+export async function deleteReminder(goalId) {
+  if (offline()) throw netFail()
+  db.reminders = (db.reminders || []).filter((r) => r.goal_id !== goalId)
+  save()
+}

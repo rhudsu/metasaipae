@@ -11,7 +11,6 @@ import OverallCard from '../components/OverallCard'
 import GoalMiniCard from '../components/GoalMiniCard'
 import InstallApp from '../components/InstallApp'
 import BackButton from '../components/BackButton'
-import { useConfirm } from '../components/Confirm'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
 import { fail } from '../lib/notice'
@@ -23,11 +22,10 @@ import { findMedal, medalsOf, profileStats, TIERS } from '../lib/medals'
 
 export default function Profile() {
   const { id } = useParams()
-  const { user, signOut, profile: myProfile } = useAuth()
+  const { user, profile: myProfile } = useAuth()
   const [data, setData] = usePersisted(`profile:${id}`, null)
   const [error, setError] = useState('')
   const isMe = id === user.id
-  const confirm = useConfirm()
 
   useEffect(() => {
     Promise.all([getProfile(id), getGoals(id), getCheckins({ userId: id }), getFeed({ userId: id }), getProjects(id).catch(() => []), getFollowCounts(id).catch(() => null), getRelations(user.id).catch(() => ({}))])
@@ -133,9 +131,6 @@ export default function Profile() {
               <Link className="btn" to="/perfil/editar">
                 <Pencil size={16} aria-hidden="true" /> Editar perfil
               </Link>
-              <button className="btn" onClick={async () => (await confirm({ title: 'Sair da conta?', message: 'Para voltar, é só entrar com seu e-mail e senha.', confirmLabel: 'Sair' })) && signOut()}>
-                Sair
-              </button>
             </div>
           )}
         </div>

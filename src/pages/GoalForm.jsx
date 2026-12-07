@@ -5,7 +5,8 @@ import { Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { createGroupGoal, deleteGoal, getGoal, getGroup, saveGoal } from '../lib/api'
+import { createGroupGoal, deleteGoal, deleteReminder, getGoal, getGroup, getReminder, saveGoal, saveReminder } from '../lib/api'
+import { enablePush, pushState } from '../lib/push'
 import { COLOR_NAMES, COLORS, GOAL_TYPES, UNITS } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
 import { fail } from '../lib/notice'
@@ -13,6 +14,12 @@ import { usePrefs } from '../lib/prefs'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
 const DURATIONS = [3, 7, 14, 21, 30]
+const NO_REMINDER = { on: false, at: '08:00', repeat: false, until: '22:00', saved: false }
+const PUSH_HINT = {
+  blocked: 'As notificações estão bloqueadas para este app. Libere nas configurações do aparelho.',
+  install: 'No iPhone, adicione o app à tela de início para receber lembretes.',
+  unsupported: 'Este navegador não mostra notificações.',
+}
 const STARTS = () => [
   { key: toKey(today()), label: 'Hoje' },
   { key: toKey(addDays(today(), 1)), label: 'Amanhã' },
@@ -34,6 +41,8 @@ export default function GoalForm() {
   const [startsOn, setStartsOn] = useState(toKey(today()))
   const [days, setDays] = useState(7)
   const [customUnit, setCustomUnit] = useState(false)
+  const [rem, setRem] = useState(NO_REMINDER)
+  const [push, setPush] = useState(pushState)
 
   useEffect(() => {
     if (groupId) getGroup(groupId).then((g) => setGroupName(g.name)).catch(() => {})
@@ -44,6 +53,10 @@ export default function GoalForm() {
       getGoal(id)
         .then(({ profiles, ...g }) => setGoal(g))
         .catch((e) => setError(e.message))
+    if (id)
+      getReminder(id)
+        .then((r) => r && setRem({ on: true, at: r.at.slice(0, 5), repeat: !!r.until, until: (r.until || '22:00').slice(0, 5), saved: true }))
+        .catch(() => {})
   }, [id])
 
   if (!goal) return <Skeleton error={error} />
@@ -61,6 +74,29 @@ export default function GoalForm() {
     setGoal({ ...goal, type: t, target: T.defaultTarget, unit: T.defaultUnit || '', track_slips: t === 'avoid', require_photo: t === 'avoid' ? false : goal.require_photo })
   }
 
+  async function toggleReminder(on) {
+    setRem({ ...rem, on })
+    if (!on || !['off', 'granted'].includes(push)) return
+    try {
+      await enablePush(user.id)
+    } catch (e) {
+      fail(e)
+    }
+    setPush(pushState())
+  }
+
+  async function storeReminder(goalId) {
+    const wants = rem.on && !(goal.type === 'avoid' && goal.track_slips)
+    if (!wants && !rem.saved) return
+    try {
+      if (wants)
+        await saveReminder({ goal_id: goalId, user_id: user.id, at: rem.at, until: rem.repeat ? rem.until : null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })
+      else await deleteReminder(goalId)
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   async function submit(e) {
     e.preventDefault()
     setSaving(true)
@@ -76,6 +112,7 @@ export default function GoalForm() {
         target: Number(goal.target) || 1,
         unit: goal.unit || null,
       })
+      await storeReminder(saved.id)
       navigate(`/meta/${saved.id}`, { replace: true })
     } catch (err) {
       fail(err, setError)
@@ -187,6 +224,8 @@ export default function GoalForm() {
               <input autoFocus maxLength={20} value={goal.unit || ''} onChange={set('unit')} placeholder="flexões, capítulos, kcal…" required />
             </label>
           )}
+        </>
+      )}
 
       {type.targetLabel && (
         <label>
@@ -218,9 +257,6 @@ export default function GoalForm() {
         </>
       )}
 
-        </>
-      )}
-
       <div className="label" id="cor-label">Cor</div>
       <div className="colors" role="group" aria-labelledby="cor-label">
         {COLORS.map((c, i) => (
@@ -243,6 +279,43 @@ export default function GoalForm() {
             Exigir foto <small className="muted">O dia só conta com foto</small>
           </span>
         </label>
+      )}
+
+      {!groupId && !(goal.type === 'avoid' && goal.track_slips) && (
+        <>
+          <label className="switch">
+            <input type="checkbox" checked={rem.on} onChange={(e) => toggleReminder(e.target.checked)} />
+            <span>
+              Lembrar de marcar <small className="muted">Notificação se ainda não marcou no dia</small>
+            </span>
+          </label>
+          {rem.on && (
+            <div className="reminder">
+              <div className="reminder-row">
+                <label>
+                  Horário
+                  <input type="time" required value={rem.at} onChange={(e) => setRem({ ...rem, at: e.target.value })} />
+                </label>
+                {rem.repeat && (
+                  <label>
+                    Até
+                    <input type="time" required min={rem.at} value={rem.until} onChange={(e) => setRem({ ...rem, until: e.target.value })} />
+                  </label>
+                )}
+              </div>
+              <label className="switch">
+                <input type="checkbox" checked={rem.repeat} onChange={(e) => setRem({ ...rem, repeat: e.target.checked })} />
+                <span>Repetir de hora em hora até marcar</span>
+              </label>
+              {push === 'off' && (
+                <button type="button" className="btn" onClick={() => toggleReminder(true)}>
+                  Permitir notificações neste aparelho
+                </button>
+              )}
+              {PUSH_HINT[push] && <small className="muted">{PUSH_HINT[push]}</small>}
+            </div>
+          )}
+        </>
       )}
 
       {!groupId && (

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, ImagePlus, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth'
@@ -8,7 +8,7 @@ import ImageCropper from '../components/ImageCropper'
 import Img from '../components/Img'
 import { MedalIcon } from '../components/Medals'
 import Skeleton from '../components/Skeleton'
-import { updateProfile, uploadCanvas } from '../lib/api'
+import { getCheckins, getFeed, getFollowCounts, getGoals, getProjects, updateProfile, uploadCanvas } from '../lib/api'
 import { readCache } from '../lib/cache'
 import { medalsOf, profileStats, TIERS } from '../lib/medals'
 import { fail, notify } from '../lib/notice'
@@ -24,27 +24,35 @@ export function normalizeLink(v) {
 export default function ProfileEdit() {
   const { user, profile, reloadProfile } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState(() => ({
-    name: profile?.name || '',
-    bio: profile?.bio || '',
-    focus: profile?.focus || '',
-    location: profile?.location || '',
-    link: profile?.link || '',
-    featured_badge: profile?.featured_badge || null,
-    avatar_url: profile?.avatar_url || null,
-    cover_url: profile?.cover_url || null,
-  }))
+  const [form, setForm] = useState(null)
   const [crop, setCrop] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const earned = useMemo(() => {
-    const cached = readCache(`profile:${user.id}`)
-    if (!cached) return []
-    return medalsOf(profileStats(cached)).filter((m) => m.tier > 0)
+  const [stats, setStats] = useState(() => readCache(`profile:${user.id}`) || null)
+  useEffect(() => {
+    if (stats) return
+    Promise.all([getGoals(user.id), getCheckins({ userId: user.id }), getProjects(user.id).catch(() => []), getFeed({ userId: user.id }).catch(() => []), getFollowCounts(user.id).catch(() => null)])
+      .then(([goals, checkins, projects, posts, counts]) => setStats({ goals, checkins, projects, posts, counts }))
+      .catch(() => {})
   }, [user.id])
+  const earned = useMemo(() => (stats ? medalsOf(profileStats(stats)).filter((m) => m.tier > 0) : []), [stats])
 
-  if (!profile) return <Skeleton />
+  useEffect(() => {
+    if (profile && !form)
+      setForm({
+        name: profile.name || '',
+        bio: profile.bio || '',
+        focus: profile.focus || '',
+        location: profile.location || '',
+        link: profile.link || '',
+        featured_badge: profile.featured_badge || null,
+        avatar_url: profile.avatar_url || null,
+        cover_url: profile.cover_url || null,
+      })
+  }, [profile])
+
+  if (!profile || !form) return <Skeleton />
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value.slice(0, LIMITS[k]) })
 

@@ -5,6 +5,7 @@ import { useConfirm } from '../components/Confirm'
 import { updateProfile } from '../lib/api'
 import { fail, notify } from '../lib/notice'
 import { prefsOf } from '../lib/prefs'
+import { enablePush, pushState, testPush } from '../lib/push'
 import { ACCENTS, THEMES, getAccent, getTheme, resolvedTheme, setAccent, setTheme } from '../lib/theme'
 import { MAX_LIMIT, enforceLimit, formatBytes, freeSpace, getLimit, measure, minLimit, setLimit } from '../lib/storage'
 
@@ -29,6 +30,15 @@ const SHARING = [
   { key: 'post_projects', label: 'Postar quando eu concluir um projeto' },
 ]
 
+const PUSH_TEXT = {
+  granted: 'Ativadas neste aparelho',
+  on: 'Ativadas neste aparelho',
+  off: 'Desativadas neste aparelho',
+  blocked: 'Bloqueadas. Libere nas configurações do aparelho.',
+  install: 'No iPhone, adicione o app à tela de início para ativar.',
+  unsupported: 'Este navegador não mostra notificações.',
+}
+
 export default function Settings() {
   const { user, profile, reloadProfile, signOut } = useAuth()
   const confirm = useConfirm()
@@ -37,6 +47,7 @@ export default function Settings() {
   const [limit, setLim] = useState(getLimit())
   const [theme, setT] = useState(getTheme())
   const [accent, setA] = useState(getAccent())
+  const [push, setPush] = useState(pushState)
 
   const refresh = () => measure().then(setInfo)
   useEffect(() => {
@@ -62,6 +73,24 @@ export default function Settings() {
     const freed = await enforceLimit(limit)
     if (freed) notify(`Liberado ${formatBytes(freed)} para caber no limite.`, 'info')
     refresh()
+  }
+
+  async function turnOnPush() {
+    try {
+      await enablePush(user.id)
+    } catch (e) {
+      fail(e)
+    }
+    setPush(pushState())
+  }
+
+  async function sendTest() {
+    try {
+      await testPush()
+      notify('Teste enviado. Deve chegar em alguns segundos.', 'info')
+    } catch (e) {
+      fail(e)
+    }
   }
 
   async function clearNow() {
@@ -169,6 +198,27 @@ export default function Settings() {
             </button>
           </>
         )}
+      </section>
+
+      <section className="card settings-card">
+        <h2 className="card-title">Notificações</h2>
+        <div className="push-row">
+          <span>
+            {PUSH_TEXT[push]}
+            <small className="muted">Os lembretes você liga em cada meta, em Editar meta.</small>
+          </span>
+          {['granted', 'on'].includes(push) ? (
+            <button type="button" className="btn" onClick={sendTest}>
+              Testar
+            </button>
+          ) : (
+            push === 'off' && (
+              <button type="button" className="btn primary" onClick={turnOnPush}>
+                Ativar
+              </button>
+            )
+          )}
+        </div>
       </section>
 
       <section className="card settings-card">

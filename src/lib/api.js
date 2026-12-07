@@ -427,3 +427,15 @@ export async function getFollowCounts(userId) {
   const rows = check(await supabase.rpc('follow_counts', { u: userId }))
   return rows?.[0] || { followers: 0, following: 0 }
 }
+
+export async function getReminder(goalId) {
+  return check(await supabase.from('goal_reminders').select('*').eq('goal_id', goalId).maybeSingle())
+}
+
+export async function saveReminder(rem) {
+  return check(await supabase.from('goal_reminders').upsert({ every_min: 60, ...rem, last_sent_at: null }))
+}
+
+export async function deleteReminder(goalId) {
+  return check(await supabase.from('goal_reminders').delete().eq('goal_id', goalId))
+}

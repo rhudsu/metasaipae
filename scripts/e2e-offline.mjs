@@ -195,6 +195,31 @@ await step('editar perfil numa tela própria e ver medalhas', async () => {
   expect((await page.locator('.medals li.earned').count()) > 0, 'nenhuma medalha ganha no exemplo')
 })
 
+await step('meta semanal e de evitar mostram seus campos ao criar', async () => {
+  await go('#/meta/nova')
+  await page.click('.type-option:has-text("Semanal")')
+  await page.locator('label:has-text("Dias por semana") input').waitFor({ timeout: 3000 })
+  await page.click('.type-option:has-text("Evitar")')
+  await page.locator('text=Como marcar').waitFor({ timeout: 3000 })
+  expect(!(await page.locator('.switch', { hasText: 'Lembrar de marcar' }).count()), 'lembrete aparece em meta que só marca furo')
+})
+
+await step('lembrete com horário e repetição fica salvo na meta', async () => {
+  await go('#/meta/g1/editar')
+  await page.locator('.switch', { hasText: 'Lembrar de marcar' }).locator('input').click()
+  await page.locator('label:has-text("Horário") input').fill('07:30')
+  await page.locator('.switch', { hasText: 'Repetir de hora em hora' }).locator('input').click()
+  await page.getByLabel("Até", { exact: true }).fill('21:00')
+  await page.click('button:has-text("Salvar")')
+  await page.waitForFunction(() => location.hash === '#/meta/g1', null, { timeout: 4000 })
+  await go('#/meta/g1/editar')
+  await page.locator('label:has-text("Horário") input').waitFor({ timeout: 4000 })
+  expect((await page.locator('label:has-text("Horário") input').inputValue()) === '07:30', 'horário não voltou')
+  expect((await page.getByLabel("Até", { exact: true }).inputValue()) === '21:00', 'fim da repetição não voltou')
+  await go('#/configuracoes')
+  await page.locator('.push-row', { hasText: 'Ativadas' }).waitFor({ timeout: 3000 })
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()
