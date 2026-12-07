@@ -170,15 +170,6 @@ export default function Today() {
         </section>
       )}
 
-      <PendingGroupGoals
-        userId={user.id}
-        onAccepted={(goal, gg) =>
-          setGoals((list) => [...list, { ...goal, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on, ends_on: gg.ends_on, groups: gg.groups } }])
-        }
-      />
-
-      <OverallCard title="Sua frequência" goals={goals} checkins={checkins} />
-
       {goals.length === 0 && (
         <div className="card empty">
           <p>Você ainda não tem metas.</p>
@@ -245,6 +236,15 @@ export default function Today() {
           </section>
         )
       })}
+
+      <PendingGroupGoals
+        userId={user.id}
+        onAccepted={(goal, gg) =>
+          setGoals((list) => [...list, { ...goal, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on, ends_on: gg.ends_on, groups: gg.groups } }])
+        }
+      />
+
+      <OverallCard title="Sua frequência" goals={goals} checkins={checkins} />
 
       {offChallenges.length > 0 && (
         <>
