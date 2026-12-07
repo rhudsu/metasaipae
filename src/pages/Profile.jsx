@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile, getProjects, getRelations, updateProfile, uploadCanvas } from '../lib/api'
@@ -18,7 +19,7 @@ import Skeleton from '../components/Skeleton'
 export default function Profile() {
   const { id } = useParams()
   const { user, signOut, reloadProfile } = useAuth()
-  const [data, setData] = useState(null)
+  const [data, setData] = usePersisted(`profile:${id}`, null)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ name: '', bio: '' })
   const [error, setError] = useState('')
@@ -28,14 +29,13 @@ export default function Profile() {
   const confirm = useConfirm()
 
   useEffect(() => {
-    setData(null)
     Promise.all([getProfile(id), getGoals(id), getCheckins({ userId: id }), getFeed({ userId: id }), getProjects(id).catch(() => []), getFollowCounts(id).catch(() => null), getRelations(user.id).catch(() => ({}))])
       .then(([profile, goals, checkins, posts, projects, counts, rels]) => {
         const rel = { id, name: profile.name, iFollow: false, followsMe: false, ...rels[id] }
         setData({ profile, goals, checkins, posts, projects, counts, rel })
         setForm({ name: profile.name, bio: profile.bio || '' })
       })
-      .catch((e) => setError(e.message))
+      .catch(quiet(setError, !!data))
   }, [id])
 
   if (!data) return <Skeleton error={error} />

@@ -1,25 +1,58 @@
-const CACHE = 'metas-v2'
+const CACHE = 'metas-v3'
+const IMAGES = 'metas-img-v1'
+const IMAGE_LIMIT = 200
 
-self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('install', (e) => {
+  self.skipWaiting()
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])).catch(() => {}))
+})
+
 self.addEventListener('activate', (e) =>
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== IMAGES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 )
 
+function timeout(ms) {
+  return new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
+}
+
+async function networkFirst(req, fallbackKey) {
+  const cache = await caches.open(CACHE)
+  try {
+    const res = await Promise.race([fetch(req), timeout(4000)])
+    if (res.ok) cache.put(fallbackKey || req, res.clone())
+    return res
+  } catch {
+    return (await cache.match(fallbackKey || req)) || (await cache.match('/')) || Response.error()
+  }
+}
+
+async function cacheFirst(req, name, limit) {
+  const cache = await caches.open(name)
+  const hit = await cache.match(req)
+  if (hit) return hit
+  const res = await fetch(req)
+  if (res.ok || res.type === 'opaque') {
+    cache.put(req, res.clone())
+    if (limit) cache.keys().then((keys) => keys.length > limit && Promise.all(keys.slice(0, keys.length - limit).map((k) => cache.delete(k))))
+  }
+  return res
+}
+
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        const copy = res.clone()
-        caches.open(CACHE).then((c) => c.put(e.request, copy))
-        return res
-      })
-      .catch(() => caches.match(e.request).then((r) => r || caches.match('/')))
-  )
+  const req = e.request
+  if (req.method !== 'GET') return
+  const url = new URL(req.url)
+  if (url.origin === self.location.origin) {
+    if (req.mode === 'navigate') return e.respondWith(networkFirst(req, '/'))
+    if (url.pathname.startsWith('/assets/')) return e.respondWith(cacheFirst(req, CACHE))
+    return e.respondWith(networkFirst(req))
+  }
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/storage/v1/object/public/')) {
+    e.respondWith(cacheFirst(req, IMAGES, IMAGE_LIMIT).catch(() => Response.error()))
+  }
 })

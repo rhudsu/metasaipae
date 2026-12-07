@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createPost, deletePost, getCheckinsForGoals, getFeed, getGoals } from '../lib/api'
@@ -10,9 +11,9 @@ import Avatar from '../components/Avatar'
 
 export default function Feed() {
   const { user, profile } = useAuth()
-  const [posts, setPosts] = useState(null)
-  const [checkins, setCheckins] = useState([])
-  const [goals, setGoals] = useState([])
+  const [posts, setPosts] = usePersisted(`feed-posts:${user.id}`, null)
+  const [checkins, setCheckins] = usePersisted(`feed-checkins:${user.id}`, [])
+  const [goals, setGoals] = usePersisted(`feed-goals:${user.id}`, [])
   const [text, setText] = useState('')
   const [goalId, setGoalId] = useState('')
   const [file, setFile] = useState(null)
@@ -35,8 +36,8 @@ export default function Feed() {
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message))
-    getGoals(user.id).then(setGoals)
+    load().catch(quiet(setError, !!posts))
+    getGoals(user.id).then(setGoals).catch(() => {})
   }, [user.id])
 
   async function submit(e) {

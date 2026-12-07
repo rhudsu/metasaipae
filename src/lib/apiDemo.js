@@ -1,6 +1,8 @@
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
+import { queueable } from './outbox'
+import { overlayCheckins, overlaySteps } from './pending'
 
 export const DEMO_KEY = 'metas-demo-v10'
 const KEY = DEMO_KEY
@@ -160,7 +162,9 @@ function save() {
   } catch {}
 }
 
-const wait = (v) => new Promise((r) => setTimeout(() => r(structuredClone(v)), 60))
+const offline = () => navigator.onLine === false
+const netFail = () => Object.assign(new TypeError('Failed to fetch'), { network: true })
+const wait = (v) => (offline() ? Promise.reject(netFail()) : new Promise((r) => setTimeout(() => r(structuredClone(v)), 60)))
 const uid = () => Math.random().toString(36).slice(2, 10)
 const prof = (id) => db.profiles.find((p) => p.id === id)
 const follows = (a, b) => db.follows.some((f) => f.follower_id === a && f.followee_id === b)
@@ -218,15 +222,16 @@ export async function deleteGoal(id) {
 
 export function getCheckins({ userId, goalId, days = 371 }) {
   const from = toKey(addDays(today(), -days))
+  const scope = (g) => (!userId || g.user_id === userId) && (!goalId || g.id === goalId)
   return wait(
     withInv(
-      db.checkins.filter(
+      overlayCheckins(db.checkins.filter(
         (c) =>
           c.day >= from &&
           (!userId || c.user_id === userId) &&
           (!goalId || c.goal_id === goalId) &&
           visible(db.goals.find((g) => g.id === c.goal_id))
-      ),
+      ), scope),
       db.goals.filter((g) => !g.archived && visible(g) && (!userId || g.user_id === userId) && (!goalId || g.id === goalId)),
       from
     )
@@ -251,16 +256,20 @@ export async function isGroupAdmin(groupId) {
   return g?.owner_id === ME || db.members.some((m) => m.group_id === groupId && m.user_id === ME && m.role === 'admin')
 }
 
-export async function setCheckin(goal, day, value, note = null, photo_url = null) {
+export const setCheckin = (goal, day, value, note = null, photo_url = null) =>
+  queuedSetCheckin({ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url)
+
+const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note = null, photo_url = null) => {
+  if (offline()) throw netFail()
   if (value > 0 && goal.require_photo && !photo_url) throw new Error('Esta meta exige uma foto para contar o dia')
   db.checkins = db.checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
   if (value !== 0 || note || photo_url) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null })
   save()
-}
+})
 
 export function getCheckinsForGoals(goalIds, days = 120) {
   const from = toKey(addDays(today(), -days))
-  return wait(withInv(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from), db.goals.filter((g) => goalIds.includes(g.id) && !g.archived), from))
+  return wait(withInv(overlayCheckins(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from), (g) => goalIds.includes(g.id)), db.goals.filter((g) => goalIds.includes(g.id) && !g.archived), from))
 }
 
 export const getGoalsOfUsers = (ids) => wait(db.goals.filter((g) => ids.includes(g.user_id) && !g.archived && visible(g)))
@@ -472,13 +481,13 @@ export async function declineGroupGoal(groupGoalId, userId) {
 
 const withSteps = (p) => ({ ...p, project_steps: db.steps.filter((s) => s.project_id === p.id).sort((a, b) => a.position - b.position) })
 
-export const getProjects = (userId) => wait(db.projects.filter((p) => p.user_id === userId && visible(p)).map(withSteps))
+export const getProjects = (userId) => wait(db.projects.filter((p) => p.user_id === userId && visible(p)).map(withSteps).map(overlaySteps))
 
 export function getProject(id) {
   const p = db.projects.find((x) => x.id === id)
   if (!visible(p)) return Promise.reject(new Error('Projeto não encontrado'))
   const o = prof(p.user_id)
-  return wait({ ...withSteps(p), profiles: { name: o.name, avatar_url: o.avatar_url } })
+  return wait(overlaySteps({ ...withSteps(p), profiles: { name: o.name, avatar_url: o.avatar_url } }))
 }
 
 export async function saveProject({ id, title, description, color, due_on, is_hidden, done_at }, steps = []) {
@@ -503,24 +512,30 @@ export async function deleteProject(id) {
   save()
 }
 
+const queuedAddStep = queueable('addStep', async (projectId, title, position, id) => {
+  if (offline()) throw netFail()
+  if (!db.steps.some((s) => s.id === id)) db.steps.push({ id, project_id: projectId, title, status: 'todo', position, done_at: null, created_at: new Date().toISOString() })
+  save()
+})
+
 export async function addStep(projectId, title, position) {
-  const s = { id: uid(), project_id: projectId, title, status: 'todo', position, done_at: null, created_at: new Date().toISOString() }
-  db.steps.push(s)
-  save()
-  return wait(s)
+  const id = uid()
+  await queuedAddStep(projectId, title, position, id)
+  return { id, project_id: projectId, title, status: 'todo', position, done_at: null }
 }
 
-export async function updateStep(id, fields) {
+export const updateStep = queueable('updateStep', async (id, fields) => {
+  if (offline()) throw netFail()
   const s = db.steps.find((x) => x.id === id)
-  Object.assign(s, fields)
+  if (s) Object.assign(s, fields)
   save()
-  return wait(s)
-}
+})
 
-export async function deleteStep(id) {
+export const deleteStep = queueable('deleteStep', async (id) => {
+  if (offline()) throw netFail()
   db.steps = db.steps.filter((s) => s.id !== id)
   save()
-}
+})
 
 export function searchPeople(q) {
   const t = q.trim().toLowerCase()

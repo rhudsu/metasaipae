@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
+import { usePersisted } from '../lib/usePersisted'
 import { Camera, Trophy, UsersRound } from 'lucide-react'
 import { challengeLabel, challengeOf } from '../lib/rules'
 import { acceptGroupGoal, declineGroupGoal, getPendingGroupGoals } from '../lib/api'
 import { typeOf } from '../lib/goalTypes'
 
 export default function PendingGroupGoals({ userId, onAccepted }) {
-  const [items, setItems] = useState([])
+  const [items, setItems] = usePersisted(`pending:${userId}`, [])
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
-    getPendingGroupGoals(userId).then((l) => setItems(l.filter((g) => challengeOf(g)?.status !== 'ended'))).catch(() => setItems([]))
+    getPendingGroupGoals(userId).then((l) => setItems(l.filter((g) => challengeOf(g)?.status !== 'ended'))).catch(() => {})
   }, [userId])
 
   async function answer(gg, accept) {

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { DEMO, supabase } from './lib/supabase'
 import { DEMO_KEY, getProfile } from './lib/apiDemo'
+import { clearCache, readCache, writeCache } from './lib/cache'
 
 const AuthContext = createContext(null)
 
@@ -10,8 +11,14 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (DEMO) return setSession({ user: { id: 'me' } })
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => setSession(data.session ?? (error || navigator.onLine === false ? storedSession() : null)))
+      .catch(() => setSession(storedSession()))
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      if (!s && e !== 'SIGNED_OUT' && navigator.onLine === false) return
+      setSession(s)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -19,9 +26,15 @@ export function AuthProvider({ children }) {
 
   async function reloadProfile() {
     if (!userId) return setProfile(null)
-    if (DEMO) return setProfile(await getProfile(userId))
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).single()
-    setProfile(data)
+    const cached = readCache(`me:${userId}`)
+    if (cached) setProfile(cached)
+    try {
+      const data = DEMO ? await getProfile(userId) : (await supabase.from('profiles').select('*').eq('id', userId).single()).data
+      if (data) {
+        setProfile(data)
+        writeCache(`me:${userId}`, data)
+      }
+    } catch {}
   }
 
   useEffect(() => {
@@ -42,10 +55,23 @@ export function AuthProvider({ children }) {
         password,
         options: { data: { full_name: name }, emailRedirectTo: window.location.origin },
       }),
-    signOut: () => (DEMO ? resetDemo() : supabase.auth.signOut()),
+    signOut: () => {
+      clearCache()
+      return DEMO ? resetDemo() : supabase.auth.signOut()
+    },
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+function storedSession() {
+  try {
+    const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))
+    const s = key && JSON.parse(localStorage.getItem(key))
+    return s?.user ? s : null
+  } catch {
+    return null
+  }
 }
 
 function resetDemo() {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronRight, Plus, Ticket, UsersRound } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
@@ -15,7 +16,7 @@ function colorOf(name) {
 export default function Groups() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [groups, setGroups] = useState(null)
+  const [groups, setGroups] = usePersisted(`groups:${user.id}`, null)
   const [panel, setPanel] = useState(null)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -23,7 +24,7 @@ export default function Groups() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getMyGroups(user.id).then(setGroups).catch((e) => setError(e.message))
+    getMyGroups(user.id).then(setGroups).catch(quiet(setError, !!groups))
   }, [user.id])
 
   async function create(e) {

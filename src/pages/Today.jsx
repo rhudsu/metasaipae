@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
@@ -30,15 +31,15 @@ function weekCount(goal, map, day) {
 
 export default function Today() {
   const { user, profile } = useAuth()
-  const [goals, setGoals] = useState(null)
-  const [checkins, setCheckins] = useState([])
+  const [goals, setGoals] = usePersisted(`today-goals:${user.id}`, null)
+  const [checkins, setCheckins] = usePersisted(`today-checkins:${user.id}`, [])
   const [saving, setSaving] = useState(null)
   const [error, setError] = useState('')
   const [dayKey, setDayKey] = useState(toKey(today()))
   const [editing, setEditing] = useState(null)
   const [picking, setPicking] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [projects, setProjects] = useState([])
+  const [projects, setProjects] = usePersisted(`today-projects:${user.id}`, [])
   const navigate = useNavigate()
   const todayKey = toKey(today())
 
@@ -48,7 +49,7 @@ export default function Today() {
         setGoals(g)
         setCheckins(c)
       })
-      .catch((e) => setError(e.message))
+      .catch(quiet(setError, !!goals))
     getProjects(user.id).then(setProjects).catch(() => {})
   }, [user.id])
 

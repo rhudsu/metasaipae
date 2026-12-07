@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
 import { useAuth } from '../auth'
@@ -59,7 +60,7 @@ export default function GroupDetail() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const confirm = useConfirm()
-  const [data, setData] = useState(null)
+  const [data, setData] = usePersisted(`group:${id}`, null)
   const [period, setPeriod] = useState('week')
   const [copied, setCopied] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
@@ -70,19 +71,17 @@ export default function GroupDetail() {
   const [error, setError] = useState('')
 
   async function load() {
-    const group = await getGroup(id)
-    const goals = await getGoalsOfUsers(group.members.map((m) => m.id))
-    const { groupGoals, goals: participations } = await getGroupGoals(id)
-    const ids = [...new Set([...goals, ...participations].map((g) => g.id))]
-    const checkins = await getCheckinsForGoals(ids, 120)
+    const [group, { groupGoals, goals: participations }] = await Promise.all([getGroup(id), getGroupGoals(id)])
     const me = group.members.find((m) => m.id === user.id)
     const admin = group.owner_id === user.id || me?.role === 'admin'
-    const bans = admin ? await getBans(id).catch(() => []) : []
+    const [goals, bans] = await Promise.all([getGoalsOfUsers(group.members.map((m) => m.id)), admin ? getBans(id).catch(() => []) : []])
+    const ids = [...new Set([...goals, ...participations].map((g) => g.id))]
+    const checkins = await getCheckinsForGoals(ids, 120)
     setData({ group, goals, groupGoals, participations, checkins, admin, bans })
   }
 
   useEffect(() => {
-    load().catch((e) => setError(e.message))
+    load().catch(quiet(setError, !!data))
   }, [id])
 
   if (!data) return <Skeleton error={error} />

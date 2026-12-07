@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, PartyPopper, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth'
@@ -20,15 +21,14 @@ export default function ProjectDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   const confirm = useConfirm()
-  const [project, setProject] = useState(null)
+  const [project, setProject] = usePersisted(`project:${id}`, null)
   const [error, setError] = useState('')
   const [draft, setDraft] = useState('')
   const [open, setOpen] = useState(null)
   const [rename, setRename] = useState('')
 
   useEffect(() => {
-    setProject(null)
-    getProject(id).then(setProject).catch((e) => setError(e.message))
+    getProject(id).then(setProject).catch(quiet(setError, !!project))
   }, [id])
 
   if (!project) return <Skeleton error={error} />

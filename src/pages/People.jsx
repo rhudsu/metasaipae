@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { useAuth } from '../auth'
@@ -17,13 +18,13 @@ function status(p) {
 
 export default function People() {
   const { user } = useAuth()
-  const [rel, setRel] = useState(null)
+  const [rel, setRel] = usePersisted(`people:${user.id}`, null)
   const [q, setQ] = useState('')
   const [results, setResults] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getRelations(user.id).then(setRel).catch((e) => setError(e.message))
+    getRelations(user.id).then(setRel).catch(quiet(setError, !!rel))
   }, [user.id])
 
   useEffect(() => {

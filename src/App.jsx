@@ -16,6 +16,7 @@ import ProjectForm from './pages/ProjectForm'
 import ProjectDetail from './pages/ProjectDetail'
 import People from './pages/People'
 import InstallApp from './components/InstallApp'
+import SyncStatus from './components/SyncStatus'
 
 const PENDING_INVITE = 'convite-pendente'
 
@@ -43,6 +44,7 @@ export default function App() {
   return (
     <div className="app">
       {DEMO && <div className="demo-bar">Demonstração · dados de exemplo</div>}
+      <SyncStatus />
       <main className="page">
         {!DEMO && <InstallApp />}
         <Routes>

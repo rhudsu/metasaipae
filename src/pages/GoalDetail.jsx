@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useParams } from 'react-router-dom'
 import { Bar, BarChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../auth'
@@ -29,9 +30,9 @@ const tooltipStyle = { background: '#1a2130', border: '1px solid #323c4f', color
 export default function GoalDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const [goal, setGoal] = useState(null)
-  const [checkins, setCheckins] = useState([])
-  const [changes, setChanges] = useState([])
+  const [goal, setGoal] = usePersisted(`goal:${id}`, null)
+  const [checkins, setCheckins] = usePersisted(`goal-checkins:${id}`, [])
+  const [changes, setChanges] = usePersisted(`goal-changes:${id}`, [])
   const [selected, setSelected] = useState(null)
   const [manual, setManual] = useState('')
   const [period, setPeriod] = useState('month')
@@ -49,7 +50,7 @@ export default function GoalDetail() {
         setCheckins(c)
         setChanges(ch)
       })
-      .catch((e) => setError(e.message))
+      .catch(quiet(setError, !!goal))
   }, [id])
 
   useEffect(() => {
