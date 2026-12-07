@@ -18,6 +18,7 @@ import Avatar from '../components/Avatar'
 import Skeleton from '../components/Skeleton'
 import { ArrowRight, Camera, Compass, Lock, Rocket, Trophy } from 'lucide-react'
 import DayEntry from '../components/DayEntry'
+import BackButton from '../components/BackButton'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -98,7 +99,8 @@ export default function GoalDetail() {
   return (
     <>
       <header className="page-head">
-        <div>
+        <BackButton />
+        <div className="grow">
           {!isOwner && (
             <Link to={`/perfil/${goal.user_id}`} className="owner">
               <Avatar profile={goal.profiles} size={22} /> {goal.profiles?.name}
@@ -109,7 +111,7 @@ export default function GoalDetail() {
           </h1>
           <div className="meta-badges">
             <span className="muted small">
-              {type.label} · {type.describe(goal)}
+              {type.describe(goal)}
             </span>
             <GroupBadge goal={goal} />
             {goal.require_photo && (
@@ -152,7 +154,7 @@ export default function GoalDetail() {
           selected={selected}
           onSelect={(k) => { setSelected(k === selected ? null : k); setPending(null) }}
         />
-        {!selected && <div className="muted small">{isOwner ? 'Toque em um dia para registrar, comentar ou pôr foto.' : 'Toque em um dia para ver o comentário.'}</div>}
+        {!selected && <div className="muted small">{isOwner ? 'Toque num dia para editar.' : 'Toque num dia para ver detalhes.'}</div>}
         {selected && (() => {
           const e = entryOf(selected)
           const rule = canLogDay(goal, selected)
@@ -277,16 +279,16 @@ export default function GoalDetail() {
 
       {isOwner && type.targetLabel && (
         <section className="card">
-          <h3>Propor evolução manual</h3>
+          <h3>Ajustar a meta</h3>
           <form
             className="inline-form"
             onSubmit={(e) => {
               e.preventDefault()
-              if (Number(manual) > 0) evolve(Number(manual), 'Evolução definida manualmente')
+              if (Number(manual) > 0) evolve(Number(manual), 'Ajuste manual')
             }}
           >
-            <input type="number" min="1" aria-label={`Nova ${type.targetLabel.toLowerCase()}`} placeholder={`${type.targetLabel} (hoje: ${goal.target})`} value={manual} onChange={(e) => setManual(e.target.value)} />
-            <button className="btn">Evoluir</button>
+            <input type="number" inputMode="numeric" min="1" aria-label={`Nova ${type.targetLabel.toLowerCase()}`} placeholder={`Hoje: ${goal.target}`} value={manual} onChange={(e) => setManual(e.target.value)} />
+            <button className="btn">Salvar</button>
           </form>
         </section>
       )}

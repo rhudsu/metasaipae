@@ -70,7 +70,7 @@ export default function Feed() {
 
       <button type="button" className="card compose-prompt" onClick={() => setComposing(true)}>
         <Avatar profile={profile} size={36} />
-        <span>Compartilhe seu progresso…</span>
+        <span>Como foi hoje?</span>
         <Camera size={20} aria-hidden="true" />
       </button>
 

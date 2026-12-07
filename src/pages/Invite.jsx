@@ -27,12 +27,17 @@ export default function Invite() {
   if (!group) return <div className="card empty">Convite inválido ou expirado.</div>
 
   return (
-    <div className="card empty">
-      <p className="muted">Você foi convidado para</p>
+    <div className="card empty invite-card-page">
+      <p className="muted">Convite para o grupo</p>
       <h2>{group.name}</h2>
-      <p className="muted">{group.members} membros</p>
+      <p className="muted">
+        {group.members} {group.members === 1 ? 'membro' : 'membros'}
+      </p>
       <button className="btn primary big" onClick={join}>
         Entrar no grupo
+      </button>
+      <button className="btn ghost big" onClick={() => navigate('/', { replace: true })}>
+        Agora não
       </button>
     </div>
   )

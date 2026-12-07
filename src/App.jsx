@@ -39,18 +39,18 @@ export default function App() {
 
   return (
     <div className="app">
-      {DEMO && <div className="demo-bar">Modo demonstração · dados fictícios salvos só neste navegador</div>}
+      {DEMO && <div className="demo-bar">Demonstração · dados de exemplo</div>}
       <main className="page">
         {!DEMO && <InstallApp />}
         <Routes>
           <Route path="/" element={<Today />} />
-          <Route path="/meta/nova" element={<GoalForm />} />
+          <Route path="/meta/nova" element={<GoalForm key="nova" />} />
           <Route path="/meta/:id" element={<GoalDetail />} />
-          <Route path="/meta/:id/editar" element={<GoalForm />} />
+          <Route path="/meta/:id/editar" element={<GoalForm key="editar" />} />
           <Route path="/feed" element={<Feed />} />
           <Route path="/grupos" element={<Groups />} />
           <Route path="/grupo/:id" element={<GroupDetail />} />
-          <Route path="/grupo/:groupId/nova-meta" element={<GoalForm />} />
+          <Route path="/grupo/:groupId/nova-meta" element={<GoalForm key={`grupo${location.search}`} />} />
           <Route path="/convite/:code" element={<Invite />} />
           <Route path="/perfil/:id" element={<Profile />} />
           <Route path="*" element={<Navigate to="/" />} />

@@ -13,6 +13,8 @@ import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
 import { Camera, CalendarDays, Lock, MessageSquareText, Plus, Trophy } from 'lucide-react'
 import DayEntry from '../components/DayEntry'
+import DatePickerSheet from '../components/DatePickerSheet'
+import { overallMap } from '../lib/analysis'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { analyze } from '../lib/analysis'
 
@@ -31,6 +33,7 @@ export default function Today() {
   const [error, setError] = useState('')
   const [dayKey, setDayKey] = useState(toKey(today()))
   const [editing, setEditing] = useState(null)
+  const [picking, setPicking] = useState(false)
   const todayKey = toKey(today())
 
   useEffect(() => {
@@ -128,28 +131,28 @@ export default function Today() {
             </button>
           )
         })}
-        <label className={`dp-day dp-other${days.every((x) => toKey(x) !== dayKey) ? ' on' : ''}`}>
+        <button type="button" className={`dp-day dp-other${days.every((x) => toKey(x) !== dayKey) ? ' on' : ''}`} onClick={() => setPicking(true)}>
           <CalendarDays size={18} aria-hidden="true" />
-          <span>Outra</span>
-          <input
-            type="date"
-            aria-label="Outra data"
-            max={todayKey}
-            value={dayKey}
-            onChange={(e) => {
-              if (e.target.value && e.target.value <= todayKey) {
-                setDayKey(e.target.value)
-                setEditing(null)
-              }
-            }}
-          />
-        </label>
+          <span>Outro</span>
+        </button>
       </div>
+      <DatePickerSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        value={dayKey}
+        ratioMap={overallMap(goals, checkins)}
+        onPick={(k) => {
+          setDayKey(k)
+          setEditing(null)
+        }}
+      />
       {!isToday && (
         <div className="backfill-note">
-          Registrando <b>{dayName}</b> ({WEEKDAYS[sel.getDay()]}, {sel.getDate()}/{sel.getMonth() + 1}).{' '}
+          <span>
+            Registrando <b>{WEEKDAYS[sel.getDay()].toLowerCase()}, {shortDate(dayKey)}</b>
+          </span>
           <button type="button" className="link-btn" onClick={() => setDayKey(todayKey)}>
-            Voltar para hoje
+            Ir para hoje
           </button>
         </div>
       )}
@@ -215,7 +218,7 @@ export default function Today() {
             )}
             {rule.ok && !isEditing && !entry?.note && (
               <button type="button" className="link-btn add-note" onClick={() => setEditing({ id: g.id })}>
-                <MessageSquareText size={15} aria-hidden="true" /> {value > 0 ? 'Comentar / foto' : 'Não fez? Comente o motivo'}
+                <MessageSquareText size={15} aria-hidden="true" /> {value > 0 ? 'Anotar ou pôr foto' : 'Anotar'}
               </button>
             )}
             {isEditing && (

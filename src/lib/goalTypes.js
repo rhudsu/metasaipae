@@ -1,7 +1,7 @@
 export const GOAL_TYPES = {
   daily: {
     label: 'Diária',
-    description: 'Fazer todo dia (sim ou não).',
+    description: 'Feito ou não, todo dia',
     input: 'toggle',
     targetLabel: null,
     defaultTarget: 1,
@@ -10,8 +10,8 @@ export const GOAL_TYPES = {
     describe: () => 'Todo dia',
   },
   weekly: {
-    label: 'Dias por semana',
-    description: 'Fazer X dias por semana (ex.: academia 4x).',
+    label: 'Semanal',
+    description: 'X dias na semana, ex.: treino 4x',
     input: 'toggle',
     targetLabel: 'Dias por semana',
     defaultTarget: 3,
@@ -23,7 +23,7 @@ export const GOAL_TYPES = {
   },
   liquid: {
     label: 'Líquido',
-    description: 'Beber uma quantidade por dia (ex.: 2000 ml de água).',
+    description: 'ml por dia, ex.: 2 L de água',
     input: 'amount',
     targetLabel: 'Meta diária (ml)',
     defaultTarget: 2000,
@@ -36,8 +36,8 @@ export const GOAL_TYPES = {
     reduce: (t) => Math.max(250, Math.round((t * 0.85) / 250) * 250),
   },
   count: {
-    label: 'Ações no dia',
-    description: 'Repetir uma ação X vezes por dia (ex.: 50 flexões, 3 refeições).',
+    label: 'Contagem',
+    description: 'X por dia, ex.: 50 flexões',
     input: 'amount',
     targetLabel: 'Quantidade por dia',
     defaultTarget: 10,

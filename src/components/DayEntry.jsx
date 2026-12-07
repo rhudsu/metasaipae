@@ -76,7 +76,7 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
           ) : (
             <div className="row">
               <button type="button" className={`btn${goal.require_photo ? ' primary' : ''}`} onClick={() => camRef.current.click()}>
-                <Camera size={18} aria-hidden="true" /> Abrir câmera
+                <Camera size={18} aria-hidden="true" /> Câmera
               </button>
               <button type="button" className="btn" onClick={() => galRef.current.click()}>
                 <ImagePlus size={18} aria-hidden="true" /> Galeria

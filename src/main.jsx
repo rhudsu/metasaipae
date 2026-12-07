@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router-dom'
 import { DEMO } from './lib/supabase'
 import { AuthProvider } from './auth'
 import App from './App'
+import { ConfirmProvider } from './components/Confirm'
 import './lib/install'
 import './styles.css'
 
@@ -13,7 +14,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <Router>
       <AuthProvider>
-        <App />
+        <ConfirmProvider>
+          <App />
+        </ConfirmProvider>
       </AuthProvider>
     </Router>
   </StrictMode>

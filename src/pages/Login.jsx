@@ -1,4 +1,5 @@
 import InstallApp from '../components/InstallApp'
+import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../auth'
 
@@ -22,6 +23,7 @@ export default function Login({ invited }) {
   const [mode, setMode] = useState('entrar')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [loading, setLoading] = useState(false)
+  const [showPass, setShowPass] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const signup = mode === 'criar'
@@ -72,14 +74,19 @@ export default function Login({ invited }) {
         </label>
         <label>
           Senha
-          <input
-            required
-            type="password"
-            minLength={6}
-            autoComplete={signup ? 'new-password' : 'current-password'}
-            value={form.password}
-            onChange={set('password')}
-          />
+          <span className="pass-field">
+            <input
+              required
+              type={showPass ? 'text' : 'password'}
+              minLength={6}
+              autoComplete={signup ? 'new-password' : 'current-password'}
+              value={form.password}
+              onChange={set('password')}
+            />
+            <button type="button" className="icon-btn" aria-label={showPass ? 'Esconder senha' : 'Mostrar senha'} onClick={() => setShowPass(!showPass)}>
+              {showPass ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </span>
           {signup && <span className="muted small">Mínimo de 6 caracteres.</span>}
         </label>
         {error && (

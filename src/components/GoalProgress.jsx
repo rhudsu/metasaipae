@@ -16,7 +16,7 @@ export default function GoalProgress({ goal, map, day }) {
           <div style={{ width: `${pct * 100}%`, background: goal.color }} />
         </div>
         <span>
-          {done}/{goal.target} na semana
+          {done >= goal.target ? `Semana batida · ${done}x` : `${done}/${goal.target} na semana`}
         </span>
       </div>
     )

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, Camera, Check, Copy, Crown, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
+import { Ban, Camera, Check, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
 import { useAuth } from '../auth'
 import { acceptGroupGoal, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
 import { checkinMap } from '../lib/analysis'
@@ -8,10 +8,12 @@ import { typeOf } from '../lib/goalTypes'
 import { goalPeriod, rangeStats, ratioMapOf } from '../lib/periods'
 import { challengeLabel, challengeOf } from '../lib/rules'
 import { shortDate, today } from '../lib/dates'
-import { ask } from '../lib/ask'
+import { useConfirm } from '../components/Confirm'
 import { DEMO } from '../lib/supabase'
 import Avatar from '../components/Avatar'
 import PeriodPicker from '../components/PeriodPicker'
+import BottomSheet from '../components/BottomSheet'
+import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
 
 function scoreOf(goal, checkins, period) {
@@ -53,10 +55,12 @@ export default function GroupDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const [data, setData] = useState(null)
   const [period, setPeriod] = useState('week')
   const [copied, setCopied] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [managing, setManaging] = useState(null)
   const [newName, setNewName] = useState('')
   const [error, setError] = useState('')
 
@@ -125,7 +129,7 @@ export default function GroupDetail() {
   }
 
   async function act(fn, confirmText) {
-    if (confirmText && !ask(confirmText)) return
+    if (confirmText && !(await confirm(confirmText))) return
     try {
       await fn()
       await load()
@@ -135,7 +139,7 @@ export default function GroupDetail() {
   }
 
   async function leave() {
-    if (!ask('Sair deste grupo?')) return
+    if (!(await confirm({ title: 'Sair do grupo?', message: 'Suas metas do grupo continuam com você. Para voltar, precisa de um novo convite.', confirmLabel: 'Sair', danger: true }))) return
     await leaveGroup(group.id, user.id)
     navigate('/grupos', { replace: true })
   }
@@ -143,7 +147,8 @@ export default function GroupDetail() {
   return (
     <>
       <header className="page-head">
-        <div>
+        <BackButton to="/grupos" />
+        <div className="grow">
           {renaming ? (
             <form
               className="rename-form"
@@ -173,15 +178,12 @@ export default function GroupDetail() {
           <div className="muted small">{group.members.length} membros</div>
         </div>
         {!renaming && (
-          <button className="btn primary" onClick={share}>
-            <UserPlus size={18} aria-hidden="true" />
-            {copied ? 'Link copiado!' : 'Convidar'}
+          <button className="btn primary icon-only" aria-label="Convidar amigos" onClick={share}>
+            {copied ? <Check size={22} aria-hidden="true" /> : <UserPlus size={22} aria-hidden="true" />}
           </button>
         )}
       </header>
       {error && <div className="error">{error}</div>}
-
-      <PeriodPicker value={period} onChange={setPeriod} options={['week', 'month', 'quarter']} />
 
       <div className="section-row">
         <h3 className="section-title">Desafios</h3>
@@ -322,8 +324,11 @@ export default function GroupDetail() {
         )
       })}
 
-      <h3 className="section-title">Ranking geral</h3>
+      <div className="section-row">
+        <h3 className="section-title">Ranking geral</h3>
+      </div>
       <section className="card">
+        <PeriodPicker value={period} onChange={setPeriod} options={['week', 'month', 'quarter']} />
         <Ranking rows={ranking} label={(r) => `${r.goals} metas visíveis`} />
       </section>
 
@@ -345,23 +350,9 @@ export default function GroupDetail() {
                 </Link>
                 {isAdm && <Shield size={16} className="adm-icon" aria-label="Administrador" />}
                 {canManage && (
-                  <div className="member-actions">
-                    {m.role === 'admin' ? (
-                      <button className="icon-btn" title="Tirar admin" aria-label={`Tirar admin de ${m.name}`} onClick={() => act(() => setMemberRole(group.id, m.id, 'member'))}>
-                        <ShieldOff size={18} />
-                      </button>
-                    ) : (
-                      <button className="icon-btn" title="Tornar admin" aria-label={`Tornar ${m.name} administrador`} onClick={() => act(() => setMemberRole(group.id, m.id, 'admin'))}>
-                        <Shield size={18} />
-                      </button>
-                    )}
-                    <button className="icon-btn" title="Expulsar" aria-label={`Expulsar ${m.name}`} onClick={() => act(() => removeMember(group.id, m.id), `Expulsar ${m.name}? A pessoa pode voltar pelo convite.`)}>
-                      <UserMinus size={18} />
-                    </button>
-                    <button className="icon-btn danger" title="Banir" aria-label={`Banir ${m.name}`} onClick={() => act(() => banMember(group.id, m.id, user.id), `Banir ${m.name}? A pessoa sai e não consegue entrar de novo pelo convite.`)}>
-                      <Ban size={18} />
-                    </button>
-                  </div>
+                  <button className="icon-btn" aria-label={`Gerenciar ${m.name}`} onClick={() => setManaging(m)}>
+                    <MoreHorizontal size={20} />
+                  </button>
                 )}
               </li>
             )
@@ -374,19 +365,18 @@ export default function GroupDetail() {
           <h3 className="section-title">Regras do grupo</h3>
           <section className="card">
             <label className="switch">
+              <span>
+                Registrar dias anteriores
+                <small className="muted">
+                  {group.allow_backfill !== false ? 'Qualquer dia passado vale nas metas do grupo.' : 'Só hoje e ontem valem nas metas do grupo.'}
+                </small>
+              </span>
               <input
                 type="checkbox"
+                role="switch"
                 checked={group.allow_backfill !== false}
                 onChange={(e) => act(() => updateGroup(group.id, { allow_backfill: e.target.checked }))}
               />
-              <span>
-                Permitir preencher dias anteriores{' '}
-                <small className="muted">
-                  {group.allow_backfill !== false
-                    ? '(nas metas do grupo, qualquer dia passado pode ser registrado)'
-                    : '(nas metas do grupo, só vale registrar hoje ou ontem)'}
-                </small>
-              </span>
             </label>
           </section>
           {bans.length > 0 && (
@@ -400,7 +390,7 @@ export default function GroupDetail() {
                         <Avatar profile={{ name: b.name, avatar_url: b.avatar_url }} size={34} />
                         <b>{b.name}</b>
                       </div>
-                      <button className="btn" onClick={() => act(() => unbanMember(group.id, b.user_id), `Desbanir ${b.name}? A pessoa poderá entrar de novo pelo convite.`)}>
+                      <button className="btn" onClick={() => act(() => unbanMember(group.id, b.user_id), { title: `Desbanir ${b.name}?`, message: 'A pessoa volta a poder entrar pelo convite.', confirmLabel: 'Desbanir' })}>
                         Desbanir
                       </button>
                     </li>
@@ -435,6 +425,57 @@ export default function GroupDetail() {
       <button className="btn danger" onClick={leave}>
         Sair do grupo
       </button>
+      <BottomSheet open={!!managing} onClose={() => setManaging(null)} title={managing?.name || ''}>
+        {managing && (
+          <div className="sheet-actions">
+            {managing.role === 'admin' ? (
+              <button className="sheet-action" onClick={() => { setManaging(null); act(() => setMemberRole(group.id, managing.id, 'member')) }}>
+                <ShieldOff size={20} aria-hidden="true" />
+                <span>
+                  Tirar de administrador
+                  <small>Volta a ser membro comum</small>
+                </span>
+              </button>
+            ) : (
+              <button className="sheet-action" onClick={() => { setManaging(null); act(() => setMemberRole(group.id, managing.id, 'admin')) }}>
+                <Shield size={20} aria-hidden="true" />
+                <span>
+                  Tornar administrador
+                  <small>Pode gerenciar membros e regras</small>
+                </span>
+              </button>
+            )}
+            <button
+              className="sheet-action"
+              onClick={() => {
+                const m = managing
+                setManaging(null)
+                act(() => removeMember(group.id, m.id), { title: `Expulsar ${m.name}?`, message: 'A pessoa sai do grupo, mas pode voltar pelo convite.', confirmLabel: 'Expulsar', danger: true })
+              }}
+            >
+              <UserMinus size={20} aria-hidden="true" />
+              <span>
+                Expulsar
+                <small>Pode voltar pelo convite</small>
+              </span>
+            </button>
+            <button
+              className="sheet-action danger"
+              onClick={() => {
+                const m = managing
+                setManaging(null)
+                act(() => banMember(group.id, m.id, user.id), { title: `Banir ${m.name}?`, message: 'A pessoa sai e não consegue entrar de novo, nem com o convite. Dá para desbanir depois.', confirmLabel: 'Banir', danger: true })
+              }}
+            >
+              <Ban size={20} aria-hidden="true" />
+              <span>
+                Banir
+                <small>Sai e não consegue voltar</small>
+              </span>
+            </button>
+          </div>
+        )}
+      </BottomSheet>
     </>
   )
 }

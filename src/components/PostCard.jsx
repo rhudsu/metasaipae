@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { MessageCircle, MoreHorizontal, Send, Trash2 } from 'lucide-react'
 import BottomSheet from './BottomSheet'
 import { useAuth } from '../auth'
-import { ask } from '../lib/ask'
+import { useConfirm } from './Confirm'
 import { addComment, deleteComment, setReaction } from '../lib/api'
 import { timeAgo } from '../lib/dates'
 import Avatar from './Avatar'
@@ -13,13 +13,14 @@ const EMOJIS = ['🔥', '💪', '👏', '😂', '❤️']
 
 export default function PostCard({ post, checkins, canDelete, onDelete }) {
   const { user } = useAuth()
+  const confirm = useConfirm()
   const [reactions, setReactions] = useState(post.post_reactions || [])
   const [comments, setComments] = useState(
     [...(post.post_comments || [])].sort((a, b) => a.created_at.localeCompare(b.created_at))
   )
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [confirm, setConfirm] = useState(false)
+  const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,7 +54,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
   }
 
   async function removeComment(id) {
-    if (!ask('Apagar este comentário?')) return
+    if (!(await confirm({ title: 'Apagar comentário?', confirmLabel: 'Apagar', danger: true }))) return
     await deleteComment(id)
     setComments(comments.filter((c) => c.id !== id))
   }
@@ -126,20 +127,20 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         </button>
       </form>
       {error && <div className="error">{error}</div>}
-      <BottomSheet open={menu} onClose={() => { setMenu(false); setConfirm(false) }} title={confirm ? 'Apagar este post?' : 'Opções do post'}>
-        {confirm ? (
+      <BottomSheet open={menu} onClose={() => { setMenu(false); setConfirmDel(false) }} title={confirmDel ? 'Apagar este post?' : 'Opções do post'}>
+        {confirmDel ? (
           <div className="sheet-stack">
             <p className="muted">O post some do feed de todo mundo, junto com as reações e os comentários. Não dá para desfazer.</p>
             <button className="btn danger-solid big" disabled={deleting} onClick={async () => { setDeleting(true); await onDelete(post.id) }}>
               <Trash2 size={18} aria-hidden="true" /> {deleting ? 'Apagando…' : 'Sim, apagar'}
             </button>
-            <button className="btn big" onClick={() => setConfirm(false)}>
+            <button className="btn big" onClick={() => setConfirmDel(false)}>
               Cancelar
             </button>
           </div>
         ) : (
           <div className="sheet-actions">
-            <button className="sheet-action danger" onClick={() => setConfirm(true)}>
+            <button className="sheet-action danger" onClick={() => setConfirmDel(true)}>
               <Trash2 size={20} aria-hidden="true" /> Apagar post
             </button>
             <button className="sheet-action" onClick={() => setMenu(false)}>

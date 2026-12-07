@@ -1,20 +1,27 @@
 import Skeleton from '../components/Skeleton'
-import { ask } from '../lib/ask'
+import { useConfirm } from '../components/Confirm'
+import BackButton from '../components/BackButton'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createGroupGoal, deleteGoal, getGoal, getGroup, saveGoal } from '../lib/api'
 import { COLOR_NAMES, COLORS, GOAL_TYPES } from '../lib/goalTypes'
-import { addDays, toKey, today } from '../lib/dates'
+import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false }
 const DURATIONS = [3, 7, 14, 21, 30]
+const STARTS = () => [
+  { key: toKey(today()), label: 'Hoje' },
+  { key: toKey(addDays(today(), 1)), label: 'Amanhã' },
+  { key: toKey(addDays(startOfWeek(today()), 7)), label: 'Segunda' },
+].filter((o, i, all) => all.findIndex((x) => x.key === o.key) === i)
 
 export default function GoalForm() {
   const { id, groupId } = useParams()
   const [groupName, setGroupName] = useState('')
   const { user } = useAuth()
   const navigate = useNavigate()
+  const confirm = useConfirm()
   const [goal, setGoal] = useState(id ? null : EMPTY)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -67,7 +74,7 @@ export default function GoalForm() {
   }
 
   async function remove() {
-    if (!ask('Apagar esta meta e todo o histórico dela?')) return
+    if (!(await confirm({ title: 'Apagar esta meta?', message: 'Todo o histórico de dias, comentários e fotos dela some junto. Não dá para desfazer.', confirmLabel: 'Apagar meta', danger: true }))) return
     await deleteGoal(id)
     navigate('/', { replace: true })
   }
@@ -75,11 +82,12 @@ export default function GoalForm() {
   return (
     <form className="form" onSubmit={submit}>
       <header className="page-head">
-        <div>
+        <BackButton />
+        <div className="grow">
           <h1>{id ? 'Editar meta' : groupId ? (challenge ? 'Novo desafio' : 'Nova meta do grupo') : 'Nova meta'}</h1>
           {groupId && (
             <p className="muted small">
-              Todos de {groupName || 'grupo'} vão receber o convite para aceitar. Você já entra participando.
+              Todo mundo de {groupName || 'grupo'} recebe o convite. Você já entra participando.
             </p>
           )}
         </div>
@@ -87,8 +95,8 @@ export default function GoalForm() {
       {error && <div className="error">{error}</div>}
 
       <label>
-        Nome da meta
-        <input required value={goal.title} onChange={set('title')} placeholder="Ex.: Academia, Beber água, Ler" />
+        Nome
+        <input required value={goal.title} onChange={set('title')} placeholder="Ex.: Academia, Água, Leitura" />
       </label>
 
       <div className="label" id="tipo-label">Tipo</div>
@@ -107,7 +115,7 @@ export default function GoalForm() {
           </button>
         ))}
       </div>
-      {id && <div className="muted small">O tipo não pode ser alterado depois de criado.</div>}
+      {id && <div className="muted small">O tipo não muda depois de criado.</div>}
 
       {type.targetLabel && (
         <label>
@@ -148,7 +156,7 @@ export default function GoalForm() {
       <label className="switch">
         <input type="checkbox" checked={!!goal.require_photo} onChange={set('require_photo')} />
         <span>
-          Exigir foto <small className="muted">(o dia só conta com uma foto, tirada na hora ou da galeria)</small>
+          Exigir foto <small className="muted">O dia só conta com foto</small>
         </span>
       </label>
 
@@ -157,25 +165,29 @@ export default function GoalForm() {
           <label className="switch">
             <input type="checkbox" checked={challenge} onChange={(e) => setChallenge(e.target.checked)} />
             <span>
-              Desafio com prazo <small className="muted">(tem início e fim, com ranking e vencedor)</small>
+              Desafio com prazo <small className="muted">Início, fim, ranking e vencedor</small>
             </span>
           </label>
           {challenge && (
             <div className="challenge-fields">
               <div className="label" id="dur-label">Duração</div>
-              <div className="segmented wrap" role="group" aria-labelledby="dur-label">
+              <div className="chip-grid" role="group" aria-labelledby="dur-label">
                 {DURATIONS.map((n) => (
                   <button type="button" key={n} className={days === n ? 'on' : ''} aria-pressed={days === n} onClick={() => setDays(n)}>
-                    {n} dias
+                    {n}d
                   </button>
                 ))}
               </div>
-              <label>
-                Começa em
-                <input type="date" min={toKey(today())} value={startsOn} onChange={(e) => setStartsOn(e.target.value || toKey(today()))} />
-              </label>
+              <div className="label" id="start-label">Começa</div>
+              <div className="chip-grid three" role="group" aria-labelledby="start-label">
+                {STARTS().map((o) => (
+                  <button type="button" key={o.key} className={startsOn === o.key ? 'on' : ''} aria-pressed={startsOn === o.key} onClick={() => setStartsOn(o.key)}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
               <div className="muted small">
-                Termina em {toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)).split('-').reverse().join('/')}. Quem entrar depois ainda pode participar até o fim.
+                De {shortDate(startsOn)} a {shortDate(toKey(addDays(fromKey(startsOn), days - 1)))}. Dá para entrar até o último dia.
               </div>
             </div>
           )}
@@ -186,7 +198,7 @@ export default function GoalForm() {
       <label className="switch">
         <input type="checkbox" checked={goal.is_hidden} onChange={set('is_hidden')} />
         <span>
-          Meta oculta <small className="muted">(seus amigos não veem esta meta)</small>
+          Meta oculta <small className="muted">Só você vê</small>
         </span>
       </label>
       )}

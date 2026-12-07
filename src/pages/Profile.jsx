@@ -7,6 +7,7 @@ import Avatar from '../components/Avatar'
 import OverallCard from '../components/OverallCard'
 import GoalMiniCard from '../components/GoalMiniCard'
 import InstallApp from '../components/InstallApp'
+import BackButton from '../components/BackButton'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
 
@@ -72,6 +73,11 @@ export default function Profile() {
 
   return (
     <>
+      {!isMe && (
+        <header className="page-head compact">
+          <BackButton />
+        </header>
+      )}
       <section className="profile-head">
         {isMe ? (
           <label className={`avatar-edit${uploading ? ' busy' : ''}`} title="Trocar foto de perfil">

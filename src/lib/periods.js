@@ -74,7 +74,7 @@ export function motivation(cur, prev) {
   if (prev && pts >= 10) return `Você está ${pts} pontos acima do período anterior. Evolução real!`
   if (prev && pts <= -10) {
     const need = Math.max(0, Math.ceil(prev.pct * cur.expected) - cur.done)
-    return need > 0 ? `Caiu ${-pts} pontos. Mais ${need} ${need === 1 ? 'dia' : 'dias'} cumpridos e você empata com o período anterior.` : `Caiu ${-pts} pontos em relação ao período anterior. Bora recuperar.`
+    return need > 0 ? `Caiu ${-pts} pontos. Mais ${need} ${need === 1 ? 'dia cumprido' : 'dias cumpridos'} e você empata com o período anterior.` : `Caiu ${-pts} pontos em relação ao período anterior. Bora recuperar.`
   }
   if (cur.best >= 3) return `Melhor sequência no período: ${cur.best} dias. Consegue passar disso?`
   if (cur.done === 0) return 'Nenhum dia completo ainda. O primeiro é o mais importante.'

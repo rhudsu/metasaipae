@@ -45,7 +45,7 @@ export default function PendingGroupGoals({ userId, onAccepted }) {
       </div>
       <div className="row">
         <button className="btn primary" disabled={busy === gg.id} onClick={() => answer(gg, true)}>
-          Aceitar e participar
+          Participar
         </button>
         <button className="btn" disabled={busy === gg.id} onClick={() => answer(gg, false)}>
           Agora não

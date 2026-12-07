@@ -45,7 +45,7 @@ export default function CheckinControl({ goal, value = 0, onChange, disabled }) 
             aria-label={`Outra quantidade em ${unit} (use negativo para tirar)`}
             type="number"
             inputMode="numeric"
-            placeholder={`± ${unit}`}
+            placeholder="Outro"
             value={custom}
             onChange={(e) => setCustom(e.target.value)}
           />

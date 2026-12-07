@@ -26,7 +26,7 @@ export default function PeriodView({ period, data, color = '#39d353', selected, 
           <div>
             {overall ? (
               <>
-                <b>{cur.done}</b> de {cur.expected} dias com registro · média de conclusão das metas
+                <b>{cur.done}</b> de {cur.expected} dias com registro
               </>
             ) : (
               <>
