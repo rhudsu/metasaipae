@@ -1,5 +1,7 @@
 # Metas com Amigos
 
+Site: https://metasaipae.vercel.app (publicado pela Vercel a cada push na branch `main`).
+
 App web (PWA) de metas para usar com os amigos: heatmap estilo GitHub, gráficos, análise automática, grupos com convite, metas ocultas e feed com fotos.
 
 **Stack:** React + Vite, Supabase (login Google, banco Postgres, armazenamento de fotos), Recharts.
