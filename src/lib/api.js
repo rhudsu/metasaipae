@@ -2,7 +2,6 @@ import { supabase } from './supabase'
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
-import { cropToCanvas } from './image'
 
 function check({ data, error }) {
   if (error) throw error
@@ -149,10 +148,9 @@ export async function getGroup(id) {
   return { ...group, members: members.map((m) => ({ ...m.profiles, role: m.role })) }
 }
 
-export async function uploadCover(userId, file) {
-  const canvas = await cropToCanvas(file, 1280, 16 / 9)
-  const blob = await new Promise((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error('Falha ao processar a foto'))), 'image/jpeg', 0.82))
-  const path = `${userId}/capa-${Date.now()}.jpg`
+export async function uploadCanvas(userId, canvas, prefix = 'foto') {
+  const blob = await new Promise((r, j) => canvas.toBlob((b) => (b ? r(b) : j(new Error('Falha ao processar a foto'))), 'image/jpeg', 0.85))
+  const path = `${userId}/${prefix}-${Date.now()}.jpg`
   check(await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' }))
   return supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
 }

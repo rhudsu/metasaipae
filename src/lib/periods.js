@@ -35,6 +35,23 @@ export function ratioMapOf(goal, map) {
   return out
 }
 
+export function weeklyCredit(ratioMap, start, end, target) {
+  let credit = 0, expected = 0
+  for (let ws = startOfWeek(start); ws <= end; ws = addDays(ws, 7)) {
+    let daysIn = 0, done = 0
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(ws, i)
+      if (d < start || d > end) continue
+      daysIn++
+      if ((ratioMap[toKey(d)] || 0) >= 1) done++
+    }
+    const exp = (target * daysIn) / 7
+    expected += exp
+    credit += Math.min(done, exp)
+  }
+  return { credit, expected }
+}
+
 export function rangeStats(ratioMap, { start, end }, weeklyTarget, rawMap) {
   let days = 0, done = 0, active = 0, run = 0, best = 0, sum = 0, ratioSum = 0
   for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
@@ -50,9 +67,15 @@ export function rangeStats(ratioMap, { start, end }, weeklyTarget, rawMap) {
       best = Math.max(best, run)
     } else run = 0
   }
-  const expected = weeklyTarget ? (weeklyTarget * days) / 7 : days
-  const pct = expected ? Math.min(1, done / expected) : 0
-  return { days, done, active, best, sum, pct, avg: days ? ratioSum / days : 0, expected: Math.ceil(expected) }
+  const avg = days ? ratioSum / days : 0
+  if (weeklyTarget) {
+    const w = weeklyCredit(ratioMap, start, end, weeklyTarget)
+    const pct = w.expected ? Math.min(1, w.credit / w.expected) : 0
+    const expected = Math.max(1, Math.round(w.expected))
+    return { days, done: Math.min(done, Math.round(pct * expected)), count: done, active, best, sum, pct, avg, expected }
+  }
+  const pct = days ? Math.min(1, done / days) : 0
+  return { days, done, count: done, active, best, sum, pct, avg, expected: days }
 }
 
 export function goalPeriod(goal, map, key) {

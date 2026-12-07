@@ -1,5 +1,6 @@
 import { addDays, daysBetween, shortDate, startOfWeek, toKey, today, WEEKDAYS } from './dates'
 import { dayRatio, typeOf } from './goalTypes'
+import { weeklyCredit } from './periods'
 
 export function checkinMap(checkins) {
   const map = {}
@@ -56,11 +57,10 @@ function weekStreaks(goal, map, start, end) {
 function rateBetween(goal, map, from, to) {
   if (to < from) return null
   if (typeOf(goal).period === 'week') {
-    const days = daysBetween(from, to) + 1
-    let done = 0
-    for (let d = new Date(from); d <= to; d = addDays(d, 1)) if (dayRatio(goal, map[toKey(d)]) >= 1) done++
-    const expected = (goal.target / 7) * days
-    return Math.min(1, done / expected)
+    const ratio = {}
+    for (const k in map) ratio[k] = dayRatio(goal, map[k])
+    const w = weeklyCredit(ratio, from, to, Number(goal.target))
+    return w.expected ? Math.min(1, w.credit / w.expected) : null
   }
   let sum = 0, n = 0
   for (let d = new Date(from); d <= to; d = addDays(d, 1)) {

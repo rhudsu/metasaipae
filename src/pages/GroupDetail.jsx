@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
 import { useAuth } from '../auth'
-import { acceptGroupGoal, uploadCover, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
+import { acceptGroupGoal, uploadCanvas, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
 import { checkinMap } from '../lib/analysis'
 import { typeOf } from '../lib/goalTypes'
 import { goalPeriod, rangeStats, ratioMapOf } from '../lib/periods'
@@ -15,6 +15,7 @@ import PeriodPicker from '../components/PeriodPicker'
 import BottomSheet from '../components/BottomSheet'
 import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
+import ImageCropper from '../components/ImageCropper'
 
 function scoreOf(goal, checkins, period) {
   const map = checkinMap(checkins.filter((c) => c.goal_id === goal.id))
@@ -60,6 +61,7 @@ export default function GroupDetail() {
   const [period, setPeriod] = useState('week')
   const [copied, setCopied] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
+  const [coverFile, setCoverFile] = useState(null)
   const [renaming, setRenaming] = useState(false)
   const [managing, setManaging] = useState(null)
   const [newName, setNewName] = useState('')
@@ -157,19 +159,24 @@ export default function GroupDetail() {
     }
   }
 
-  async function changeCover(e) {
+  function changeCover(e) {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (!f) return
+    if (f) setCoverFile(f)
+  }
+
+  async function saveCover(canvas) {
     setCoverBusy(true)
-    await act(async () => updateGroup(group.id, { cover_url: await uploadCover(user.id, f) }))
+    await act(async () => updateGroup(group.id, { cover_url: await uploadCanvas(user.id, canvas, 'capa') }))
     setCoverBusy(false)
+    setCoverFile(null)
   }
 
   const coverInput = admin && <input type="file" accept="image/*" className="sr-only" disabled={coverBusy} onChange={changeCover} aria-label="Trocar foto de capa do grupo" />
 
   return (
     <>
+      <ImageCropper file={coverFile} aspect={16 / 9} title="Capa do grupo" onCancel={() => setCoverFile(null)} onDone={saveCover} />
       <header className="page-head">
         <BackButton to="/grupos" />
         <div className="grow">

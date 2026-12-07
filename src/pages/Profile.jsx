@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile, getProjects, getRelations, updateProfile, uploadPhoto } from '../lib/api'
+import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile, getProjects, getRelations, updateProfile, uploadCanvas } from '../lib/api'
+import ImageCropper from '../components/ImageCropper'
 import FollowButton from '../components/FollowButton'
 import ProjectCard from '../components/ProjectCard'
 import { Camera } from 'lucide-react'
@@ -22,6 +23,7 @@ export default function Profile() {
   const [form, setForm] = useState({ name: '', bio: '' })
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [avatarFile, setAvatarFile] = useState(null)
   const isMe = id === user.id
   const confirm = useConfirm()
 
@@ -55,14 +57,18 @@ export default function Profile() {
     reloadProfile()
   }
 
-  async function changeAvatar(e) {
+  function changeAvatar(e) {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (!f) return
+    if (f) setAvatarFile(f)
+  }
+
+  async function saveAvatar(canvas) {
+    setAvatarFile(null)
     setUploading(true)
     setError('')
     try {
-      const avatar_url = await uploadPhoto(user.id, f, 400)
+      const avatar_url = await uploadCanvas(user.id, canvas, 'avatar')
       await updateProfile(user.id, { avatar_url })
       setData((d) => ({ ...d, profile: { ...d.profile, avatar_url } }))
       reloadProfile()
@@ -90,6 +96,7 @@ export default function Profile() {
           <BackButton />
         </header>
       )}
+      <ImageCropper file={avatarFile} aspect={1} round outWidth={400} title="Foto de perfil" onCancel={() => setAvatarFile(null)} onDone={saveAvatar} />
       <section className="profile-head">
         {isMe ? (
           <label className={`avatar-edit${uploading ? ' busy' : ''}`} title="Trocar foto de perfil">

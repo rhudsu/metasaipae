@@ -3,6 +3,7 @@ import { Camera, Lock } from 'lucide-react'
 import { analyze, checkinMap } from '../lib/analysis'
 import { typeOf } from '../lib/goalTypes'
 import { goalPeriod } from '../lib/periods'
+import { MONTHS, today } from '../lib/dates'
 import { challengeLabel, challengeOf } from '../lib/rules'
 import GroupBadge from './GroupBadge'
 import Streak from './Streak'
@@ -13,14 +14,14 @@ function nudge(goal, week, prev, streak, ch) {
   if (ch?.status === 'upcoming') return challengeLabel(ch)
   const weekly = typeOf(goal).period === 'week'
   if (weekly) {
-    const left = Number(goal.target) - week.done
+    const left = Number(goal.target) - week.count
     if (left <= 0) return 'Meta da semana batida!'
     return `Faltam ${left} ${left === 1 ? 'dia' : 'dias'} para bater a semana`
   }
-  if (week.done === 7) return 'Semana perfeita!'
+  if (week.count === 7) return 'Semana perfeita!'
   if (streak >= 3) return `${streak} dias seguidos. Não quebra agora!`
-  if (prev && week.done > prev.done) return `+${week.done - prev.done} dias vs semana anterior`
-  if (week.done === 0) return 'Bora começar a semana'
+  if (prev && week.count > prev.count) return `+${week.count - prev.count} dias vs semana anterior`
+  if (week.count === 0) return 'Bora começar a semana'
   return 'Constância vence intensidade'
 }
 
@@ -31,7 +32,7 @@ export default function GoalMiniCard({ goal, checkins, as = 'card' }) {
   const month = goalPeriod(goal, map, 'month')
   const ch = challengeOf(goal.group_goals)
   const unit = typeOf(goal).period === 'week' ? 'semanas' : 'dias'
-  const done = week.cur.done
+  const done = week.cur.count
   const of = typeOf(goal).period === 'week' ? Number(goal.target) : 7
 
   return (
@@ -62,7 +63,7 @@ export default function GoalMiniCard({ goal, checkins, as = 'card' }) {
       <div className="gm-foot">
         <span className="gm-nudge">{nudge(goal, week.cur, week.prev, r.streak.current, ch)}</span>
         <span className="muted small">
-          mês {Math.round(month.cur.pct * 100)}% · nota {r.score}
+          {MONTHS[today().getMonth()]} até hoje {Math.round(month.cur.pct * 100)}% · nota {r.score}/100
         </span>
       </div>
     </Link>

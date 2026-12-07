@@ -1,7 +1,6 @@
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
-import { cropToCanvas } from './image'
 
 export const DEMO_KEY = 'metas-demo-v10'
 const KEY = DEMO_KEY
@@ -300,7 +299,7 @@ export async function getGroup(id) {
   return wait({ ...g, members: db.members.filter((m) => m.group_id === id).map((m) => ({ ...prof(m.user_id), role: m.role })) })
 }
 
-export const uploadCover = async (userId, file) => (await cropToCanvas(file, 900, 16 / 9)).toDataURL('image/jpeg', 0.75)
+export const uploadCanvas = async (userId, canvas) => canvas.toDataURL('image/jpeg', 0.8)
 
 export async function updateGroup(id, fields) {
   Object.assign(db.groups.find((g) => g.id === id), fields)

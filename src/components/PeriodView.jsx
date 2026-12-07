@@ -30,7 +30,7 @@ export default function PeriodView({ period, data, color = '#39d353', selected, 
               </>
             ) : (
               <>
-                <b>{cur.done}</b> de {cur.expected} {cur.expected === 1 ? 'dia' : 'dias'} cumpridos
+                <b>{cur.done}</b> de {cur.expected} {cur.expected === 1 ? 'dia' : 'dias'} cumpridos{period === 'month' ? ' até hoje' : ''}
               </>
             )}
           </div>

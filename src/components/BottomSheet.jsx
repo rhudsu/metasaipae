@@ -11,7 +11,7 @@ export default function BottomSheet({ open, onClose, title, children }) {
     document.body.style.overflow = 'hidden'
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
-    const t = setTimeout(() => ref.current?.querySelector('input:not([type=file]), textarea')?.focus(), 250)
+    const t = setTimeout(() => ref.current?.querySelector('input:not([type=file]):not([type=range]), textarea')?.focus(), 250)
     return () => {
       document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)

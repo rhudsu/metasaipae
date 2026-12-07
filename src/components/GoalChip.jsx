@@ -7,7 +7,7 @@ import { goalPeriod } from '../lib/periods'
 export default function GoalChip({ goal, checkins }) {
   const map = checkinMap(checkins.filter((c) => c.goal_id === goal.id))
   const streak = analyze(goal, map).streak.current
-  const week = goalPeriod(goal, map, 'week').cur.done
+  const week = goalPeriod(goal, map, 'week').cur.count
   const of = typeOf(goal).period === 'week' ? Number(goal.target) : 7
   return (
     <Link to={`/meta/${goal.id}`} className="goal-chip" style={{ '--c': goal.color }}>
