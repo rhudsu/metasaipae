@@ -1,8 +1,10 @@
 import { isNetworkError, readCache, writeCache } from './cache'
+import { notify } from './notice'
 
 const KEY = 'outbox'
 const executors = {}
 const listeners = new Set()
+const queuedListeners = new Set()
 let flushing = false
 let lastError = null
 
@@ -27,6 +29,11 @@ export function subscribe(fn) {
   return () => listeners.delete(fn)
 }
 
+export function onQueued(fn) {
+  queuedListeners.add(fn)
+  return () => queuedListeners.delete(fn)
+}
+
 export function pendingOps(name) {
   return load().filter((op) => !name || op.name === name)
 }
@@ -42,6 +49,7 @@ export function queueable(name, fn) {
       }
     }
     store([...load(), { name, args: JSON.parse(JSON.stringify(args)), at: Date.now() }])
+    queuedListeners.forEach((fn) => fn(name))
     if (navigator.onLine !== false) setTimeout(flush, 0)
     return null
   }
@@ -62,6 +70,7 @@ export async function flush() {
       } catch (e) {
         if (isNetworkError(e)) break
         lastError = e.message
+        notify(`Um registro feito sem internet não foi aceito: ${e.message}`, 'error')
       }
       list = load().slice(1)
       store(list)

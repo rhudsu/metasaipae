@@ -7,6 +7,8 @@ import { addDays, shortDate, toKey, today } from '../lib/dates'
 import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
 import { useConfirm } from '../components/Confirm'
+import { fail } from '../lib/notice'
+import { usePrefs } from '../lib/prefs'
 
 const DUES = [
   [0, 'Sem prazo'],
@@ -23,7 +25,8 @@ export default function ProjectForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const confirm = useConfirm()
-  const [project, setProject] = useState(id ? null : EMPTY)
+  const prefs = usePrefs()
+  const [project, setProject] = useState(id ? null : { ...EMPTY, is_hidden: prefs.hide_new })
   const [steps, setSteps] = useState([])
   const [draft, setDraft] = useState('')
   const [dueDays, setDueDays] = useState(0)
@@ -65,7 +68,7 @@ export default function ProjectForm() {
       const saved = await saveProject(project, all)
       navigate(`/projeto/${saved.id}`, { replace: true })
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
       setSaving(false)
     }
   }

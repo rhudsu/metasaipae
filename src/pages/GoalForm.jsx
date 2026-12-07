@@ -8,6 +8,8 @@ import { useAuth } from '../auth'
 import { createGroupGoal, deleteGoal, getGoal, getGroup, saveGoal } from '../lib/api'
 import { COLOR_NAMES, COLORS, GOAL_TYPES } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
+import { fail } from '../lib/notice'
+import { usePrefs } from '../lib/prefs'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
 const DURATIONS = [3, 7, 14, 21, 30]
@@ -23,7 +25,8 @@ export default function GoalForm() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const confirm = useConfirm()
-  const [goal, setGoal] = useState(id ? null : EMPTY)
+  const prefs = usePrefs()
+  const [goal, setGoal] = useState(id ? null : { ...EMPTY, is_hidden: prefs.hide_new })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [params] = useSearchParams()
@@ -69,7 +72,7 @@ export default function GoalForm() {
       })
       navigate(`/meta/${saved.id}`, { replace: true })
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
       setSaving(false)
     }
   }

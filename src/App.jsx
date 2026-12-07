@@ -17,6 +17,8 @@ import ProjectDetail from './pages/ProjectDetail'
 import People from './pages/People'
 import InstallApp from './components/InstallApp'
 import SyncStatus from './components/SyncStatus'
+import Toasts from './components/Toasts'
+import Settings from './pages/Settings'
 
 const PENDING_INVITE = 'convite-pendente'
 
@@ -45,6 +47,7 @@ export default function App() {
     <div className="app">
       {DEMO && <div className="demo-bar">Demonstração · dados de exemplo</div>}
       <SyncStatus />
+      <Toasts />
       <main className="page">
         {!DEMO && <InstallApp />}
         <Routes>
@@ -62,6 +65,7 @@ export default function App() {
           <Route path="/grupo/:groupId/nova-meta" element={<GoalForm key={`grupo${location.search}`} />} />
           <Route path="/convite/:code" element={<Invite />} />
           <Route path="/perfil/:id" element={<Profile />} />
+          <Route path="/configuracoes" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

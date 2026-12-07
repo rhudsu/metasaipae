@@ -1,0 +1,24 @@
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Testes unitários e de cálculo
+        run: npm test
+      - run: npx playwright install --with-deps chromium
+      - name: Desempenho das telas
+        run: node scripts/perf-screens.mjs
+      - name: App sem internet
+        run: SKIP_BUILD=1 node scripts/e2e-offline.mjs

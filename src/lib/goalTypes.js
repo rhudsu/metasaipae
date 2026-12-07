@@ -46,7 +46,7 @@ export const GOAL_TYPES = {
     dailyTarget: (g) => g.target,
     period: 'day',
     describe: (g) => `${g.target} ${g.unit || 'vezes'} por dia`,
-    evolve: (t) => (t < 10 ? t + 1 : Math.ceil(t * 1.1)),
+    evolve: (t) => (t < 10 ? t + 1 : Math.ceil((t * 11) / 10)),
     reduce: (t) => Math.max(1, Math.floor(t * 0.8)),
   },
   avoid: {

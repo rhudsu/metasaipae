@@ -25,3 +25,34 @@ export function overlaySteps(project) {
   }
   return { ...project, project_steps: steps.sort((a, b) => a.position - b.position) }
 }
+
+const sameReaction = (r, userId, emoji) => r.user_id === userId && r.emoji === emoji
+
+export function overlayFeed(posts, me) {
+  const ops = pendingOps().filter((op) => ['createPost', 'deletePost', 'addComment', 'deleteComment', 'setReaction'].includes(op.name))
+  if (!ops.length || !posts) return posts
+  let out = posts
+  const mapPost = (id, fn) => (out = out.map((p) => (p.id === id ? fn(p) : p)))
+  for (const { name, args, at } of ops) {
+    const when = new Date(at).toISOString()
+    if (name === 'createPost') {
+      const a = args[0]
+      if (!out.some((p) => p.id === a.id))
+        out = [{ id: a.id, user_id: a.userId, goal_id: a.goalId, text: a.text, image_url: a.imageUrl, created_at: when, profiles: me, goals: null, post_comments: [], post_reactions: [], pending: true }, ...out]
+    }
+    if (name === 'deletePost') out = out.filter((p) => p.id !== args[0])
+    if (name === 'addComment') {
+      const [id, postId, userId, text] = args
+      mapPost(postId, (p) => (p.post_comments?.some((c) => c.id === id) ? p : { ...p, post_comments: [...(p.post_comments || []), { id, text, user_id: userId, created_at: when, profiles: me, pending: true }] }))
+    }
+    if (name === 'deleteComment') out = out.map((p) => ({ ...p, post_comments: (p.post_comments || []).filter((c) => c.id !== args[0]) }))
+    if (name === 'setReaction') {
+      const [postId, userId, emoji, on] = args
+      mapPost(postId, (p) => {
+        const rest = (p.post_reactions || []).filter((r) => !sameReaction(r, userId, emoji))
+        return { ...p, post_reactions: on ? [...rest, { user_id: userId, emoji }] : rest }
+      })
+    }
+  }
+  return out
+}

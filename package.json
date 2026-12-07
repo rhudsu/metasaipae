@@ -6,7 +6,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "demo": "vite --mode demo",
-    "build:demo": "vite build --mode demo"
+    "build:demo": "vite build --mode demo",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:perf": "vitest run tests/perf && node scripts/perf-screens.mjs",
+    "test:offline": "node scripts/e2e-offline.mjs",
+    "check": "npm test && node scripts/perf-screens.mjs && SKIP_BUILD=1 node scripts/e2e-offline.mjs",
+    "vercel-build": "vitest run && vite build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -18,7 +24,10 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",
-    "vite": "^8.4.1"
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.63.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "private": true,
   "type": "module"

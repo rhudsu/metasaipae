@@ -8,6 +8,7 @@ import Avatar from '../components/Avatar'
 import BackButton from '../components/BackButton'
 import FollowButton from '../components/FollowButton'
 import Skeleton from '../components/Skeleton'
+import { fail } from '../lib/notice'
 
 function status(p) {
   if (p.iFollow && p.followsMe) return 'Vocês se seguem'
@@ -30,7 +31,7 @@ export default function People() {
   useEffect(() => {
     const t = q.trim()
     if (t.length < 2) return setResults(null)
-    const id = setTimeout(() => searchPeople(t).then(setResults).catch((e) => setError(e.message)), 300)
+    const id = setTimeout(() => searchPeople(t).then(setResults).catch((e) => fail(e, setError)), 300)
     return () => clearTimeout(id)
   }, [q])
 

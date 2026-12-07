@@ -154,7 +154,10 @@ let db
 try {
   db = JSON.parse(localStorage.getItem(KEY))
 } catch {}
-if (!db) db = seed()
+if (!db) {
+  db = seed()
+  save()
+}
 
 function save() {
   try {
@@ -164,7 +167,16 @@ function save() {
 
 const offline = () => navigator.onLine === false
 const netFail = () => Object.assign(new TypeError('Failed to fetch'), { network: true })
-const wait = (v) => (offline() ? Promise.reject(netFail()) : new Promise((r) => setTimeout(() => r(structuredClone(v)), 60)))
+const wait = (v) => {
+  if (offline()) return Promise.reject(netFail())
+  const log = globalThis.__demoCalls
+  const call = log && { start: performance.now() }
+  log?.push(call)
+  return new Promise((r) => setTimeout(() => {
+    if (call) call.end = performance.now()
+    r(structuredClone(v))
+  }, globalThis.__demoLatency ?? 60))
+}
 const uid = () => Math.random().toString(36).slice(2, 10)
 const prof = (id) => db.profiles.find((p) => p.id === id)
 const follows = (a, b) => db.follows.some((f) => f.follower_id === a && f.followee_id === b)
@@ -179,6 +191,7 @@ export function getProfile(id) {
 }
 
 export async function updateProfile(id, fields) {
+  if (offline()) throw netFail()
   Object.assign(prof(id), fields)
   save()
 }
@@ -201,6 +214,7 @@ export async function getGoal(id) {
 }
 
 export async function saveGoal(goal) {
+  if (offline()) throw netFail()
   if (goal.id) {
     const g = db.goals.find((x) => x.id === goal.id)
     const { profiles, group_goals, ...fields } = goal
@@ -215,6 +229,7 @@ export async function saveGoal(goal) {
 }
 
 export async function deleteGoal(id) {
+  if (offline()) throw netFail()
   db.goals = db.goals.filter((g) => g.id !== id)
   db.checkins = db.checkins.filter((c) => c.goal_id !== id)
   save()
@@ -241,12 +256,14 @@ export function getCheckins({ userId, goalId, days = 371 }) {
 const withInv = (list, goals = [], from) => applyInvalidations(fillCleanDays(goals.map(withGroup), list, from), db.invalidations.map((i) => ({ ...i, profiles: { name: prof(i.invalidated_by)?.name } })))
 
 export async function invalidateDay(goalId, day, reason, byId) {
+  if (offline()) throw netFail()
   db.invalidations = db.invalidations.filter((i) => !(i.goal_id === goalId && i.day === day))
   db.invalidations.push({ goal_id: goalId, day, reason, invalidated_by: byId, created_at: new Date().toISOString() })
   save()
 }
 
 export async function revalidateDay(goalId, day) {
+  if (offline()) throw netFail()
   db.invalidations = db.invalidations.filter((i) => !(i.goal_id === goalId && i.day === day))
   save()
 }
@@ -278,6 +295,7 @@ export const getGoalChanges = (goalId) =>
   wait(db.changes.filter((c) => c.goal_id === goalId).sort((a, b) => b.created_at.localeCompare(a.created_at)))
 
 export async function evolveGoal(goal, newTarget, reason) {
+  if (offline()) throw netFail()
   db.changes.push({ id: uid(), goal_id: goal.id, user_id: ME, old_target: goal.target, new_target: newTarget, reason, created_at: new Date().toISOString() })
   const g = db.goals.find((x) => x.id === goal.id)
   g.target = newTarget
@@ -295,6 +313,7 @@ export const getMyGroups = () =>
   )
 
 export async function createGroup(name, userId) {
+  if (offline()) throw netFail()
   const g = { id: uid(), name, invite_code: uid(), owner_id: userId, allow_backfill: true, created_at: new Date().toISOString() }
   db.groups.push(g)
   db.members.push({ group_id: g.id, user_id: userId, joined_at: g.created_at, role: 'admin' })
@@ -308,24 +327,31 @@ export async function getGroup(id) {
   return wait({ ...g, members: db.members.filter((m) => m.group_id === id).map((m) => ({ ...prof(m.user_id), role: m.role })) })
 }
 
-export const uploadCanvas = async (userId, canvas) => canvas.toDataURL('image/jpeg', 0.8)
+export const uploadCanvas = async (userId, canvas) => {
+  if (offline()) throw netFail()
+  return canvas.toDataURL('image/jpeg', 0.8)
+}
 
 export async function updateGroup(id, fields) {
+  if (offline()) throw netFail()
   Object.assign(db.groups.find((g) => g.id === id), fields)
   save()
 }
 
 export async function setMemberRole(groupId, userId, role) {
+  if (offline()) throw netFail()
   db.members.find((m) => m.group_id === groupId && m.user_id === userId).role = role
   save()
 }
 
 export async function removeMember(groupId, userId) {
+  if (offline()) throw netFail()
   db.members = db.members.filter((m) => !(m.group_id === groupId && m.user_id === userId))
   save()
 }
 
 export async function banMember(groupId, userId, byId) {
+  if (offline()) throw netFail()
   db.bans.push({ group_id: groupId, user_id: userId, banned_by: byId, created_at: new Date().toISOString() })
   return removeMember(groupId, userId)
 }
@@ -335,11 +361,13 @@ export function getBans(groupId) {
 }
 
 export async function unbanMember(groupId, userId) {
+  if (offline()) throw netFail()
   db.bans = db.bans.filter((b) => !(b.group_id === groupId && b.user_id === userId))
   save()
 }
 
 export async function leaveGroup(groupId) {
+  if (offline()) throw netFail()
   const g = db.groups.find((x) => x.id === groupId)
   if (g?.owner_id === ME) {
     const heir = db.members
@@ -362,6 +390,7 @@ export async function groupPreview(code) {
 }
 
 export async function joinGroup(code) {
+  if (offline()) throw netFail()
   const g = db.groups.find((x) => x.invite_code === code)
   if (!g) throw new Error('Convite inválido')
   if (db.bans.some((b) => b.group_id === g.id && b.user_id === ME)) throw new Error('Você foi removido deste grupo e não pode entrar de novo')
@@ -381,43 +410,57 @@ export function getFeed({ userId, limit = 30 } = {}) {
         .filter((c) => c.post_id === p.id)
         .map((c) => ({ ...c, profiles: { id: c.user_id, name: prof(c.user_id).name, avatar_url: null } }))
       const post_reactions = db.reactions.filter((r) => r.post_id === p.id)
-      return { ...p, profiles: { id: pr.id, name: pr.name, avatar_url: pr.avatar_url }, goals: db.goals.find((g) => g.id === p.goal_id) || null, post_comments, post_reactions }
+      return { ...p, profiles: { id: pr.id, name: pr.name, avatar_url: pr.avatar_url, prefs: pr.prefs || {} }, goals: db.goals.find((g) => g.id === p.goal_id) || null, post_comments, post_reactions }
     })
   return wait(rows)
 }
 
-export const uploadPhoto = (userId, file, square = 0) => toDataUrl(file, square || 900)
+export const keepPhoto = (file) => toDataUrl(file)
+
+const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
+  if (offline()) throw netFail()
+  if (db.posts.some((p) => p.id === id)) return
+  db.posts.push({ id, user_id: userId, goal_id: goalId || null, text, image_url: imageUrl, created_at: new Date().toISOString() })
+  save()
+})
 
 export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
-  const image_url = file ? await toDataUrl(file) : imageUrl
-  const p = { id: uid(), user_id: userId, goal_id: goalId || null, text, image_url, created_at: new Date().toISOString() }
-  db.posts.push(p)
-  save()
-  return wait(p)
+  const img = file ? await toDataUrl(file) : imageUrl
+  await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl: img })
 }
+
+const queuedAddComment = queueable('addComment', async (id, postId, userId, text) => {
+  if (offline()) throw netFail()
+  const post = db.posts.find((p) => p.id === postId)
+  if (post && post.user_id !== userId && prof(post.user_id)?.prefs?.allow_comments === false) throw new Error('Esta pessoa desligou os comentários.')
+  if (!db.comments.some((c) => c.id === id)) db.comments.push({ id, post_id: postId, user_id: userId, text, created_at: new Date().toISOString() })
+  save()
+})
 
 export async function addComment(postId, userId, text) {
-  const c = { id: uid(), post_id: postId, user_id: userId, text, created_at: new Date().toISOString() }
-  db.comments.push(c)
-  save()
-  return wait({ ...c, profiles: { id: userId, name: prof(userId).name, avatar_url: null } })
+  const id = uid()
+  await queuedAddComment(id, postId, userId, text)
+  return { id, text, user_id: userId, created_at: new Date().toISOString() }
 }
 
-export async function deleteComment(id) {
+export const deleteComment = queueable('deleteComment', async (id) => {
+  if (offline()) throw netFail()
   db.comments = db.comments.filter((c) => c.id !== id)
   save()
-}
+})
 
-export async function setReaction(postId, userId, emoji, on) {
+export const setReaction = queueable('setReaction', async (postId, userId, emoji, on) => {
+  if (offline()) throw netFail()
   db.reactions = db.reactions.filter((r) => !(r.post_id === postId && r.user_id === userId && r.emoji === emoji))
   if (on) db.reactions.push({ post_id: postId, user_id: userId, emoji })
   save()
-}
+})
 
-export async function deletePost(id) {
+export const deletePost = queueable('deletePost', async (id) => {
+  if (offline()) throw netFail()
   db.posts = db.posts.filter((p) => p.id !== id)
   save()
-}
+})
 
 function toDataUrl(file, max = 900) {
   return new Promise((resolve, reject) => {
@@ -461,6 +504,7 @@ export function getPendingGroupGoals(userId) {
 }
 
 export async function createGroupGoal({ groupId, userId, goal }) {
+  if (offline()) throw netFail()
   const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, created_at: new Date().toISOString() }
   db.groupGoals.push(gg)
   await acceptGroupGoal(gg, userId)
@@ -468,6 +512,7 @@ export async function createGroupGoal({ groupId, userId, goal }) {
 }
 
 export async function acceptGroupGoal(groupGoal, userId) {
+  if (offline()) throw netFail()
   const g = { ...pick(groupGoal), id: uid(), user_id: userId, group_goal_id: groupGoal.id, is_hidden: false, archived: false, created_at: new Date().toISOString() }
   db.goals.push(g)
   save()
@@ -475,6 +520,7 @@ export async function acceptGroupGoal(groupGoal, userId) {
 }
 
 export async function declineGroupGoal(groupGoalId, userId) {
+  if (offline()) throw netFail()
   db.declines.push({ group_goal_id: groupGoalId, user_id: userId })
   save()
 }
@@ -491,6 +537,7 @@ export function getProject(id) {
 }
 
 export async function saveProject({ id, title, description, color, due_on, is_hidden, done_at }, steps = []) {
+  if (offline()) throw netFail()
   const fields = { title, description: description || null, color, due_on: due_on || null, is_hidden: !!is_hidden }
   if (done_at !== undefined) fields.done_at = done_at
   if (id) {
@@ -507,6 +554,7 @@ export async function saveProject({ id, title, description, color, due_on, is_hi
 }
 
 export async function deleteProject(id) {
+  if (offline()) throw netFail()
   db.projects = db.projects.filter((p) => p.id !== id)
   db.steps = db.steps.filter((s) => s.project_id !== id)
   save()
@@ -540,7 +588,7 @@ export const deleteStep = queueable('deleteStep', async (id) => {
 export function searchPeople(q) {
   const t = q.trim().toLowerCase()
   if (t.length < 2) return wait([])
-  return wait(db.profiles.filter((p) => p.id !== ME && p.name.toLowerCase().includes(t)).map(({ id, name, avatar_url }) => ({ id, name, avatar_url })))
+  return wait(db.profiles.filter((p) => p.id !== ME && p.prefs?.discoverable !== false && p.name.toLowerCase().includes(t)).map(({ id, name, avatar_url }) => ({ id, name, avatar_url })))
 }
 
 export function getRelations(userId) {
@@ -558,11 +606,13 @@ export function getRelations(userId) {
 }
 
 export async function follow(userId, otherId) {
+  if (offline()) throw netFail()
   if (!follows(userId, otherId)) db.follows.push({ follower_id: userId, followee_id: otherId, created_at: new Date().toISOString() })
   save()
 }
 
 export async function unfollow(userId, otherId) {
+  if (offline()) throw netFail()
   db.follows = db.follows.filter((f) => !(f.follower_id === userId && f.followee_id === otherId))
   save()
 }

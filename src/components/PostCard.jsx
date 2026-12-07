@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle, MoreHorizontal, Send, Trash2 } from 'lucide-react'
+import { CloudOff, MessageCircle, MoreHorizontal, Send, Trash2 } from 'lucide-react'
 import BottomSheet from './BottomSheet'
 import { useAuth } from '../auth'
 import { useConfirm } from './Confirm'
@@ -9,16 +9,19 @@ import { timeAgo } from '../lib/dates'
 import Avatar from './Avatar'
 import GoalChip from './GoalChip'
 import PhotoViewer from './PhotoViewer'
+import Img from './Img'
+import { fail } from '../lib/notice'
 
 const EMOJIS = ['🔥', '💪', '👏', '😂', '❤️']
 
 export default function PostCard({ post, checkins, canDelete, onDelete }) {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const confirm = useConfirm()
   const [reactions, setReactions] = useState(post.post_reactions || [])
-  const [comments, setComments] = useState(
-    [...(post.post_comments || [])].sort((a, b) => a.created_at.localeCompare(b.created_at))
-  )
+  const sortComments = (list) => [...(list || [])].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const [comments, setComments] = useState(sortComments(post.post_comments))
+  useEffect(() => setReactions(post.post_reactions || []), [post.post_reactions])
+  useEffect(() => setComments(sortComments(post.post_comments)), [post.post_comments])
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -27,6 +30,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const canComment = post.user_id === user.id || post.profiles?.prefs?.allow_comments !== false
 
   async function react(emoji) {
     const mine = reactions.some((r) => r.user_id === user.id && r.emoji === emoji)
@@ -36,7 +40,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
       await setReaction(post.id, user.id, emoji, !mine)
     } catch (e) {
       setReactions(prev)
-      setError(e.message)
+      fail(e, setError)
     }
   }
 
@@ -47,18 +51,23 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
     setBusy(true)
     try {
       const c = await addComment(post.id, user.id, t)
-      setComments([...comments, c])
+      setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, { ...c, profiles: profile }]))
       setText('')
+      setError('')
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
     }
     setBusy(false)
   }
 
   async function removeComment(id) {
     if (!(await confirm({ title: 'Apagar comentário?', confirmLabel: 'Apagar', danger: true }))) return
-    await deleteComment(id)
-    setComments(comments.filter((c) => c.id !== id))
+    try {
+      await deleteComment(id)
+      setComments(comments.filter((c) => c.id !== id))
+    } catch (e) {
+      fail(e, setError)
+    }
   }
 
 
@@ -69,7 +78,11 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           <Avatar profile={post.profiles} size={32} />
           <b>{post.profiles.name}</b>
         </Link>
-        <span className="muted small">{timeAgo(post.created_at)}</span>
+        {post.pending ? (
+          <span className="muted small pending-tag"><CloudOff size={13} aria-hidden="true" /> Aguardando internet</span>
+        ) : (
+          <span className="muted small">{timeAgo(post.created_at)}</span>
+        )}
         {canDelete && (
           <button className="icon-btn post-menu" aria-label="Opções do post" onClick={() => setMenu(true)}>
             <MoreHorizontal size={20} />
@@ -79,13 +92,13 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
       {post.text && <p>{post.text}</p>}
       {post.image_url && (
         <button type="button" className="post-img-btn" onClick={() => setViewing(true)} aria-label="Abrir foto em tela cheia">
-          <img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${post.text}` : `Foto de ${post.profiles.name}`} loading="lazy" />
+          <Img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${post.text}` : `Foto de ${post.profiles.name}`} loading="lazy" />
         </button>
       )}
       <PhotoViewer src={viewing ? post.image_url : null} alt={post.text || `Foto de ${post.profiles.name}`} onClose={() => setViewing(false)} />
       {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
-      <div className="reactions" role="group" aria-label="Reações">
+      {!post.pending && <div className="reactions" role="group" aria-label="Reações">
         {EMOJIS.map((e) => {
           const n = reactions.filter((r) => r.emoji === e).length
           const mine = reactions.some((r) => r.user_id === user.id && r.emoji === e)
@@ -101,7 +114,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           <span className="react-n">{comments.length || ''}</span>
           <span className="sr-only">{open ? 'Esconder comentários' : 'Abrir comentários'}</span>
         </button>
-      </div>
+      </div>}
 
       {comments.length > 0 && (
         <button type="button" className="link-btn small comments-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -115,7 +128,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
               <Avatar profile={c.profiles} size={26} />
               <div className="comment-body">
                 <b>{c.profiles?.name}</b> <span>{c.text}</span>
-                <div className="muted small">{timeAgo(c.created_at)}</div>
+                <div className="muted small">{c.pending ? 'Aguardando internet' : timeAgo(c.created_at)}</div>
               </div>
               {(c.user_id === user.id || post.user_id === user.id) && (
                 <button type="button" className="icon-btn" aria-label="Apagar comentário" onClick={() => removeComment(c.id)}>
@@ -126,7 +139,8 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           ))}
         </ul>
       )}
-      {open && (
+      {open && !canComment && <p className="muted small">Comentários desligados neste post.</p>}
+      {open && canComment && (
         <form className="comment-form" onSubmit={send}>
           <input autoFocus={comments.length === 0} aria-label="Escreva um comentário" placeholder="Comentar…" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
           <button className="icon-btn send" disabled={busy || !text.trim()} aria-label="Enviar comentário">
@@ -134,7 +148,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           </button>
         </form>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <div className="error small-error">{error}</div>}
       <BottomSheet open={menu} onClose={() => { setMenu(false); setConfirmDel(false) }} title={confirmDel ? 'Apagar este post?' : 'Opções do post'}>
         {confirmDel ? (
           <div className="sheet-stack">

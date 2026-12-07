@@ -2,7 +2,8 @@ import { supabase } from './supabase'
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
-import { isNetworkError } from './cache'
+import { isNetworkError, readCache, writeCache } from './cache'
+import { deleteBlob, getBlob, isLocal, keepLocal, localKey } from './blobs'
 import { queueable } from './outbox'
 import { overlayCheckins, overlaySteps } from './pending'
 
@@ -96,6 +97,7 @@ export async function isGroupAdmin(groupId) {
 }
 
 async function rawSetCheckin(goal, day, value, note = null, photo_url = null) {
+  photo_url = await sendPhoto(goal.user_id, photo_url)
   if (value === 0 && !note && !photo_url) {
     return check(await supabase.from('checkins').delete().eq('goal_id', goal.id).eq('day', day))
   }
@@ -215,45 +217,65 @@ export async function joinGroup(code) {
 export async function getFeed({ userId, limit = 30 } = {}) {
   let q = supabase
     .from('posts')
-    .select('*, profiles!posts_user_id_fkey(id, name, avatar_url), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)), post_reactions(user_id, emoji)')
+    .select('*, profiles!posts_user_id_fkey(id, name, avatar_url, prefs), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)), post_reactions(user_id, emoji)')
     .order('created_at', { ascending: false })
     .limit(limit)
   if (userId) q = q.eq('user_id', userId)
   return check(await q)
 }
 
-export async function uploadPhoto(userId, file, square = 0) {
-  const blob = await shrinkImage(file, square || 1280, !!square)
-  const path = `${userId}/${square ? 'avatar-' : ''}${Date.now()}.jpg`
-  check(await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' }))
-  return supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
+export async function keepPhoto(file) {
+  return keepLocal(await shrinkImage(file, 1280))
 }
+
+async function sendPhoto(userId, url) {
+  if (!isLocal(url)) return url
+  const key = localKey(url)
+  const sent = readCache(`up:${key}`)
+  if (sent) return sent
+  const blob = await getBlob(key)
+  if (!blob) throw new Error('A foto guardada no aparelho não foi encontrada.')
+  const path = `${userId}/${key}.jpg`
+  const { error } = await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' })
+  if (error && !/exist|duplicate/i.test(error.message)) check({ error })
+  const pub = supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
+  writeCache(`up:${key}`, pub)
+  deleteBlob(key).catch(() => {})
+  return pub
+}
+
+const ignoreDuplicate = ({ error }) => {
+  if (error && error.code !== '23505') check({ error })
+}
+
+const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
+  const image_url = await sendPhoto(userId, imageUrl)
+  ignoreDuplicate(await supabase.from('posts').insert({ id, user_id: userId, goal_id: goalId, text, image_url }))
+})
 
 export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
-  const image_url = file ? await uploadPhoto(userId, file) : imageUrl
-  return check(
-    await supabase.from('posts').insert({ user_id: userId, goal_id: goalId || null, text, image_url }).select().single()
-  )
+  const img = file ? await keepPhoto(file) : imageUrl
+  await queuedCreatePost({ id: crypto.randomUUID(), userId, goalId: goalId || null, text, imageUrl: img })
 }
+
+const queuedAddComment = queueable('addComment', async (id, postId, userId, text) =>
+  ignoreDuplicate(await supabase.from('post_comments').insert({ id, post_id: postId, user_id: userId, text }))
+)
 
 export async function addComment(postId, userId, text) {
-  return check(
-    await supabase.from('post_comments').insert({ post_id: postId, user_id: userId, text }).select('id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)').single()
-  )
+  const id = crypto.randomUUID()
+  await queuedAddComment(id, postId, userId, text)
+  return { id, text, user_id: userId, created_at: new Date().toISOString() }
 }
 
-export async function deleteComment(id) {
-  return check(await supabase.from('post_comments').delete().eq('id', id))
-}
+export const deleteComment = queueable('deleteComment', async (id) => check(await supabase.from('post_comments').delete().eq('id', id)))
 
-export async function setReaction(postId, userId, emoji, on) {
-  if (on) return check(await supabase.from('post_reactions').insert({ post_id: postId, user_id: userId, emoji }))
+export const setReaction = queueable('setReaction', async (postId, userId, emoji, on) => {
+  if (on) return ignoreDuplicate(await supabase.from('post_reactions').insert({ post_id: postId, user_id: userId, emoji }))
   return check(await supabase.from('post_reactions').delete().eq('post_id', postId).eq('user_id', userId).eq('emoji', emoji))
-}
+})
 
-export async function deletePost(id) {
-  return check(await supabase.from('posts').delete().eq('id', id))
-}
+export const deletePost = queueable('deletePost', async (id) => check(await supabase.from('posts').delete().eq('id', id)))
 
 function shrinkImage(file, max = 1280, square = false) {
   return new Promise((resolve, reject) => {

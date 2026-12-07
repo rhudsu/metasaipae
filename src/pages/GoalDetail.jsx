@@ -23,6 +23,8 @@ import { ArrowRight, Ban, Camera, Compass, Lock, Rocket, ShieldAlert, Trophy, Un
 import DayEntry from '../components/DayEntry'
 import BackButton from '../components/BackButton'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
+import { fail } from '../lib/notice'
+import Img from '../components/Img'
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const tooltipStyle = { background: '#1a2130', border: '1px solid #323c4f', color: '#f8fafc', borderRadius: 8 }
@@ -71,7 +73,7 @@ export default function GoalDetail() {
       setReason('')
       await reloadCheckins()
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
     }
   }
 
@@ -81,7 +83,7 @@ export default function GoalDetail() {
       await revalidateDay(goal.id, day)
       await reloadCheckins()
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
     }
   }
 
@@ -120,7 +122,7 @@ export default function GoalDetail() {
     try {
       await write(day, value, e?.note || null, e?.photo_url || null)
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
     }
   }
 
@@ -131,7 +133,7 @@ export default function GoalDetail() {
       setChanges(await getGoalChanges(goal.id))
       setManual('')
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
     }
   }
 
@@ -221,7 +223,7 @@ export default function GoalDetail() {
                 <span>
                   {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
                 </span>
-                {e?.photo_url && <img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
+                {e?.photo_url && <Img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
                 {e?.note && <p className="entry-note">{e.note}</p>}
                 {isOwner && <div className="locked-note"><Lock size={14} aria-hidden="true" /> {rule.reason}</div>}
                 {invalidBox}
@@ -265,7 +267,7 @@ export default function GoalDetail() {
                   <span className="muted small">{c.invalid ? 'invalidado' : Number(c.value) > 0 ? (type.words?.[0] || 'fez') : (type.words?.[1] || 'não fez')}</span>
                 </button>
                 <div>
-                  {c.photo_url && <img src={c.photo_url} alt={`Foto de ${shortDate(c.day)}`} loading="lazy" />}
+                  {c.photo_url && <Img src={c.photo_url} alt={`Foto de ${shortDate(c.day)}`} loading="lazy" />}
                   {c.note && <p>{c.note}</p>}
                 </div>
               </li>

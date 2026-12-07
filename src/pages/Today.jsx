@@ -12,7 +12,7 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { Camera, CalendarDays, FolderKanban, Lock, MessageSquareText, Plus, Repeat, ShieldAlert, Trophy } from 'lucide-react'
+import { Camera, CalendarDays, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import ProjectCard from '../components/ProjectCard'
 import DayEntry from '../components/DayEntry'
@@ -21,6 +21,9 @@ import { overallMap } from '../lib/analysis'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { analyze } from '../lib/analysis'
 import { isSlipMode } from '../lib/avoid'
+import { fail } from '../lib/notice'
+import Img from '../components/Img'
+import Fab from '../components/Fab'
 
 function weekCount(goal, map, day) {
   const ws = startOfWeek(day)
@@ -83,7 +86,7 @@ export default function Today() {
     try {
       await write(goal, value, entry?.note || null, entry?.photo_url || null)
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
     }
     setSaving(null)
   }
@@ -121,10 +124,8 @@ export default function Today() {
           </div>
           <h1>Olá{first ? `, ${first}` : ''}</h1>
         </div>
-        <button type="button" className="btn primary" onClick={() => setCreating(true)}>
-          <Plus size={18} aria-hidden="true" /> Criar
-        </button>
       </header>
+      <Fab label="Criar meta ou projeto" onClick={() => setCreating(true)} />
       <BottomSheet open={creating} onClose={() => setCreating(false)} title="O que você quer criar?">
         <div className="create-options">
           <button type="button" className="create-option" onClick={() => navigate('/meta/nova')}>
@@ -247,7 +248,7 @@ export default function Today() {
             )}
             {!isEditing && (entry?.note || entry?.photo_url) && (
               <button type="button" className="entry-preview" onClick={() => rule.ok && setEditing({ id: g.id })}>
-                {entry.photo_url && <img src={entry.photo_url} alt="" />}
+                {entry.photo_url && <Img src={entry.photo_url} alt="" />}
                 {entry.note && <span>{entry.note}</span>}
               </button>
             )}

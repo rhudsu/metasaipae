@@ -6,7 +6,7 @@ import { deletePost, getCheckins, getFeed, getFollowCounts, getGoals, getProfile
 import ImageCropper from '../components/ImageCropper'
 import FollowButton from '../components/FollowButton'
 import ProjectCard from '../components/ProjectCard'
-import { Camera } from 'lucide-react'
+import { Camera, Settings } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import OverallCard from '../components/OverallCard'
 import GoalMiniCard from '../components/GoalMiniCard'
@@ -15,6 +15,9 @@ import BackButton from '../components/BackButton'
 import { useConfirm } from '../components/Confirm'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
+import { fail } from '../lib/notice'
+import { overlayFeed } from '../lib/pending'
+import { useOutbox } from '../lib/useOutbox'
 
 export default function Profile() {
   const { id } = useParams()
@@ -38,9 +41,13 @@ export default function Profile() {
       .catch(quiet(setError, !!data))
   }, [id])
 
+  useOutbox()
+
   if (!data) return <Skeleton error={error} />
 
   const { profile, goals, checkins, posts, projects, counts, rel } = data
+  const me = { id: user.id, name: data.profile.name, avatar_url: data.profile.avatar_url }
+  const shownPosts = (overlayFeed(posts, isMe ? me : null) || []).filter((p) => p.user_id === id)
   const hidden = !isMe && !(rel.iFollow && rel.followsMe) && !goals.length && !posts.length && !projects.length
 
   function relChanged(r) {
@@ -51,10 +58,14 @@ export default function Profile() {
 
   async function save(e) {
     e.preventDefault()
-    await updateProfile(user.id, form)
-    setData({ ...data, profile: { ...profile, ...form } })
-    setEditing(false)
-    reloadProfile()
+    try {
+      await updateProfile(user.id, form)
+      setData({ ...data, profile: { ...profile, ...form } })
+      setEditing(false)
+      reloadProfile()
+    } catch (err) {
+      fail(err, setError)
+    }
   }
 
   function changeAvatar(e) {
@@ -73,7 +84,7 @@ export default function Profile() {
       setData((d) => ({ ...d, profile: { ...d.profile, avatar_url } }))
       reloadProfile()
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
     }
     setUploading(false)
   }
@@ -85,13 +96,23 @@ export default function Profile() {
   }
 
   async function remove(postId) {
-    await deletePost(postId)
-    setData({ ...data, posts: posts.filter((p) => p.id !== postId) })
+    try {
+      await deletePost(postId)
+      setData({ ...data, posts: posts.filter((p) => p.id !== postId) })
+    } catch (e) {
+      fail(e, setError)
+    }
   }
 
   return (
     <>
-      {!isMe && (
+      {isMe ? (
+        <header className="page-head compact profile-top">
+          <Link className="icon-btn" to="/configuracoes" aria-label="Configurações" title="Configurações">
+            <Settings size={22} aria-hidden="true" />
+          </Link>
+        </header>
+      ) : (
         <header className="page-head compact">
           <BackButton />
         </header>
@@ -182,8 +203,8 @@ export default function Profile() {
       )}
 
       <h3 className="section-title">Posts</h3>
-      {posts.length === 0 && <div className="card empty muted">Nenhum post.</div>}
-      {posts.map((p) => (
+      {shownPosts.length === 0 && <div className="card empty muted">Nenhum post.</div>}
+      {shownPosts.map((p) => (
         <PostCard key={p.id} post={p} checkins={checkins} canDelete={isMe} onDelete={remove} />
       ))}
       </>

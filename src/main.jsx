@@ -6,6 +6,8 @@ import { AuthProvider } from './auth'
 import App from './App'
 import { ConfirmProvider } from './components/Confirm'
 import './lib/install'
+import './lib/storage'
+import './lib/theme'
 import './styles.css'
 
 const Router = DEMO ? HashRouter : BrowserRouter

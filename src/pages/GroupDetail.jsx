@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Plus, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
+import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
 import { useAuth } from '../auth'
 import { acceptGroupGoal, uploadCanvas, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
 import { checkinMap } from '../lib/analysis'
@@ -17,6 +17,9 @@ import BottomSheet from '../components/BottomSheet'
 import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
 import ImageCropper from '../components/ImageCropper'
+import { fail } from '../lib/notice'
+import Img from '../components/Img'
+import Fab from '../components/Fab'
 
 function scoreOf(goal, checkins, period) {
   const map = checkinMap(checkins.filter((c) => c.goal_id === goal.id))
@@ -169,7 +172,7 @@ export default function GroupDetail() {
               const who = parts.find((p) => p.id === c.goal_id)?.profiles
               return (
                 <figure key={`${c.goal_id}-${c.day}`}>
-                  <img src={c.photo_url} alt={`Foto de ${who?.name} em ${shortDate(c.day)}`} loading="lazy" />
+                  <Img src={c.photo_url} alt={`Foto de ${who?.name} em ${shortDate(c.day)}`} loading="lazy" />
                   <figcaption>{who?.name?.split(' ')[0]} · {shortDate(c.day)}</figcaption>
                 </figure>
               )
@@ -226,7 +229,7 @@ export default function GroupDetail() {
       await acceptGroupGoal(gg, user.id)
       await load()
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
     }
   }
 
@@ -236,7 +239,7 @@ export default function GroupDetail() {
       await fn()
       await load()
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
     }
   }
 
@@ -253,7 +256,7 @@ export default function GroupDetail() {
       await leaveGroup(group.id)
       navigate('/grupos', { replace: true })
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
     }
   }
 
@@ -314,7 +317,7 @@ export default function GroupDetail() {
       </header>
       {group.cover_url ? (
         <div className={`group-cover${coverBusy ? ' busy' : ''}`}>
-          <img src={group.cover_url} alt={`Capa do grupo ${group.name}`} />
+          <Img src={group.cover_url} alt={`Capa do grupo ${group.name}`} />
           {admin && (
             <label className="cover-edit" title="Trocar capa">
               <Camera size={18} aria-hidden="true" />
@@ -332,12 +335,8 @@ export default function GroupDetail() {
       )}
       {error && <div className="error">{error}</div>}
 
-      <div className="section-row">
-        <h3 className="section-title">Metas do grupo</h3>
-        <Link className="btn" to={`/grupo/${group.id}/nova-meta`}>
-          <Plus size={18} aria-hidden="true" /> Nova
-        </Link>
-      </div>
+      <h3 className="section-title">Metas do grupo</h3>
+      <Fab label="Nova meta do grupo" to={`/grupo/${group.id}/nova-meta`} />
       {groupGoals.length === 0 && (
         <div className="card empty muted">Nenhuma meta ainda. Crie uma: pode ser um hábito sem fim ou um desafio com prazo e vencedor.</div>
       )}

@@ -10,6 +10,8 @@ import BackButton from '../components/BackButton'
 import BottomSheet from '../components/BottomSheet'
 import Skeleton from '../components/Skeleton'
 import { useConfirm } from '../components/Confirm'
+import { fail } from '../lib/notice'
+import { usePrefs } from '../lib/prefs'
 
 const STATUS = [
   ['todo', 'A fazer'],
@@ -20,6 +22,7 @@ const STATUS = [
 export default function ProjectDetail() {
   const { id } = useParams()
   const { user } = useAuth()
+  const prefs = usePrefs()
   const confirm = useConfirm()
   const [project, setProject] = usePersisted(`project:${id}`, null)
   const [error, setError] = useState('')
@@ -49,7 +52,7 @@ export default function ProjectDetail() {
     try {
       await fn()
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
       getProject(id).then(setProject).catch(() => {})
     }
   }
@@ -100,7 +103,7 @@ export default function ProjectDetail() {
       const done_at = new Date().toISOString()
       await saveProject({ ...project, done_at })
       setProject((p) => ({ ...p, done_at }))
-      if (!project.is_hidden) await createPost({ userId: user.id, goalId: null, text: `🏁 Concluí o projeto "${project.title}"! Foram ${total} etapas.` })
+      if (!project.is_hidden && prefs.post_projects) await createPost({ userId: user.id, goalId: null, text: `🏁 Concluí o projeto "${project.title}"! Foram ${total} etapas.` })
     })
   }
 

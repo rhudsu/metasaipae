@@ -1,6 +1,6 @@
-const CACHE = 'metas-v3'
+const CACHE = 'metas-v4'
 const IMAGES = 'metas-img-v1'
-const IMAGE_LIMIT = 200
+const IMAGE_LIMIT = 400
 
 self.addEventListener('install', (e) => {
   self.skipWaiting()
@@ -31,11 +31,11 @@ async function networkFirst(req, fallbackKey) {
   }
 }
 
-async function cacheFirst(req, name, limit) {
+async function cacheFirst(req, name, limit, cors) {
   const cache = await caches.open(name)
-  const hit = await cache.match(req)
+  const hit = await cache.match(req, { ignoreVary: true })
   if (hit) return hit
-  const res = await fetch(req)
+  const res = cors ? await fetch(req.url, { mode: 'cors', credentials: 'omit' }).catch(() => fetch(req)) : await fetch(req)
   if (res.ok || res.type === 'opaque') {
     cache.put(req, res.clone())
     if (limit) cache.keys().then((keys) => keys.length > limit && Promise.all(keys.slice(0, keys.length - limit).map((k) => cache.delete(k))))
@@ -53,6 +53,6 @@ self.addEventListener('fetch', (e) => {
     return e.respondWith(networkFirst(req))
   }
   if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/storage/v1/object/public/')) {
-    e.respondWith(cacheFirst(req, IMAGES, IMAGE_LIMIT).catch(() => Response.error()))
+    e.respondWith(cacheFirst(req, IMAGES, IMAGE_LIMIT, true).catch(() => Response.error()))
   }
 })

@@ -1,0 +1,191 @@
+import { chromium } from 'playwright'
+import { readFileSync } from 'node:fs'
+import { buildDemo } from './lib.mjs'
+
+const KEY = readFileSync('src/lib/apiDemo.js', 'utf8').match(/DEMO_KEY = '([^']+)'/)[1]
+
+const site = buildDemo()
+const PHOTO = 'tests/fixtures/foto.png'
+const browser = await chromium.launch()
+const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
+const page = await ctx.newPage()
+const pageErrors = []
+const results = []
+page.on('pageerror', (e) => pageErrors.push(e.message))
+await page.route(/example\.invalid/, (r) => r.abort())
+
+async function step(name, fn) {
+  try {
+    await fn()
+    results.push(['ok', name])
+  } catch (e) {
+    results.push(['FALHOU', name, e.message.split('\n')[0]])
+  }
+}
+const expect = (cond, msg) => {
+  if (!cond) throw new Error(msg)
+}
+const go = async (hash) => {
+  await page.evaluate((h) => (location.hash = h), hash)
+  await page.waitForSelector('h1', { timeout: 5000 })
+  await page.waitForTimeout(400)
+}
+const toast = (text) => page.locator('.toast', { hasText: text }).first().waitFor({ timeout: 4000 })
+const noErrorBox = async () => expect((await page.locator('.error:visible').count()) === 0, 'apareceu caixa de erro grande')
+const outbox = () => page.evaluate(() => JSON.parse(localStorage.getItem('mc1:outbox') || '[]'))
+
+await page.goto(site.url)
+await page.evaluate(() => localStorage.clear())
+await page.reload()
+await page.waitForSelector('h1')
+await page.evaluate((key) => {
+  const db = JSON.parse(localStorage.getItem(key))
+  const p = db.posts.sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  p.image_url = 'https://example.invalid/foto.jpg'
+  localStorage.setItem(key, JSON.stringify(db))
+}, KEY)
+await page.reload()
+await page.waitForSelector('h1')
+for (const h of ['#/feed', '#/grupos', '#/pessoas', '#/perfil/me', '#/']) await go(h)
+
+await step('foto que não carrega vira bloco cinza, sem texto', async () => {
+  await go('#/feed')
+  const img = page.locator('.post-img').first()
+  await img.waitFor()
+  await page.waitForFunction(() => document.querySelector('.post-img')?.classList.contains('img-error'), null, { timeout: 5000 })
+  const box = await img.boundingBox()
+  expect(box.height > 150, `bloco cinza com altura ${box?.height}`)
+})
+
+await ctx.setOffline(true)
+await page.waitForTimeout(300)
+
+await step('post com foto sem internet fica salvo e aparece no feed', async () => {
+  await go('#/feed')
+  await page.click('.compose-prompt')
+  await page.fill('.composer textarea', 'Treino feito sem sinal')
+  await page.locator('.composer input[type=file]').nth(1).setInputFiles(PHOTO)
+  await page.click('.post-btn')
+  await toast('Ficou salvo')
+  await noErrorBox()
+  const first = page.locator('.post').first()
+  await first.locator('text=Aguardando internet').waitFor({ timeout: 3000 })
+  expect((await first.innerText()).includes('Treino feito sem sinal'), 'texto do post não aparece')
+  await page.waitForFunction(() => document.querySelector('.post .post-img')?.classList.contains('img-ok'), null, { timeout: 3000 })
+})
+
+await step('comentário sem internet fica salvo, sem caixa de erro', async () => {
+  const post = page.locator('.post').nth(1)
+  await post.locator('.comment-toggle').click()
+  await post.locator('.comment-form input').fill('Boa demais!')
+  await post.locator('.comment-form button').click()
+  await post.locator('.comments li', { hasText: 'Boa demais!' }).locator('text=Aguardando internet').waitFor({ timeout: 3000 })
+  await noErrorBox()
+})
+
+await step('reação sem internet fica marcada', async () => {
+  const btn = page.locator('.post').nth(1).locator('.react').first()
+  const before = await btn.getAttribute('aria-pressed')
+  await btn.click()
+  await page.waitForTimeout(200)
+  expect((await btn.getAttribute('aria-pressed')) !== before, 'reação não mudou')
+})
+
+await step('criar grupo sem internet mostra aviso discreto', async () => {
+  await go('#/grupos')
+  await page.click('[aria-label="Novo grupo ou entrar com convite"]')
+  await page.fill('.sheet-form input', 'Grupo offline')
+  await page.click('.sheet-form button.primary')
+  await toast('Sem internet. Tente de novo')
+  await noErrorBox()
+})
+
+await step('seguir pessoa sem internet mostra aviso discreto', async () => {
+  await page.keyboard.press('Escape')
+  await go('#/pessoas')
+  const btn = page.locator('main button', { hasText: /Seguir/ }).first()
+  await btn.click()
+  await toast('Sem internet. Tente de novo')
+  await noErrorBox()
+})
+
+await step('editar perfil sem internet mostra aviso discreto', async () => {
+  await go('#/perfil/me')
+  await page.click('text=Editar perfil')
+  await page.locator('form input').first().fill('Nome offline')
+  await page.click('text=Salvar')
+  await toast('Sem internet. Tente de novo')
+  await noErrorBox()
+})
+
+await step('registrar meta com foto sem internet fica salvo', async () => {
+  await go('#/')
+  const card = page.locator('.goal-card', { hasText: 'Meditar' })
+  if (!(await card.locator('.check-btn.done').count())) await card.locator('.check-btn').click()
+  await card.locator('text=Anotar ou pôr foto').click()
+  await card.locator('input[type=file]').nth(1).setInputFiles(PHOTO)
+  await card.locator('textarea').fill('Meditei no metrô')
+  await card.locator('button', { hasText: 'Salvar' }).click()
+  await toast('Ficou salvo')
+  await card.locator('.entry-preview img.img-ok').waitFor({ timeout: 3000 })
+  await noErrorBox()
+})
+
+await step('barra mostra quantos registros esperam a internet', async () => {
+  const text = await page.locator('.sync-bar').innerText()
+  expect(/\d+ registros? para sincronizar/.test(text), `barra: ${text}`)
+  expect((await outbox()).length >= 5, 'fila menor que o esperado')
+})
+
+await ctx.setOffline(false)
+
+await step('ao voltar a internet tudo é enviado', async () => {
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('mc1:outbox') || '[]').length === 0, null, { timeout: 8000 })
+  await page.reload()
+  await page.waitForSelector('h1')
+  await go('#/feed')
+  await page.waitForTimeout(600)
+  const first = page.locator('.post').first()
+  expect((await first.innerText()).includes('Treino feito sem sinal'), 'post não foi enviado')
+  expect(!(await first.innerText()).includes('Aguardando internet'), 'post continua pendente')
+  const posts = await page.evaluate((key) => {
+    const db = JSON.parse(localStorage.getItem(key))
+    return { comments: db.comments.filter((c) => c.text === 'Boa demais!').length, checkin: db.checkins.some((c) => c.note === 'Meditei no metrô' && c.photo_url) }
+  }, KEY)
+  expect(posts.comments === 1, `comentários enviados: ${posts.comments}`)
+  expect(posts.checkin, 'registro com foto não chegou')
+})
+
+await step('tema escolhido continua depois de reabrir o app', async () => {
+  await go('#/configuracoes')
+  await page.click('.theme-opt:has-text("Alice Blue")')
+  await page.reload()
+  await page.waitForSelector('h1')
+  expect((await page.evaluate(() => document.documentElement.dataset.theme)) === 'alice', 'tema não ficou salvo')
+})
+
+await step('configurações mostram o espaço usado', async () => {
+  await go('#/configuracoes')
+  await page.locator('.storage-total').waitFor({ timeout: 4000 })
+  expect(/KB|MB/.test(await page.locator('.storage-total').innerText()), 'tamanho não aparece')
+})
+
+await step('preferência "Postar no feed" desligada vale no registro', async () => {
+  await page.locator('.switch', { hasText: 'Postar no feed' }).locator('input').click()
+  await page.waitForTimeout(300)
+  await go('#/')
+  const card = page.locator('.goal-card', { hasText: 'Academia' })
+  if (!(await card.locator('.check-btn.done').count())) await card.locator('.check-btn').click()
+  await card.locator('text=Anotar ou pôr foto').click()
+  const box = card.locator('.switch', { hasText: 'Postar no feed' }).locator('input')
+  await box.waitFor({ state: 'attached', timeout: 3000 })
+  expect(!(await box.isChecked()), 'continuou ligado')
+})
+
+await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
+
+await browser.close()
+site.close()
+console.log('\nTestes sem internet:')
+for (const [s, n, why] of results) console.log(`${s === 'ok' ? '✓' : '✗'} ${n}${why ? ` — ${why}` : ''}`)
+if (results.some(([s]) => s !== 'ok')) process.exit(1)

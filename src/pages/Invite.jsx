@@ -2,6 +2,7 @@ import Skeleton from '../components/Skeleton'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { groupPreview, joinGroup } from '../lib/api'
+import { fail } from '../lib/notice'
 
 export default function Invite() {
   const { code } = useParams()
@@ -18,7 +19,7 @@ export default function Invite() {
       const id = await joinGroup(code)
       navigate(`/grupo/${id}`, { replace: true })
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
     }
   }
 

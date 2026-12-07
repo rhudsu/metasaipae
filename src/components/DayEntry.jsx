@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, X } from 'lucide-react'
-import { createPost, uploadPhoto } from '../lib/api'
+import { createPost, keepPhoto } from '../lib/api'
 import { shortDate } from '../lib/dates'
 import { typeOf } from '../lib/goalTypes'
 import { isSlipMode } from '../lib/avoid'
+import { fail } from '../lib/notice'
+import Img from './Img'
+import { usePrefs } from '../lib/prefs'
 
 export default function DayEntry({ goal, day, entry, pendingValue, userId, onSave, onCancel }) {
   const type = typeOf(goal)
@@ -12,7 +15,8 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
   const [note, setNote] = useState(entry?.note || '')
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(entry?.photo_url || null)
-  const [share, setShare] = useState(true)
+  const prefs = usePrefs()
+  const [share, setShare] = useState(prefs.share_checkins)
   const slip = isSlipMode(goal)
   const [done, setDone] = useState(pendingValue != null ? pendingValue > 0 : (entry?.value ?? (slip ? 1 : 0)) > 0)
   const [busy, setBusy] = useState(false)
@@ -37,12 +41,12 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
     setBusy(true)
     setError('')
     try {
-      const photoUrl = file ? await uploadPhoto(userId, file) : preview
+      const photoUrl = file ? await keepPhoto(file) : preview
       await onSave(value, note.trim() || null, photoUrl || null)
       const changed = !!file || note.trim() !== (entry?.note || '') || !((entry?.value || 0) > 0) || entry?.auto
-      if (canShare && share && changed) await createPost({ userId, goalId: goal.id, text: note.trim() || `${goal.title} ✔`, imageUrl: file ? photoUrl : null })
+      if (canShare && share && changed) await createPost({ userId, goalId: goal.id, text: note.trim() || `${goal.title} ✔`, imageUrl: file && prefs.share_photo ? photoUrl : null })
     } catch (e) {
-      setError(e.message)
+      fail(e, setError)
       setBusy(false)
     }
   }
@@ -72,7 +76,7 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
         <div className="photo-pick">
           {preview ? (
             <div className="photo-preview">
-              <img src={preview} alt="Foto do registro" />
+              <Img src={preview} alt="Foto do registro" />
               <button type="button" className="icon-btn" aria-label="Remover foto" onClick={() => { setFile(null); setPreview(null) }}>
                 <X size={18} />
               </button>

@@ -6,6 +6,8 @@ import BottomSheet from '../components/BottomSheet'
 import { useAuth } from '../auth'
 import { createGroup, getMyGroups } from '../lib/api'
 import { COLORS } from '../lib/goalTypes'
+import { fail } from '../lib/notice'
+import Fab from '../components/Fab'
 
 function colorOf(name) {
   let h = 0
@@ -35,7 +37,7 @@ export default function Groups() {
       const g = await createGroup(name.trim(), user.id)
       navigate(`/grupo/${g.id}`)
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
       setBusy(false)
     }
   }
@@ -55,10 +57,8 @@ export default function Groups() {
     <>
       <header className="page-head">
         <h1>Grupos</h1>
-        <button className="btn primary icon-only" aria-label="Novo grupo ou entrar com convite" aria-expanded={!!panel} onClick={() => open('create')}>
-          <Plus size={22} aria-hidden="true" />
-        </button>
       </header>
+      <Fab label="Novo grupo ou entrar com convite" onClick={() => open('create')} />
 
       <BottomSheet open={!!panel} onClose={() => setPanel(null)} title={panel === 'join' ? 'Entrar num grupo' : 'Novo grupo'}>
         <div className="sheet-stack">

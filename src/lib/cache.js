@@ -22,7 +22,7 @@ export function writeCache(key, data) {
 }
 
 function prune() {
-  const keep = ['today:', 'goal:', 'project:', 'outbox']
+  const keep = ['today:', 'goal:', 'project:', 'outbox', 'up:']
   for (const k of Object.keys(localStorage)) {
     if (k.startsWith(PREFIX) && !keep.some((p) => k.startsWith(PREFIX + p))) localStorage.removeItem(k)
   }

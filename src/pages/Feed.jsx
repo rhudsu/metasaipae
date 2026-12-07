@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createPost, deletePost, getCheckinsForGoals, getFeed, getGoals } from '../lib/api'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import { Camera, ImagePlus, Plus, Send, UserPlus, X } from 'lucide-react'
+import { Camera, ImagePlus, Send, UserPlus, X } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import Avatar from '../components/Avatar'
+import { fail } from '../lib/notice'
+import { overlayFeed } from '../lib/pending'
+import { useOutbox } from '../lib/useOutbox'
+import Fab from '../components/Fab'
 
 export default function Feed() {
   const { user, profile } = useAuth()
@@ -35,6 +39,9 @@ export default function Feed() {
     setPosts(p)
   }
 
+  const sync = useOutbox(() => load().catch(() => {}))
+  const shown = useMemo(() => overlayFeed(posts, profile && { id: profile.id, name: profile.name, avatar_url: profile.avatar_url }), [posts, sync.pending, profile])
+
   useEffect(() => {
     load().catch(quiet(setError, !!posts))
     getGoals(user.id).then(setGoals).catch(() => {})
@@ -52,16 +59,20 @@ export default function Feed() {
       setGoalId('')
       e.target.reset()
       setComposing(false)
-      await load()
+      await load().catch(() => {})
     } catch (err) {
-      setError(err.message)
+      fail(err, setError)
     }
     setSending(false)
   }
 
   async function remove(id) {
-    await deletePost(id)
-    setPosts(posts.filter((p) => p.id !== id))
+    try {
+      await deletePost(id)
+      setPosts(posts.filter((p) => p.id !== id))
+    } catch (e) {
+      fail(e, setError)
+    }
   }
 
   return (
@@ -79,9 +90,7 @@ export default function Feed() {
         <Camera size={20} aria-hidden="true" />
       </button>
 
-      <button type="button" className="fab" aria-label="Novo post" onClick={() => setComposing(true)}>
-        <Plus size={28} aria-hidden="true" />
-      </button>
+      <Fab label="Novo post" onClick={() => setComposing(true)} />
 
       <BottomSheet open={composing} onClose={() => setComposing(false)} title="Novo post">
       <form className="composer" onSubmit={submit}>
@@ -148,8 +157,8 @@ export default function Feed() {
 
       {error && <div className="error">{error}</div>}
       {!posts && !error && <Skeleton cards={2} />}
-      {posts?.length === 0 && <div className="card empty muted">Nenhum post ainda. Seja o primeiro!</div>}
-      {posts?.map((p) => (
+      {shown?.length === 0 && <div className="card empty muted">Nenhum post ainda. Seja o primeiro!</div>}
+      {shown?.map((p) => (
         <PostCard key={p.id} post={p} checkins={checkins} canDelete={p.user_id === user.id} onDelete={remove} />
       ))}
     </>
