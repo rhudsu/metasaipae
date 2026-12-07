@@ -1,10 +1,33 @@
 import { useState } from 'react'
-import { Check, RotateCcw } from 'lucide-react'
+import { Ban, Check, RotateCcw, Undo2 } from 'lucide-react'
 import { typeOf } from '../lib/goalTypes'
+import { isSlipMode } from '../lib/avoid'
+import { useConfirm } from './Confirm'
 
 export default function CheckinControl({ goal, value = 0, onChange, disabled }) {
   const type = typeOf(goal)
   const [custom, setCustom] = useState('')
+  const confirm = useConfirm()
+
+  if (isSlipMode(goal)) {
+    const slipped = value != null && value < 1
+    if (slipped)
+      return (
+        <button className="check-btn slipped" aria-pressed="true" aria-label={`${goal.title}: furou. Toque para desfazer`} disabled={disabled} onClick={() => onChange(1)}>
+          <Undo2 size={18} aria-hidden="true" /> Furou
+        </button>
+      )
+    return (
+      <button
+        className="check-btn slip"
+        aria-label={`Marcar que furou ${goal.title}`}
+        disabled={disabled}
+        onClick={async () => (await confirm({ title: 'Marcar que furou?', message: 'O dia deixa de contar e a sequência volta a zero. Dá para desfazer depois.', confirmLabel: 'Furei', danger: true })) && onChange(-1)}
+      >
+        <Ban size={18} aria-hidden="true" /> Furei
+      </button>
+    )
+  }
 
   if (type.input === 'toggle') {
     const done = value >= 1
@@ -13,12 +36,12 @@ export default function CheckinControl({ goal, value = 0, onChange, disabled }) 
         className={`check-btn${done ? ' done' : ''}`}
         style={done ? { background: goal.color, borderColor: goal.color } : { borderColor: goal.color }}
         aria-pressed={done}
-        aria-label={done ? `${goal.title}: feito. Toque para desmarcar` : `Marcar ${goal.title} como feito`}
+        aria-label={done ? `${goal.title}: ${type.words?.[0] || 'feito'}. Toque para desmarcar` : `Marcar ${goal.title} como ${type.words?.[0] || 'feito'}`}
         disabled={disabled}
         onClick={() => onChange(done ? 0 : 1)}
       >
         <Check size={18} aria-hidden="true" strokeWidth={done ? 3 : 2} />
-        {done ? 'Feito' : 'Marcar'}
+        {done ? (type.seg?.[0] || 'Feito') : 'Marcar'}
       </button>
     )
   }

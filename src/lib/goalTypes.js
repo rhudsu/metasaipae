@@ -49,6 +49,18 @@ export const GOAL_TYPES = {
     evolve: (t) => (t < 10 ? t + 1 : Math.ceil(t * 1.1)),
     reduce: (t) => Math.max(1, Math.floor(t * 0.8)),
   },
+  avoid: {
+    label: 'Evitar',
+    description: 'Ficar sem algo, ex.: cigarro, doce',
+    input: 'toggle',
+    targetLabel: null,
+    defaultTarget: 1,
+    dailyTarget: () => 1,
+    period: 'day',
+    words: ['limpo', 'furou'],
+    seg: ['Limpo', 'Furei'],
+    describe: (g) => (g.track_slips ? 'Evitar · só marca se furar' : 'Evitar · marca os dias limpos'),
+  },
 }
 
 export function typeOf(goal) {
@@ -56,7 +68,7 @@ export function typeOf(goal) {
 }
 
 export function dayRatio(goal, value) {
-  if (!value) return 0
+  if (!value || value < 0) return 0
   return Math.min(1, value / typeOf(goal).dailyTarget(goal))
 }
 

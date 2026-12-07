@@ -25,6 +25,7 @@ function dayStreaks(goal, map, start, end) {
     best = Math.max(best, run)
   }
   let current = 0
+  if (map[toKey(end)] < 0) return { current, best }
   let d = dayRatio(goal, map[toKey(end)]) >= 1 ? end : addDays(end, -1)
   while (d >= start && dayRatio(goal, map[toKey(d)]) >= 1) {
     current++

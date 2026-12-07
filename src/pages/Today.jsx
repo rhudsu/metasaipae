@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { getCheckins, getGoals, setCheckin } from '../lib/api'
+import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today, WEEKDAYS } from '../lib/dates'
 import { dayRatio, typeOf } from '../lib/goalTypes'
 import OverallCard from '../components/OverallCard'
@@ -11,12 +11,15 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { Camera, CalendarDays, Lock, MessageSquareText, Plus, ShieldAlert, Trophy } from 'lucide-react'
+import { Camera, CalendarDays, FolderKanban, Lock, MessageSquareText, Plus, Repeat, ShieldAlert, Trophy } from 'lucide-react'
+import BottomSheet from '../components/BottomSheet'
+import ProjectCard from '../components/ProjectCard'
 import DayEntry from '../components/DayEntry'
 import DatePickerSheet from '../components/DatePickerSheet'
 import { overallMap } from '../lib/analysis'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { analyze } from '../lib/analysis'
+import { isSlipMode } from '../lib/avoid'
 
 function weekCount(goal, map, day) {
   const ws = startOfWeek(day)
@@ -34,6 +37,9 @@ export default function Today() {
   const [dayKey, setDayKey] = useState(toKey(today()))
   const [editing, setEditing] = useState(null)
   const [picking, setPicking] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [projects, setProjects] = useState([])
+  const navigate = useNavigate()
   const todayKey = toKey(today())
 
   useEffect(() => {
@@ -43,6 +49,7 @@ export default function Today() {
         setCheckins(c)
       })
       .catch((e) => setError(e.message))
+    getProjects(user.id).then(setProjects).catch(() => {})
   }, [user.id])
 
   function mapFor(goalId) {
@@ -58,7 +65,7 @@ export default function Today() {
   async function write(goal, value, note, photo_url) {
     const prev = checkins
     const rest = checkins.filter((c) => !(c.goal_id === goal.id && c.day === dayKey))
-    const keep = value > 0 || note || photo_url
+    const keep = value !== 0 || note || photo_url
     setCheckins(keep ? [...rest, { goal_id: goal.id, day: dayKey, value, note, photo_url }] : rest)
     try {
       await setCheckin(goal, dayKey, value, note, photo_url)
@@ -113,10 +120,28 @@ export default function Today() {
           </div>
           <h1>Olá{first ? `, ${first}` : ''}</h1>
         </div>
-        <Link className="btn primary" to="/meta/nova">
-          <Plus size={18} aria-hidden="true" /> Meta
-        </Link>
+        <button type="button" className="btn primary" onClick={() => setCreating(true)}>
+          <Plus size={18} aria-hidden="true" /> Criar
+        </button>
       </header>
+      <BottomSheet open={creating} onClose={() => setCreating(false)} title="O que você quer criar?">
+        <div className="create-options">
+          <button type="button" className="create-option" onClick={() => navigate('/meta/nova')}>
+            <Repeat size={22} aria-hidden="true" />
+            <span>
+              <b>Meta</b>
+              <small>Hábito que se repete: todo dia, x por semana, água, evitar algo</small>
+            </span>
+          </button>
+          <button type="button" className="create-option" onClick={() => navigate('/projeto/novo')}>
+            <FolderKanban size={22} aria-hidden="true" />
+            <span>
+              <b>Projeto</b>
+              <small>Algo grande, feito aos poucos e dividido em etapas</small>
+            </span>
+          </button>
+        </div>
+      </BottomSheet>
 
       {error && <div className="error">{error}</div>}
 
@@ -183,7 +208,7 @@ export default function Today() {
       )}
 
       {results.map(({ g, map, r, done, rule, entry, ch }) => {
-        const value = map[dayKey] || 0
+        const value = isSlipMode(g) ? map[dayKey] : map[dayKey] || 0
         const isEditing = editing?.id === g.id
         const control = rule.ok && <CheckinControl goal={g} value={value} disabled={saving === g.id} onChange={(v) => change(g, v)} />
         return (
@@ -248,6 +273,15 @@ export default function Today() {
           </section>
         )
       })}
+
+      {projects.some((p) => !p.done_at) && (
+        <>
+          <h3 className="section-title">Projetos</h3>
+          {projects.filter((p) => !p.done_at).map((p) => (
+            <ProjectCard key={p.id} project={p} />
+          ))}
+        </>
+      )}
 
       <PendingGroupGoals
         userId={user.id}

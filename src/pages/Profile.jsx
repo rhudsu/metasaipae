@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { deletePost, getCheckins, getFeed, getGoals, getProfile, updateProfile, uploadPhoto } from '../lib/api'
+import { deletePost, getCheckins, getFeed, getGoals, getProfile, getProjects, updateProfile, uploadPhoto } from '../lib/api'
+import ProjectCard from '../components/ProjectCard'
 import { Camera } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import OverallCard from '../components/OverallCard'
@@ -25,9 +26,9 @@ export default function Profile() {
 
   useEffect(() => {
     setData(null)
-    Promise.all([getProfile(id), getGoals(id), getCheckins({ userId: id }), getFeed({ userId: id })])
-      .then(([profile, goals, checkins, posts]) => {
-        setData({ profile, goals, checkins, posts })
+    Promise.all([getProfile(id), getGoals(id), getCheckins({ userId: id }), getFeed({ userId: id }), getProjects(id).catch(() => [])])
+      .then(([profile, goals, checkins, posts, projects]) => {
+        setData({ profile, goals, checkins, posts, projects })
         setForm({ name: profile.name, bio: profile.bio || '' })
       })
       .catch((e) => setError(e.message))
@@ -35,7 +36,7 @@ export default function Profile() {
 
   if (!data) return <Skeleton error={error} />
 
-  const { profile, goals, checkins, posts } = data
+  const { profile, goals, checkins, posts, projects } = data
 
   async function save(e) {
     e.preventDefault()
@@ -131,6 +132,15 @@ export default function Profile() {
       {goals.map((g) => (
         <GoalMiniCard key={g.id} goal={g} checkins={checkins} />
       ))}
+
+      {projects.length > 0 && (
+        <>
+          <h3 className="section-title">Projetos</h3>
+          {projects.map((p) => (
+            <ProjectCard key={p.id} project={p} />
+          ))}
+        </>
+      )}
 
       <h3 className="section-title">Posts</h3>
       {posts.length === 0 && <div className="card empty muted">Nenhum post.</div>}

@@ -1,7 +1,8 @@
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
+import { fillCleanDays } from './avoid'
 
-export const DEMO_KEY = 'metas-demo-v6'
+export const DEMO_KEY = 'metas-demo-v8'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -42,7 +43,7 @@ function seed() {
     g('g5', 'ana', 'Correr', 'weekly', 3, '#ffa657'),
     g('g6', 'ana', 'Beber água', 'liquid', 2000, '#58a6ff', { unit: 'ml' }),
     g('g7', 'beto', 'Flexões', 'count', 50, '#ff7b72', { unit: 'flexões' }),
-    g('g8', 'beto', 'Sem refrigerante', 'daily', 1, '#e3b341'),
+    g('g8', 'beto', 'Sem refrigerante', 'avoid', 1, '#e3b341'),
     g('g9', 'carla', 'Academia', 'weekly', 5, '#39d353'),
     g('g10', 'carla', 'Diário secreto', 'daily', 1, '#d2a8ff', { is_hidden: true }),
     g('g11', 'ana', 'Sem açúcar', 'daily', 1, '#e3b341', { group_goal_id: 'gg1' }),
@@ -55,12 +56,14 @@ function seed() {
     g('g18', 'ana', 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
     g('g19', ME, 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
     g('g20', 'carla', 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
+    g('g21', ME, 'Sem doce', 'avoid', 1, '#ff7b72', { track_slips: true, created_at: addDays(today(), -40).toISOString() }),
   ]
   const windows = { g15: [s3, e3], g16: [s3, e3], g17: [s3, e3], g18: [s4, e4], g19: [s4, e4], g20: [s4, e4] }
   const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6 }
   const r = rand(42)
   const checkins = []
   for (const goal of goals) {
+    if (goal.track_slips) continue
     for (let i = 119; i >= (goal.user_id === ME ? 1 : 0); i--) {
       const improving = 0.75 + (0.25 * (120 - i)) / 120
       if (r() > odds[goal.id] * improving) continue
@@ -76,6 +79,8 @@ function seed() {
   const inv = toKey(addDays(today(), -2))
   if (!checkins.some((c) => c.goal_id === 'g16' && c.day === inv))
     checkins.push({ goal_id: 'g16', user_id: 'beto', day: inv, value: 1, note: null, photo_url: photo('🏋️', '#ff7b72', '#1f2937') })
+  for (const [i, note] of [[31, null], [12, 'Festa de aniversário, comi bolo'], [5, null]])
+    checkins.push({ goal_id: 'g21', user_id: ME, day: toKey(addDays(today(), -i)), value: -1, note, photo_url: null })
   const ago = (h) => new Date(Date.now() - h * 3600000).toISOString()
   const posts = [
     { id: 'p1', user_id: 'ana', goal_id: 'g5', text: '10 km hoje! Melhor tempo do mês 🏃‍♀️', image_url: photo('🏃‍♀️', '#ffa657', '#d9480f'), created_at: ago(2) },
@@ -112,6 +117,14 @@ function seed() {
       { id: 'gg4', group_id: 'grp1', created_by: 'carla', title: 'Semana sem delivery', type: 'daily', target: 1, unit: null, color: '#22C55E', starts_on: s4, ends_on: e4, created_at: c4 },
     ],
     declines: [],
+    projects: [
+      { id: 'pr1', user_id: ME, title: 'Correr uma meia maratona', description: '21 km até o fim de março, sem me machucar.', color: '#F97316', due_on: toKey(addDays(today(), 110)), is_hidden: false, done_at: null, created_at: addDays(today(), -25).toISOString() },
+      { id: 'pr2', user_id: 'ana', title: 'Mudar de apartamento', description: null, color: '#58a6ff', due_on: toKey(addDays(today(), 40)), is_hidden: false, done_at: null, created_at: addDays(today(), -10).toISOString() },
+    ],
+    steps: [
+      ...[['Comprar um tênis bom', 'done'], ['Correr 5 km sem parar', 'done'], ['Correr 10 km', 'doing'], ['Fazer uma prova de 10 km', 'todo'], ['Correr 15 km', 'todo'], ['Correr 18 km', 'todo'], ['Inscrição na meia', 'todo']].map(([title, status], i) => ({ id: `st${i}`, project_id: 'pr1', title, status, position: i, done_at: status === 'done' ? addDays(today(), -20 + i * 6).toISOString() : null, created_at: start })),
+      ...[['Separar o que doar', 'done'], ['Orçamento de mudança', 'doing'], ['Empacotar a cozinha', 'todo']].map(([title, status], i) => ({ id: `sa${i}`, project_id: 'pr2', title, status, position: i, done_at: status === 'done' ? ago(50) : null, created_at: start })),
+    ],
     changes: [{ id: 'c1', goal_id: 'g2', user_id: ME, old_target: 2000, new_target: 2500, reason: 'Você cumpriu 88% nas últimas semanas.', created_at: addDays(today(), -30).toISOString() }],
   }
 }
@@ -187,12 +200,14 @@ export function getCheckins({ userId, goalId, days = 371 }) {
           (!userId || c.user_id === userId) &&
           (!goalId || c.goal_id === goalId) &&
           visible(db.goals.find((g) => g.id === c.goal_id))
-      )
+      ),
+      db.goals.filter((g) => !g.archived && visible(g) && (!userId || g.user_id === userId) && (!goalId || g.id === goalId)),
+      from
     )
   )
 }
 
-const withInv = (list) => applyInvalidations(list, db.invalidations.map((i) => ({ ...i, profiles: { name: prof(i.invalidated_by)?.name } })))
+const withInv = (list, goals = [], from) => applyInvalidations(fillCleanDays(goals.map(withGroup), list, from), db.invalidations.map((i) => ({ ...i, profiles: { name: prof(i.invalidated_by)?.name } })))
 
 export async function invalidateDay(goalId, day, reason, byId) {
   db.invalidations = db.invalidations.filter((i) => !(i.goal_id === goalId && i.day === day))
@@ -213,13 +228,13 @@ export async function isGroupAdmin(groupId) {
 export async function setCheckin(goal, day, value, note = null, photo_url = null) {
   if (value > 0 && goal.require_photo && !photo_url) throw new Error('Esta meta exige uma foto para contar o dia')
   db.checkins = db.checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
-  if (value > 0 || note || photo_url) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: Math.max(0, value), note: note || null, photo_url: photo_url || null })
+  if (value !== 0 || note || photo_url) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null })
   save()
 }
 
 export function getCheckinsForGoals(goalIds, days = 120) {
   const from = toKey(addDays(today(), -days))
-  return wait(withInv(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from)))
+  return wait(withInv(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from), db.goals.filter((g) => goalIds.includes(g.id) && !g.archived), from))
 }
 
 export const getGoalsOfUsers = (ids) => wait(db.goals.filter((g) => ids.includes(g.user_id) && !g.archived && visible(g)))
@@ -383,7 +398,7 @@ function toDataUrl(file, max = 900) {
   })
 }
 
-const FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo']
+const FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo', 'track_slips']
 const pick = (o) => Object.fromEntries(FIELDS.map((k) => [k, o[k] ?? null]))
 
 export function getGroupGoals(groupId) {
@@ -424,5 +439,57 @@ export async function acceptGroupGoal(groupGoal, userId) {
 
 export async function declineGroupGoal(groupGoalId, userId) {
   db.declines.push({ group_goal_id: groupGoalId, user_id: userId })
+  save()
+}
+
+const withSteps = (p) => ({ ...p, project_steps: db.steps.filter((s) => s.project_id === p.id).sort((a, b) => a.position - b.position) })
+
+export const getProjects = (userId) => wait(db.projects.filter((p) => p.user_id === userId && visible(p)).map(withSteps))
+
+export function getProject(id) {
+  const p = db.projects.find((x) => x.id === id)
+  if (!visible(p)) return Promise.reject(new Error('Projeto não encontrado'))
+  const o = prof(p.user_id)
+  return wait({ ...withSteps(p), profiles: { name: o.name, avatar_url: o.avatar_url } })
+}
+
+export async function saveProject({ id, title, description, color, due_on, is_hidden, done_at }, steps = []) {
+  const fields = { title, description: description || null, color, due_on: due_on || null, is_hidden: !!is_hidden }
+  if (done_at !== undefined) fields.done_at = done_at
+  if (id) {
+    const p = db.projects.find((x) => x.id === id)
+    Object.assign(p, fields)
+    save()
+    return wait(p)
+  }
+  const p = { ...fields, id: uid(), user_id: ME, done_at: null, created_at: new Date().toISOString() }
+  db.projects.push(p)
+  steps.forEach((title, i) => db.steps.push({ id: uid(), project_id: p.id, title, status: 'todo', position: Date.now() / 1000 + i, done_at: null, created_at: p.created_at }))
+  save()
+  return wait(p)
+}
+
+export async function deleteProject(id) {
+  db.projects = db.projects.filter((p) => p.id !== id)
+  db.steps = db.steps.filter((s) => s.project_id !== id)
+  save()
+}
+
+export async function addStep(projectId, title, position) {
+  const s = { id: uid(), project_id: projectId, title, status: 'todo', position, done_at: null, created_at: new Date().toISOString() }
+  db.steps.push(s)
+  save()
+  return wait(s)
+}
+
+export async function updateStep(id, fields) {
+  const s = db.steps.find((x) => x.id === id)
+  Object.assign(s, fields)
+  save()
+  return wait(s)
+}
+
+export async function deleteStep(id) {
+  db.steps = db.steps.filter((s) => s.id !== id)
   save()
 }

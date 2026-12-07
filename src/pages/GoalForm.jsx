@@ -8,7 +8,7 @@ import { createGroupGoal, deleteGoal, getGoal, getGroup, saveGoal } from '../lib
 import { COLOR_NAMES, COLORS, GOAL_TYPES } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
 
-const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false }
+const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
 const DURATIONS = [3, 7, 14, 21, 30]
 const STARTS = () => [
   { key: toKey(today()), label: 'Hoje' },
@@ -48,7 +48,7 @@ export default function GoalForm() {
 
   function pickType(t) {
     const T = GOAL_TYPES[t]
-    setGoal({ ...goal, type: t, target: T.defaultTarget, unit: T.defaultUnit || '' })
+    setGoal({ ...goal, type: t, target: T.defaultTarget, unit: T.defaultUnit || '', track_slips: t === 'avoid', require_photo: t === 'avoid' ? false : goal.require_photo })
   }
 
   async function submit(e) {
@@ -131,6 +131,22 @@ export default function GoalForm() {
         </label>
       )}
 
+      {goal.type === 'avoid' && (
+        <>
+          <div className="label" id="modo-label">Como marcar</div>
+          <div className="chip-grid two" role="group" aria-labelledby="modo-label">
+            {[[true, 'Só quando furar'], [false, 'Todo dia limpo']].map(([v, l]) => (
+              <button type="button" key={l} className={!!goal.track_slips === v ? 'on' : ''} aria-pressed={!!goal.track_slips === v} disabled={!!id} onClick={() => setGoal({ ...goal, track_slips: v, require_photo: v ? false : goal.require_photo })}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="muted small">
+            {goal.track_slips ? 'Cada dia conta como limpo sozinho. Se furar, você marca e a sequência zera.' : 'Você marca cada dia que ficou sem. Dia sem marcar não conta.'}
+          </div>
+        </>
+      )}
+
       {goal.type === 'count' && (
         <label>
           Unidade
@@ -153,12 +169,14 @@ export default function GoalForm() {
         ))}
       </div>
 
-      <label className="switch">
-        <input type="checkbox" checked={!!goal.require_photo} onChange={set('require_photo')} />
-        <span>
-          Exigir foto <small className="muted">O dia só conta com foto</small>
-        </span>
-      </label>
+      {!goal.track_slips && (
+        <label className="switch">
+          <input type="checkbox" checked={!!goal.require_photo} onChange={set('require_photo')} />
+          <span>
+            Exigir foto <small className="muted">O dia só conta com foto</small>
+          </span>
+        </label>
+      )}
 
       {groupId && (
         <>

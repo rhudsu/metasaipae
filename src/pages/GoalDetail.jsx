@@ -7,7 +7,7 @@ import BottomSheet from '../components/BottomSheet'
 import { useConfirm } from '../components/Confirm'
 import { analyze, checkinMap, dailySeries, weeklySeries } from '../lib/analysis'
 import { shortDate, timeAgo } from '../lib/dates'
-import { typeOf } from '../lib/goalTypes'
+import { dayRatio, typeOf } from '../lib/goalTypes'
 import PeriodPicker from '../components/PeriodPicker'
 import PeriodView from '../components/PeriodView'
 import Achievements from '../components/Achievements'
@@ -104,7 +104,7 @@ export default function GoalDetail() {
   async function write(day, value, note, photo_url) {
     const prev = checkins
     const rest = checkins.filter((c) => c.day !== day)
-    setCheckins(value > 0 || note || photo_url ? [...rest, { goal_id: goal.id, day, value, note, photo_url }] : rest)
+    setCheckins(value !== 0 || note || photo_url ? [...rest, { goal_id: goal.id, day, value, note, photo_url }] : rest)
     try {
       await setCheckin(goal, day, value, note, photo_url)
     } catch (e) {
@@ -218,7 +218,7 @@ export default function GoalDetail() {
             return (
               <div className="day-editor col">
                 <span>
-                  {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : map[selected] ? 'feito' : 'não feito'}
+                  {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
                 </span>
                 {e?.photo_url && <img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
                 {e?.note && <p className="entry-note">{e.note}</p>}
@@ -230,7 +230,7 @@ export default function GoalDetail() {
             <>
               <div className="day-editor">
                 <span>
-                  {shortDate(selected)}: {map[selected] || 0} {type.input === 'amount' ? unit : map[selected] ? '(feito)' : ''}
+                  {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
                 </span>
                 {type.input === 'amount' && <CheckinControl goal={goal} value={map[selected] || 0} onChange={(v) => changeDay(selected, v)} />}
               </div>
@@ -261,7 +261,7 @@ export default function GoalDetail() {
               <li key={c.day} className={c.invalid ? 'invalid' : Number(c.value) > 0 ? 'did' : 'didnt'}>
                 <button type="button" className="diary-day" onClick={() => setSelected(c.day)}>
                   <b>{shortDate(c.day)}</b>
-                  <span className="muted small">{c.invalid ? 'invalidado' : Number(c.value) > 0 ? 'fez' : 'não fez'}</span>
+                  <span className="muted small">{c.invalid ? 'invalidado' : Number(c.value) > 0 ? (type.words?.[0] || 'fez') : (type.words?.[1] || 'não fez')}</span>
                 </button>
                 <div>
                   {c.photo_url && <img src={c.photo_url} alt={`Foto de ${shortDate(c.day)}`} loading="lazy" />}

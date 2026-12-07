@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
+import { fillCleanDays } from './avoid'
 
 function check({ data, error }) {
   if (error) throw error
@@ -48,8 +49,15 @@ export async function getCheckins({ userId, goalId, days = 371 }) {
   let q = supabase.from('checkins').select('goal_id, day, value, note, photo_url').gte('day', toKey(addDays(today(), -days)))
   if (userId) q = q.eq('user_id', userId)
   if (goalId) q = q.eq('goal_id', goalId)
-  return withInvalidations(check(await q))
+  let gq = supabase.from('goals').select(SLIP_SELECT).eq('type', 'avoid').eq('track_slips', true).eq('archived', false)
+  if (userId) gq = gq.eq('user_id', userId)
+  if (goalId) gq = gq.eq('id', goalId)
+  const [rows, slipGoals] = await Promise.all([q, gq])
+  const from = toKey(addDays(today(), -days))
+  return withInvalidations(fillCleanDays(check(slipGoals), check(rows), from))
 }
+
+const SLIP_SELECT = 'id, user_id, type, track_slips, created_at, group_goals(starts_on, ends_on)'
 
 async function withInvalidations(checkins) {
   const ids = [...new Set(checkins.map((c) => c.goal_id))]
@@ -73,27 +81,24 @@ export async function isGroupAdmin(groupId) {
 }
 
 export async function setCheckin(goal, day, value, note = null, photo_url = null) {
-  if (value <= 0 && !note && !photo_url) {
+  if (value === 0 && !note && !photo_url) {
     return check(await supabase.from('checkins').delete().eq('goal_id', goal.id).eq('day', day))
   }
   return check(
     await supabase
       .from('checkins')
-      .upsert({ goal_id: goal.id, user_id: goal.user_id, day, value: Math.max(0, value), note: note || null, photo_url: photo_url || null }, { onConflict: 'goal_id,day' })
+      .upsert({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null }, { onConflict: 'goal_id,day' })
   )
 }
 
 export async function getCheckinsForGoals(goalIds, days = 120) {
   if (!goalIds.length) return []
-  return withInvalidations(
-    check(
-      await supabase
-        .from('checkins')
-        .select('goal_id, user_id, day, value, note, photo_url')
-        .in('goal_id', goalIds)
-        .gte('day', toKey(addDays(today(), -days)))
-    )
-  )
+  const from = toKey(addDays(today(), -days))
+  const [rows, slipGoals] = await Promise.all([
+    supabase.from('checkins').select('goal_id, user_id, day, value, note, photo_url').in('goal_id', goalIds).gte('day', from),
+    supabase.from('goals').select(SLIP_SELECT).in('id', goalIds).eq('type', 'avoid').eq('track_slips', true).eq('archived', false),
+  ])
+  return withInvalidations(fillCleanDays(check(slipGoals), check(rows), from))
 }
 
 export async function getGoalsOfUsers(userIds) {
@@ -243,7 +248,7 @@ function shrinkImage(file, max = 1280, square = false) {
   })
 }
 
-const GOAL_FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo']
+const GOAL_FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo', 'track_slips']
 const pick = (o) => Object.fromEntries(GOAL_FIELDS.map((k) => [k, o[k] ?? null]))
 
 export async function getGroupGoals(groupId) {
@@ -285,4 +290,44 @@ export async function acceptGroupGoal(groupGoal, userId) {
 
 export async function declineGroupGoal(groupGoalId, userId) {
   return check(await supabase.from('group_goal_declines').insert({ group_goal_id: groupGoalId, user_id: userId }))
+}
+
+const PROJECT_SELECT = '*, project_steps(id, title, status, position, done_at, created_at)'
+const sortSteps = (p) => ({ ...p, project_steps: [...(p.project_steps || [])].sort((a, b) => a.position - b.position) })
+
+export async function getProjects(userId) {
+  const rows = check(await supabase.from('projects').select(PROJECT_SELECT).eq('user_id', userId).order('created_at'))
+  return rows.map(sortSteps)
+}
+
+export async function getProject(id) {
+  return sortSteps(check(await supabase.from('projects').select(`${PROJECT_SELECT}, profiles(name, avatar_url)`).eq('id', id).single()))
+}
+
+export async function saveProject({ id, title, description, color, due_on, is_hidden, done_at }, steps = []) {
+  const fields = { title, description: description || null, color, due_on: due_on || null, is_hidden: !!is_hidden }
+  if (done_at !== undefined) fields.done_at = done_at
+  if (id) return check(await supabase.from('projects').update(fields).eq('id', id).select().single())
+  const p = check(await supabase.from('projects').insert(fields).select().single())
+  if (steps.length) {
+    const base = Date.now() / 1000
+    check(await supabase.from('project_steps').insert(steps.map((title, i) => ({ project_id: p.id, title, position: base + i }))))
+  }
+  return p
+}
+
+export async function deleteProject(id) {
+  return check(await supabase.from('projects').delete().eq('id', id))
+}
+
+export async function addStep(projectId, title, position) {
+  return check(await supabase.from('project_steps').insert({ project_id: projectId, title, position }).select().single())
+}
+
+export async function updateStep(id, fields) {
+  return check(await supabase.from('project_steps').update(fields).eq('id', id).select().single())
+}
+
+export async function deleteStep(id) {
+  return check(await supabase.from('project_steps').delete().eq('id', id))
 }

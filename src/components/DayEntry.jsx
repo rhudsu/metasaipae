@@ -3,6 +3,7 @@ import { Camera, ImagePlus, X } from 'lucide-react'
 import { createPost, uploadPhoto } from '../lib/api'
 import { shortDate } from '../lib/dates'
 import { typeOf } from '../lib/goalTypes'
+import { isSlipMode } from '../lib/avoid'
 
 export default function DayEntry({ goal, day, entry, pendingValue, userId, onSave, onCancel }) {
   const type = typeOf(goal)
@@ -12,13 +13,14 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(entry?.photo_url || null)
   const [share, setShare] = useState(true)
-  const [done, setDone] = useState(pendingValue != null ? pendingValue > 0 : (entry?.value || 0) > 0)
+  const slip = isSlipMode(goal)
+  const [done, setDone] = useState(pendingValue != null ? pendingValue > 0 : (entry?.value ?? (slip ? 1 : 0)) > 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => () => file && URL.revokeObjectURL(preview), [file])
 
-  const value = pendingValue != null ? pendingValue : type.input === 'toggle' ? (done ? 1 : 0) : entry?.value || 0
+  const value = pendingValue != null ? pendingValue : type.input === 'toggle' ? (done ? 1 : slip ? -1 : 0) : entry?.value || 0
   const needsPhoto = goal.require_photo && value > 0 && !preview
 
   function pick(e) {
@@ -48,12 +50,12 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
       <div className="day-entry-head">
         <b>{shortDate(day)}</b>
         {type.input === 'toggle' && pendingValue == null && (
-          <div className="seg" role="group" aria-label="Fez nesse dia?">
+          <div className="seg" role="group" aria-label={type.seg ? 'Como foi esse dia?' : 'Fez nesse dia?'}>
             <button type="button" className={done ? 'on' : ''} aria-pressed={done} onClick={() => setDone(true)}>
-              Fiz
+              {type.seg?.[0] || 'Fiz'}
             </button>
             <button type="button" className={!done ? 'on off' : ''} aria-pressed={!done} onClick={() => setDone(false)}>
-              Não fiz
+              {type.seg?.[1] || 'Não fiz'}
             </button>
           </div>
         )}
