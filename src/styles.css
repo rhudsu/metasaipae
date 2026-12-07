@@ -809,3 +809,8 @@ textarea { resize: vertical; }
 .compose-prompt { display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left; color: var(--text-muted); font: inherit; cursor: pointer; }
 .compose-prompt span { flex: 1; background: var(--surface-2); border-radius: 999px; padding: 10px 14px; }
 .compose-prompt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.post-menu { margin-left: auto; }
+.btn.danger-solid { background: var(--danger); border-color: var(--danger); color: var(--on-primary); }
+.sheet-actions { display: flex; flex-direction: column; gap: var(--space-2); }
+.sheet-action { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: 0 var(--space-4); border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.sheet-action.danger { color: var(--danger); }

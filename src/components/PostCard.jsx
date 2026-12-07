@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle, Send, Trash2 } from 'lucide-react'
+import { MessageCircle, MoreHorizontal, Send, Trash2 } from 'lucide-react'
+import BottomSheet from './BottomSheet'
 import { useAuth } from '../auth'
 import { ask } from '../lib/ask'
 import { addComment, deleteComment, setReaction } from '../lib/api'
@@ -17,6 +18,9 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
     [...(post.post_comments || [])].sort((a, b) => a.created_at.localeCompare(b.created_at))
   )
   const [open, setOpen] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -65,8 +69,8 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         </Link>
         <span className="muted small">{timeAgo(post.created_at)}</span>
         {canDelete && (
-          <button className="link-btn" aria-label="Apagar post" onClick={() => ask('Apagar este post?') && onDelete(post.id)}>
-            apagar
+          <button className="icon-btn post-menu" aria-label="Opções do post" onClick={() => setMenu(true)}>
+            <MoreHorizontal size={20} />
           </button>
         )}
       </header>
@@ -122,6 +126,28 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         </button>
       </form>
       {error && <div className="error">{error}</div>}
+      <BottomSheet open={menu} onClose={() => { setMenu(false); setConfirm(false) }} title={confirm ? 'Apagar este post?' : 'Opções do post'}>
+        {confirm ? (
+          <div className="sheet-stack">
+            <p className="muted">O post some do feed de todo mundo, junto com as reações e os comentários. Não dá para desfazer.</p>
+            <button className="btn danger-solid big" disabled={deleting} onClick={async () => { setDeleting(true); await onDelete(post.id) }}>
+              <Trash2 size={18} aria-hidden="true" /> {deleting ? 'Apagando…' : 'Sim, apagar'}
+            </button>
+            <button className="btn big" onClick={() => setConfirm(false)}>
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <div className="sheet-actions">
+            <button className="sheet-action danger" onClick={() => setConfirm(true)}>
+              <Trash2 size={20} aria-hidden="true" /> Apagar post
+            </button>
+            <button className="sheet-action" onClick={() => setMenu(false)}>
+              Cancelar
+            </button>
+          </div>
+        )}
+      </BottomSheet>
     </article>
   )
 }
