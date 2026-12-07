@@ -757,3 +757,55 @@ textarea { resize: vertical; }
 .invite-code b { font-family: ui-monospace, monospace; color: var(--text); letter-spacing: 0.05em; }
 .page-head > div:has(.rename-form) { flex: 1; }
 .rename-form input { flex: 1; min-width: 0; }
+
+/* Gaveta de baixo */
+.sheet-layer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(5, 8, 14, 0.6); animation: fade-in var(--dur) var(--ease); }
+.bottom-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  padding: var(--space-2) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  animation: sheet-up 260ms var(--ease);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.4);
+}
+.sheet-handle { width: 40px; height: 5px; border-radius: 99px; background: var(--border); margin: 0 auto var(--space-2); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.sheet-head h2 { font-size: 1.4rem; }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; }
+.sheet-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.sheet-body .composer { display: flex; flex-direction: column; gap: var(--space-3); }
+.sheet-body .composer-top textarea { min-height: 96px; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bottom-sheet, .sheet-backdrop { animation: none; } }
+
+.fab {
+  position: fixed;
+  right: max(var(--space-4), calc(50% - 300px + var(--space-4)));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 11;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.4);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.fab:active { transform: scale(0.93); }
+.compose-prompt { display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left; color: var(--text-muted); font: inherit; cursor: pointer; }
+.compose-prompt span { flex: 1; background: var(--surface-2); border-radius: 999px; padding: 10px 14px; }
+.compose-prompt span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

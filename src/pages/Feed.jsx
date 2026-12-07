@@ -3,7 +3,8 @@ import { useAuth } from '../auth'
 import { createPost, deletePost, getCheckinsForGoals, getFeed, getGoals } from '../lib/api'
 import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
-import { Camera, ImagePlus, Send, X } from 'lucide-react'
+import { Camera, ImagePlus, Plus, Send, X } from 'lucide-react'
+import BottomSheet from '../components/BottomSheet'
 import Avatar from '../components/Avatar'
 
 export default function Feed() {
@@ -22,6 +23,7 @@ export default function Feed() {
     setPreview(f ? URL.createObjectURL(f) : null)
   }
   const [sending, setSending] = useState(false)
+  const [composing, setComposing] = useState(false)
   const [error, setError] = useState('')
 
   async function load() {
@@ -47,6 +49,7 @@ export default function Feed() {
       pickFile(null)
       setGoalId('')
       e.target.reset()
+      setComposing(false)
       await load()
     } catch (err) {
       setError(err.message)
@@ -65,12 +68,23 @@ export default function Feed() {
         <h1>Feed</h1>
       </header>
 
-      <form className="card composer" onSubmit={submit}>
+      <button type="button" className="card compose-prompt" onClick={() => setComposing(true)}>
+        <Avatar profile={profile} size={36} />
+        <span>Compartilhe seu progresso…</span>
+        <Camera size={20} aria-hidden="true" />
+      </button>
+
+      <button type="button" className="fab" aria-label="Novo post" onClick={() => setComposing(true)}>
+        <Plus size={28} aria-hidden="true" />
+      </button>
+
+      <BottomSheet open={composing} onClose={() => setComposing(false)} title="Novo post">
+      <form className="composer" onSubmit={submit}>
         <div className="composer-top">
           <Avatar profile={profile} size={36} />
           <textarea
             aria-label="Texto do post"
-            rows={text ? 3 : 1}
+            rows={3}
             maxLength={1000}
             placeholder="Como foi hoje? Mostre seu progresso…"
             value={text}
@@ -125,6 +139,7 @@ export default function Feed() {
           </button>
         </div>
       </form>
+      </BottomSheet>
 
       {error && <div className="error">{error}</div>}
       {!posts && !error && <Skeleton cards={2} />}

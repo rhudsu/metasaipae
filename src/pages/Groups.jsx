@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, Plus, Ticket, UsersRound, X } from 'lucide-react'
+import { ChevronRight, Plus, Ticket, UsersRound } from 'lucide-react'
+import BottomSheet from '../components/BottomSheet'
 import { useAuth } from '../auth'
 import { createGroup, getMyGroups } from '../lib/api'
 import { COLORS } from '../lib/goalTypes'
@@ -20,15 +21,10 @@ export default function Groups() {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const inputRef = useRef()
 
   useEffect(() => {
     getMyGroups(user.id).then(setGroups).catch((e) => setError(e.message))
   }, [user.id])
-
-  useEffect(() => {
-    if (panel) inputRef.current?.focus()
-  }, [panel])
 
   async function create(e) {
     e.preventDefault()
@@ -58,13 +54,13 @@ export default function Groups() {
     <>
       <header className="page-head">
         <h1>Grupos</h1>
-        <button className="btn primary icon-only" aria-label="Novo grupo ou entrar com convite" aria-expanded={!!panel} onClick={() => open(panel ? null : 'create')}>
-          {panel ? <X size={22} aria-hidden="true" /> : <Plus size={22} aria-hidden="true" />}
+        <button className="btn primary icon-only" aria-label="Novo grupo ou entrar com convite" aria-expanded={!!panel} onClick={() => open('create')}>
+          <Plus size={22} aria-hidden="true" />
         </button>
       </header>
 
-      {panel && (
-        <section className="card sheet">
+      <BottomSheet open={!!panel} onClose={() => setPanel(null)} title={panel === 'join' ? 'Entrar num grupo' : 'Novo grupo'}>
+        <div className="sheet-stack">
           <div className="segmented" role="tablist">
             <button type="button" role="tab" aria-selected={panel === 'create'} className={panel === 'create' ? 'on' : ''} onClick={() => open('create')}>
               <Plus size={16} aria-hidden="true" /> Criar grupo
@@ -77,7 +73,7 @@ export default function Groups() {
             <form className="sheet-form" onSubmit={create}>
               <label>
                 Nome do grupo
-                <input ref={inputRef} maxLength={40} placeholder="Ex.: Galera do treino" value={name} onChange={(e) => setName(e.target.value)} />
+                <input maxLength={40} placeholder="Ex.: Galera do treino" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <p className="muted small">Depois de criar, você recebe um link para mandar no WhatsApp da galera.</p>
               <button className="btn primary big" disabled={busy || !name.trim()}>
@@ -88,15 +84,15 @@ export default function Groups() {
             <form className="sheet-form" onSubmit={join}>
               <label>
                 Código ou link do convite
-                <input ref={inputRef} autoCapitalize="off" autoCorrect="off" placeholder="Cole aqui o link ou o código" value={code} onChange={(e) => setCode(e.target.value)} />
+                <input autoCapitalize="off" autoCorrect="off" placeholder="Cole aqui o link ou o código" value={code} onChange={(e) => setCode(e.target.value)} />
               </label>
               <button className="btn primary big" disabled={!code.trim()}>
                 Ver convite
               </button>
             </form>
           )}
-        </section>
-      )}
+        </div>
+      </BottomSheet>
 
       {error && <div className="error">{error}</div>}
 
@@ -115,7 +111,7 @@ export default function Groups() {
         </Link>
       ))}
 
-      {groups?.length === 0 && !panel && (
+      {groups?.length === 0 && (
         <section className="card empty">
           <UsersRound size={36} aria-hidden="true" className="empty-icon" />
           <p>Metas ficam mais fáceis com a galera junto.</p>
