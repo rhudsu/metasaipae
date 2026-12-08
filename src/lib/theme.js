@@ -46,3 +46,6 @@ if (typeof window !== 'undefined') {
   applyTheme()
   media?.addEventListener?.('change', () => getTheme() === 'system' && applyTheme())
 }
+
+export const getTodayRight = () => localStorage.getItem('metas-today-right') === '1'
+export const setTodayRight = (on) => localStorage.setItem('metas-today-right', on ? '1' : '0')

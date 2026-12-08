@@ -61,13 +61,7 @@ export default function Profile() {
 
   return (
     <>
-      {isMe ? (
-        <header className="page-head compact profile-top">
-          <Link className="icon-btn" to="/configuracoes" aria-label="Configurações" title="Configurações">
-            <Settings size={22} aria-hidden="true" />
-          </Link>
-        </header>
-      ) : (
+      {!isMe && (
         <header className="page-head compact">
           <BackButton />
         </header>
@@ -88,16 +82,21 @@ export default function Profile() {
                 </span>
               </Link>
             )}
-            <div className="profile-action">
-              {isMe ? (
-                <Link className="btn small" to="/perfil/editar">
-                  <Pencil size={15} aria-hidden="true" /> Editar perfil
-                </Link>
-              ) : (
-                <FollowButton me={user.id} person={rel} onChange={relChanged} small />
-              )}
-            </div>
           </div>
+        </div>
+        <div className="profile-action">
+          {isMe ? (
+            <>
+              <Link className="btn small" to="/perfil/editar">
+                <Pencil size={15} aria-hidden="true" /> Editar perfil
+              </Link>
+              <Link className="btn small icon-only" to="/configuracoes" aria-label="Configurações" title="Configurações">
+                <Settings size={17} aria-hidden="true" />
+              </Link>
+            </>
+          ) : (
+            <FollowButton me={user.id} person={rel} onChange={relChanged} small />
+          )}
         </div>
         {profile.focus && (
           <p className="profile-focus">

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { useOutbox } from '../lib/useOutbox'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today, WEEKDAYS } from '../lib/dates'
+import { getTodayRight } from '../lib/theme'
 import { dayRatio, typeOf } from '../lib/goalTypes'
 import OverallCard from '../components/OverallCard'
 import PendingGroupGoals from '../components/PendingGroupGoals'
@@ -45,6 +46,12 @@ export default function Today() {
   const [projects, setProjects] = usePersisted(`today-projects:${user.id}`, [])
   const navigate = useNavigate()
   const todayKey = toKey(today())
+  const todayRight = getTodayRight()
+  const strip = useRef(null)
+
+  useLayoutEffect(() => {
+    if (todayRight && strip.current) strip.current.scrollLeft = strip.current.scrollWidth
+  }, [todayRight, !!goals])
 
   const load = () =>
     Promise.all([getGoals(user.id), getCheckins({ userId: user.id })]).then(([g, c]) => {
@@ -113,6 +120,12 @@ export default function Today() {
       return { g, map, r, done: doneDay || weekMet, rule: canLogDay(g, dayKey), entry: entryOf(g.id), ch: challengeOf(g.group_goals) }
     })
   const days = Array.from({ length: 6 }, (_, i) => addDays(d, -i))
+  const other = (
+    <button type="button" className={`dp-day dp-other${days.every((x) => toKey(x) !== dayKey) ? ' on' : ''}`} onClick={() => setPicking(true)}>
+      <CalendarDays size={18} aria-hidden="true" />
+      <span>Outro</span>
+    </button>
+  )
   const doneCount = results.filter((x) => x.done).length
   const allDone = results.length > 0 && doneCount === results.length
 
@@ -148,8 +161,9 @@ export default function Today() {
 
       {error && <div className="error">{error}</div>}
 
-      <div className="day-picker" role="group" aria-label="Escolher o dia do registro">
-        {days.map((x) => {
+      <div className="day-picker" role="group" aria-label="Escolher o dia do registro" ref={strip}>
+        {todayRight && other}
+        {(todayRight ? [...days].reverse() : days).map((x) => {
           const k = toKey(x)
           const label = k === todayKey ? 'Hoje' : k === toKey(addDays(d, -1)) ? 'Ontem' : WEEKDAYS[x.getDay()]
           return (
@@ -159,10 +173,7 @@ export default function Today() {
             </button>
           )
         })}
-        <button type="button" className={`dp-day dp-other${days.every((x) => toKey(x) !== dayKey) ? ' on' : ''}`} onClick={() => setPicking(true)}>
-          <CalendarDays size={18} aria-hidden="true" />
-          <span>Outro</span>
-        </button>
+        {!todayRight && other}
       </div>
       <DatePickerSheet
         open={picking}

@@ -534,7 +534,8 @@ textarea { resize: vertical; }
 .profile-id.on-cover .follow-stats { opacity: 0.92; }
 .profile-id.on-cover .avatar { box-shadow: 0 0 0 3px #fff; }
 .profile-bio { margin: 0; white-space: pre-line; }
-.profile-action { margin-top: var(--space-2); display: flex; }
+.profile-action { display: flex; gap: var(--space-2); }
+.profile-action .btn.small.icon-only { width: 44px; min-width: 44px; padding: 0; justify-content: center; }
 .profile-head .form { flex: 1; }
 
 .skel {
@@ -1189,3 +1190,16 @@ input[type='password']::-ms-reveal { display: none; }
 .mention-list button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--touch); padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .mention-list button:active, .mention-list button:focus-visible { background: var(--surface-2); }
 .mention { color: var(--primary-text); font-weight: 600; text-decoration: none; }
+
+.group-hero { position: relative; align-items: flex-end; gap: var(--space-2); }
+.group-hero .cover-edit { position: static; flex: 0 0 auto; background: var(--surface-2); color: var(--text); backdrop-filter: none; }
+.group-hero.on-cover { aspect-ratio: 16 / 9; padding: var(--space-3); border-radius: var(--radius); overflow: hidden; background: var(--surface-2); color: #fff; }
+.group-hero.on-cover::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.25) 45%, transparent 70%); }
+.group-hero.on-cover > :not(.group-hero-img) { position: relative; z-index: 2; }
+.group-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.group-hero.on-cover h1, .group-hero.on-cover .group-title .icon-btn { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.4); }
+.group-hero.on-cover .group-count { color: #fff; opacity: 0.92; }
+.group-hero.on-cover .cover-edit { background: rgba(15, 23, 42, 0.6); color: #fff; backdrop-filter: blur(4px); }
+.group-hero.on-cover .rename-form input { background: rgb(0 0 0 / 0.45); color: #fff; border-color: rgb(255 255 255 / 0.5); }
+.group-hero.busy { opacity: 0.6; }
+.group-count { color: var(--text-muted); }

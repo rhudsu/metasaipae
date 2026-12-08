@@ -6,7 +6,7 @@ import { updateProfile } from '../lib/api'
 import { fail, notify, undone } from '../lib/notice'
 import { prefsOf } from '../lib/prefs'
 import { enablePush, pushState, testPush } from '../lib/push'
-import { ACCENTS, THEMES, getAccent, getTheme, resolvedTheme, setAccent, setTheme } from '../lib/theme'
+import { ACCENTS, THEMES, getAccent, getTheme, getTodayRight, resolvedTheme, setAccent, setTheme, setTodayRight } from '../lib/theme'
 import { MAX_LIMIT, enforceLimit, formatBytes, freeSpace, getLimit, measure, minLimit, setLimit } from '../lib/storage'
 
 const MB = 1024 * 1024
@@ -46,6 +46,7 @@ export default function Settings() {
   const [info, setInfo] = useState(null)
   const [limit, setLim] = useState(getLimit())
   const [theme, setT] = useState(getTheme())
+  const [todayRight, setTR] = useState(getTodayRight)
   const [accent, setA] = useState(getAccent())
   const [push, setPush] = useState(pushState)
 
@@ -143,6 +144,13 @@ export default function Settings() {
             </div>
           </>
         )}
+        <label className="switch">
+          <span>
+            Hoje no lado direito
+            <small className="muted">Na tela inicial, os dias ficam em ordem de calendário: Outro à esquerda e Hoje no fim, à direita.</small>
+          </span>
+          <input type="checkbox" checked={todayRight} onChange={(e) => { setTodayRight(e.target.checked); setTR(e.target.checked) }} />
+        </label>
       </section>
 
       <section className="card settings-card">

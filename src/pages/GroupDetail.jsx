@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Shield, ShieldOff, Trophy, UserMinus, UserPlus } from 'lucide-react'
+import { Ban, Camera, Check, ImagePlus, Copy, Crown, MoreHorizontal, Pencil, Share2, X, Shield, ShieldOff, Trophy, UserMinus } from 'lucide-react'
 import { useAuth } from '../auth'
 import { acceptGroupGoal, uploadCanvas, banMember, getBans, getCheckinsForGoals, getGoalsOfUsers, getGroup, getGroupGoals, leaveGroup, removeMember, setMemberRole, unbanMember, updateGroup } from '../lib/api'
 import { checkinMap } from '../lib/analysis'
@@ -14,7 +14,6 @@ import { DEMO } from '../lib/supabase'
 import Avatar from '../components/Avatar'
 import PeriodPicker from '../components/PeriodPicker'
 import BottomSheet from '../components/BottomSheet'
-import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
 import ImageCropper from '../components/ImageCropper'
 import { fail, optimistic } from '../lib/notice'
@@ -275,13 +274,13 @@ export default function GroupDetail() {
     setCoverBusy(false)
   }
 
-  const coverInput = admin && <input type="file" accept="image/*" className="sr-only" disabled={coverBusy} onChange={changeCover} aria-label="Trocar foto de capa do grupo" />
+  const coverInput = admin && <input type="file" accept="image/*" className="sr-only" disabled={coverBusy} onChange={changeCover} aria-label={group.cover_url ? "Trocar foto de capa do grupo" : "Pôr foto de capa no grupo"} />
 
   return (
     <>
       <ImageCropper file={coverFile} aspect={16 / 9} title="Capa do grupo" onCancel={() => setCoverFile(null)} onDone={saveCover} />
-      <header className="page-head">
-        <BackButton to="/grupos" />
+      <header className={`page-head group-hero${group.cover_url ? ' on-cover' : ''}${coverBusy ? ' busy' : ''}`}>
+        {group.cover_url && <Img className="group-hero-img" src={group.cover_url} alt="" />}
         <div className="grow">
           {renaming ? (
             <form
@@ -312,32 +311,15 @@ export default function GroupDetail() {
               )}
             </h1>
           )}
-          <div className="muted small">{group.members.length} membros</div>
+          <div className="small group-count">{group.members.length} membros</div>
         </div>
-        {!renaming && (
-          <button className="btn primary icon-only" aria-label="Convidar amigos" onClick={share}>
-            {copied ? <Check size={22} aria-hidden="true" /> : <UserPlus size={22} aria-hidden="true" />}
-          </button>
-        )}
-      </header>
-      {group.cover_url ? (
-        <div className={`group-cover${coverBusy ? ' busy' : ''}`}>
-          <Img src={group.cover_url} alt={`Capa do grupo ${group.name}`} />
-          {admin && (
-            <label className="cover-edit" title="Trocar capa">
-              <Camera size={18} aria-hidden="true" />
-              {coverInput}
-            </label>
-          )}
-        </div>
-      ) : (
-        admin && (
-          <label className={`cover-add${coverBusy ? ' busy' : ''}`}>
-            <ImagePlus size={18} aria-hidden="true" /> {coverBusy ? 'Enviando…' : 'Pôr foto de capa'}
+        {admin && !renaming && (
+          <label className="cover-edit" title={group.cover_url ? 'Trocar capa' : 'Pôr foto de capa'}>
+            {group.cover_url ? <Camera size={18} aria-hidden="true" /> : <ImagePlus size={18} aria-hidden="true" />}
             {coverInput}
           </label>
-        )
-      )}
+        )}
+      </header>
       {error && <div className="error">{error}</div>}
 
       <h3 className="section-title">Metas do grupo</h3>

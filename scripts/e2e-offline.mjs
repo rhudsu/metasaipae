@@ -309,6 +309,24 @@ await step('se não salvar, a tela volta como estava e avisa', async () => {
   expect(on === 1, 'a regra não voltou para a anterior')
 })
 
+await step('preferência põe Hoje no lado direito e Outro na esquerda', async () => {
+  await go('#/configuracoes')
+  await page.locator('.switch', { hasText: 'Hoje no lado direito' }).locator('input').click()
+  await go('#/')
+  const days = await page.locator('.day-picker .dp-day').allInnerTexts()
+  expect(days[0].includes('Outro') && days.at(-1).includes('Hoje'), `ordem: ${days.join(' / ')}`)
+  await go('#/configuracoes')
+  await page.locator('.switch', { hasText: 'Hoje no lado direito' }).locator('input').click()
+})
+
+await step('grupo mostra o nome sobre a capa, sem seta e sem convidar no topo', async () => {
+  await go('#/grupo/grp1')
+  const hero = page.locator('.group-hero')
+  expect((await hero.locator('h1').innerText()).length > 0, 'sem nome no topo')
+  expect((await page.locator('.back-btn').count()) === 0, 'seta de voltar ainda aparece')
+  expect((await hero.locator('[aria-label="Convidar amigos"]').count()) === 0, 'botão de convidar ainda no topo')
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()
