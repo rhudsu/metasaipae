@@ -9,7 +9,7 @@ import BottomSheet from '../components/BottomSheet'
 import { useConfirm } from '../components/Confirm'
 import { analyze, checkinMap, dailySeries, weeklySeries } from '../lib/analysis'
 import { shortDate, timeAgo } from '../lib/dates'
-import { dayRatio, typeOf } from '../lib/goalTypes'
+import { dayRatio, formatAmount, typeOf } from '../lib/goalTypes'
 import PeriodPicker from '../components/PeriodPicker'
 import PeriodView from '../components/PeriodView'
 import Achievements from '../components/Achievements'
@@ -218,7 +218,7 @@ export default function GoalDetail() {
             return (
               <div className="day-editor col">
                 <span>
-                  {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
+                  {shortDate(selected)}: {type.input === 'amount' ? formatAmount(goal, map[selected] || 0) : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
                 </span>
                 {e?.photo_url && <Img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
                 {e?.note && <p className="entry-note">{e.note}</p>}
@@ -230,9 +230,9 @@ export default function GoalDetail() {
             <>
               <div className="day-editor">
                 <span>
-                  {shortDate(selected)}: {type.input === 'amount' ? `${map[selected] || 0} ${unit}` : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
+                  {shortDate(selected)}: {type.input === 'amount' ? formatAmount(goal, map[selected] || 0) : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
                 </span>
-                {type.input === 'amount' && <CheckinControl goal={goal} value={map[selected] || 0} onChange={(v) => changeDay(selected, v)} />}
+                {type.input === 'amount' && <CheckinControl goal={goal} value={map[selected] || 0} day={selected} onChange={(v) => changeDay(selected, v)} onAddTo={(d, m) => changeDay(d, (map[d] || 0) + m)} />}
               </div>
               {invalidBox}
               <DayEntry

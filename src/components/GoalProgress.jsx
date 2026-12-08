@@ -1,5 +1,5 @@
 import { addDays, fromKey, startOfWeek, toKey, today } from '../lib/dates'
-import { dayRatio, typeOf } from '../lib/goalTypes'
+import { dayRatio, formatMinutes, typeOf } from '../lib/goalTypes'
 
 export default function GoalProgress({ goal, map, day }) {
   const type = typeOf(goal)
@@ -30,7 +30,7 @@ export default function GoalProgress({ goal, map, day }) {
           <div style={{ width: `${dayRatio(goal, v) * 100}%`, background: goal.color }} />
         </div>
         <span>
-          {v}/{goal.target} {goal.unit || type.defaultUnit}
+          {type.timer ? `${formatMinutes(v)} de ${formatMinutes(goal.target)}` : `${v}/${goal.target} ${goal.unit || type.defaultUnit}`}
         </span>
       </div>
     )

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus, X } from 'lucide-react'
 import { createPost, keepPhoto } from '../lib/api'
 import { shortDate } from '../lib/dates'
-import { typeOf } from '../lib/goalTypes'
+import { formatAmount, typeOf } from '../lib/goalTypes'
 import { isSlipMode } from '../lib/avoid'
 import { fail } from '../lib/notice'
 import Img from './Img'
@@ -67,7 +67,7 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
         )}
         {type.input === 'amount' && (
           <span className="muted small">
-            {value} {goal.unit || type.defaultUnit}
+            {formatAmount(goal, value)}
           </span>
         )}
       </div>

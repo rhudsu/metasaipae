@@ -69,6 +69,11 @@ export default function Profile() {
       <section className="profile-head">
         <div className={`profile-id${profile.cover_url ? ' on-cover' : ''}`}>
           {profile.cover_url && <Img className="profile-cover-img" src={profile.cover_url} alt={`Capa de ${profile.name}`} />}
+          {isMe && (
+            <Link className="profile-gear" to="/configuracoes" aria-label="Configurações" title="Configurações">
+              <Settings size={18} aria-hidden="true" />
+            </Link>
+          )}
           <Avatar profile={profile} size={72} />
           <div className="grow">
             <h1>{profile.name}</h1>
@@ -84,26 +89,12 @@ export default function Profile() {
             )}
           </div>
         </div>
-        <div className="profile-action">
-          {isMe ? (
-            <>
-              <Link className="btn small" to="/perfil/editar">
-                <Pencil size={15} aria-hidden="true" /> Editar perfil
-              </Link>
-              <Link className="btn small icon-only" to="/configuracoes" aria-label="Configurações" title="Configurações">
-                <Settings size={17} aria-hidden="true" />
-              </Link>
-            </>
-          ) : (
-            <FollowButton me={user.id} person={rel} onChange={relChanged} small />
-          )}
-        </div>
         {profile.focus && (
           <p className="profile-focus">
             <Target size={15} aria-hidden="true" /> {profile.focus}
           </p>
         )}
-        {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+        {profile.bio && <p className="profile-bio box">{profile.bio}</p>}
         {(profile.location || safeLink) && (
           <div className="profile-meta">
             {profile.location && (
@@ -118,6 +109,15 @@ export default function Profile() {
             )}
           </div>
         )}
+        <div className="profile-action">
+          {isMe ? (
+            <Link className="btn small" to="/perfil/editar">
+              <Pencil size={15} aria-hidden="true" /> Editar perfil
+            </Link>
+          ) : (
+            <FollowButton me={user.id} person={rel} onChange={relChanged} small />
+          )}
+        </div>
       </section>
 
       {error && <div className="error">{error}</div>}

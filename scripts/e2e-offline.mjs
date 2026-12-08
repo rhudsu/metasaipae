@@ -345,6 +345,36 @@ await step('tema personalizado usa as cores escolhidas e continua ao reabrir', a
   expect((await primary()) !== '#3366cc', 'cor personalizada ficou no tema escuro')
 })
 
+await step('meta por tempo: cronômetro continua em segundo plano e soma ao parar', async () => {
+  await go('#/')
+  const card = () => page.locator('.goal-card', { hasText: 'Estudar inglês' })
+  await card().locator('button', { hasText: 'Iniciar cronômetro' }).click()
+  await card().locator('.timer-clock').waitFor({ timeout: 2000 })
+  expect((await card().locator('button', { hasText: /^\+/ }).count()) === 0, 'meta por tempo tem botão de somar na mão')
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem('metas-timers'))
+    all.g30.start -= 12 * 60000
+    localStorage.setItem('metas-timers', JSON.stringify(all))
+  })
+  await page.reload()
+  await page.waitForSelector('h1')
+  const clock = await card().locator('.timer-clock').innerText()
+  expect(/^12:0\d$/.test(clock), `relógio depois de reabrir: ${clock}`)
+  await go('#/feed')
+  await page.locator('.timer-pill', { hasText: 'Estudar inglês' }).waitFor({ timeout: 2000 })
+  await go('#/')
+  const before = await card().locator('.progress-row span').innerText()
+  await card().locator('button', { hasText: 'Parar' }).click()
+  await page.waitForFunction((b) => {
+    const c = [...document.querySelectorAll('.goal-card')].find((x) => x.textContent.includes('Estudar inglês'))
+    return c && c.querySelector('.progress-row span').textContent !== b
+  }, before, { timeout: 3000 })
+  const after = await card().locator('.progress-row span').innerText()
+  const mins = (t) => { const m = t.match(/^(?:(\d+)h(\d+)?|(\d+) min)/); return m[3] ? +m[3] : +m[1] * 60 + +(m[2] || 0) }
+  expect(mins(after) - mins(before) === 12, `antes ${before}, depois ${after}`)
+  expect((await page.locator('.timer-pill').count()) === 0, 'cronômetro continuou depois de parar')
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()

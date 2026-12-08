@@ -76,13 +76,13 @@ export default function Today() {
     return checkins.find((c) => c.goal_id === goalId && c.day === dayKey)
   }
 
-  async function write(goal, value, note, photo_url) {
+  async function write(goal, value, note, photo_url, day = dayKey) {
     const prev = checkins
-    const rest = checkins.filter((c) => !(c.goal_id === goal.id && c.day === dayKey))
+    const rest = checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
     const keep = value !== 0 || note || photo_url
-    setCheckins(keep ? [...rest, { goal_id: goal.id, day: dayKey, value, note, photo_url }] : rest)
+    setCheckins(keep ? [...rest, { goal_id: goal.id, day, value, note, photo_url }] : rest)
     try {
-      await setCheckin(goal, dayKey, value, note, photo_url)
+      await setCheckin(goal, day, value, note, photo_url)
     } catch (e) {
       setCheckins(prev)
       throw e
@@ -97,6 +97,12 @@ export default function Today() {
     } catch (e) {
       undone(e)
     }
+  }
+
+  function addTime(goal, day, minutes) {
+    if (day === dayKey) return change(goal, (Number(entryOf(goal.id)?.value) || 0) + minutes)
+    const e = checkins.find((c) => c.goal_id === goal.id && c.day === day)
+    write(goal, (Number(e?.value) || 0) + minutes, e?.note || null, e?.photo_url || null, day).catch(undone)
   }
 
   if (!goals) return <Skeleton error={error} />
@@ -224,7 +230,7 @@ export default function Today() {
       {results.map(({ g, map, r, done, rule, entry, ch }) => {
         const value = isSlipMode(g) ? map[dayKey] : map[dayKey] || 0
         const isEditing = editing?.id === g.id
-        const control = rule.ok && <CheckinControl goal={g} value={value} onChange={(v) => change(g, v)} />
+        const control = rule.ok && <CheckinControl goal={g} value={value} day={dayKey} onChange={(v) => change(g, v)} onAddTo={(d, m) => addTime(g, d, m)} />
         return (
           <section className={`card goal-card${done ? ' is-done' : ''}`} key={g.id} style={{ borderLeftColor: g.color }}>
             <div className="goal-head">

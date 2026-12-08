@@ -50,6 +50,20 @@ export const GOAL_TYPES = {
     evolve: (t) => (t < 10 ? t + 1 : Math.ceil((t * 11) / 10)),
     reduce: (t) => Math.max(1, Math.floor(t * 0.8)),
   },
+  time: {
+    label: 'Tempo',
+    description: 'Minutos por dia no cronômetro, ex.: estudar 30 min',
+    input: 'amount',
+    timer: true,
+    targetLabel: 'Minutos por dia',
+    defaultTarget: 30,
+    defaultUnit: 'min',
+    dailyTarget: (g) => g.target,
+    period: 'day',
+    describe: (g) => `${formatMinutes(g.target)} por dia`,
+    evolve: (t) => (t < 10 ? t + 5 : Math.ceil((t * 1.1) / 5) * 5),
+    reduce: (t) => Math.max(5, Math.floor((t * 0.8) / 5) * 5),
+  },
   avoid: {
     label: 'Evitar',
     description: 'Ficar sem algo, ex.: cigarro, doce',
@@ -77,7 +91,7 @@ export const UNITS = [
 
 export function quickAddsOf(goal) {
   const t = typeOf(goal)
-  if (t.input !== 'amount') return []
+  if (t.input !== 'amount' || t.timer) return []
   return UNITS.find((u) => u.unit === (goal.unit || t.defaultUnit))?.adds || t.quickAdds
 }
 
@@ -93,3 +107,16 @@ export function dayRatio(goal, value) {
 export const COLORS = ['#39d353', '#58a6ff', '#f778ba', '#ffa657', '#d2a8ff', '#ff7b72', '#e3b341']
 
 export const COLOR_NAMES = ['Verde', 'Azul', 'Rosa', 'Laranja', 'Lilás', 'Vermelho', 'Amarelo']
+
+export function formatMinutes(min) {
+  const m = Math.round(Number(min) || 0)
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  return m % 60 ? `${h}h${String(m % 60).padStart(2, '0')}` : `${h}h`
+}
+
+export function formatAmount(goal, value) {
+  const t = typeOf(goal)
+  if (t.timer) return formatMinutes(value)
+  return `${value} ${goal.unit || t.defaultUnit || ''}`.trim()
+}

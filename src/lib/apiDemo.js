@@ -4,7 +4,7 @@ import { fillCleanDays } from './avoid'
 import { queueable } from './outbox'
 import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
 
-export const DEMO_KEY = 'metas-demo-v11'
+export const DEMO_KEY = 'metas-demo-v12'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -64,9 +64,10 @@ function seed() {
     g('g19', ME, 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
     g('g20', 'carla', 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
     g('g21', ME, 'Sem doce', 'avoid', 1, '#ff7b72', { track_slips: true, created_at: addDays(today(), -40).toISOString() }),
+    g('g30', ME, 'Estudar inglês', 'time', 30, '#ffa657', { unit: 'min' }),
   ]
   const windows = { g15: [s3, e3], g16: [s3, e3], g17: [s3, e3], g18: [s4, e4], g19: [s4, e4], g20: [s4, e4] }
-  const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6 }
+  const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6, g30: 0.7 }
   const r = rand(42)
   const checkins = []
   for (const goal of goals) {
@@ -77,7 +78,7 @@ function seed() {
       const day = toKey(addDays(today(), -i))
       const w = windows[goal.id]
       if (w && (day < w[0] || day > w[1])) continue
-      const full = goal.type === 'liquid' || goal.type === 'count'
+      const full = goal.type === 'liquid' || goal.type === 'count' || goal.type === 'time'
       const value = full ? Math.round(goal.target * (r() < 0.8 ? 1 + r() * 0.2 : 0.4 + r() * 0.5)) : 1
       const photo_url = goal.require_photo ? photo('🏋️', goal.user_id === 'ana' ? '#ffa657' : goal.user_id === 'beto' ? '#ff7b72' : '#39d353', '#1f2937') : null
       checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value, note: NOTES[goal.id]?.[i] || null, photo_url })

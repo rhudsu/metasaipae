@@ -1214,3 +1214,25 @@ input[type='password']::-ms-reveal { display: none; }
 .custom-color small { font-weight: 400; color: var(--text-muted); font-size: 0.8rem; }
 .custom-color code { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; }
 .custom-presets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+
+.timer { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); flex-wrap: wrap; }
+.timer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch); padding: 0 var(--space-4); border-radius: 999px; border: 2px solid var(--goal, var(--primary)); background: transparent; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.timer-btn.start { flex: 1; }
+.timer-btn.stop { background: var(--goal, var(--primary)); border-color: var(--goal, var(--primary)); color: #0b1220; }
+.timer.running { padding: 6px 6px 6px var(--space-3); border-radius: 999px; background: color-mix(in srgb, var(--goal, var(--primary)) 14%, transparent); }
+.timer-clock { flex: 1; font-family: var(--font-display); font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.timer.running small { flex-basis: 100%; order: 5; }
+.timer-pill { position: fixed; left: 16px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 11; display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 112px); padding: 8px 14px; border-radius: 999px; background: var(--surface); border: 2px solid var(--goal, var(--primary)); color: var(--text); box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); font-size: 0.9rem; }
+.timer-pill b { font-variant-numeric: tabular-nums; }
+.timer-pill-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@keyframes timer-pulse { 50% { opacity: 0.55; } }
+.timer.running .timer-clock, .timer-pill svg { animation: timer-pulse 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .timer.running .timer-clock, .timer-pill svg { animation: none; } }
+
+.profile-id { position: relative; }
+.profile-id:not(.on-cover) { padding-right: 48px; }
+.profile-gear { position: absolute; top: 0; right: 0; z-index: 3; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); opacity: 0.75; }
+.profile-gear:active { background: var(--surface-2); }
+.profile-id.on-cover .profile-gear { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; color: #fff; opacity: 0.85; background: rgb(0 0 0 / 0.28); backdrop-filter: blur(4px); }
+.profile-bio.box { margin-left: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: 12px; background: var(--surface-2); border-left: 3px solid rgb(var(--primary-rgb) / 0.6); }
+.profile-action .btn.small { align-self: flex-start; }

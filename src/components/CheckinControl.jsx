@@ -3,8 +3,9 @@ import { Ban, Check, RotateCcw, Undo2 } from 'lucide-react'
 import { typeOf, quickAddsOf } from '../lib/goalTypes'
 import { isSlipMode } from '../lib/avoid'
 import { useConfirm } from './Confirm'
+import GoalTimer from './GoalTimer'
 
-export default function CheckinControl({ goal, value = 0, onChange, disabled }) {
+export default function CheckinControl({ goal, value = 0, onChange, onAddTo, day, disabled }) {
   const type = typeOf(goal)
   const [custom, setCustom] = useState('')
   const confirm = useConfirm()
@@ -45,6 +46,8 @@ export default function CheckinControl({ goal, value = 0, onChange, disabled }) 
       </button>
     )
   }
+
+  if (type.timer) return <GoalTimer goal={goal} day={day} value={value} disabled={disabled} onAdd={(d, m) => (onAddTo ? onAddTo(d, m) : onChange(value + m))} onReset={() => onChange(0)} />
 
   const unit = goal.unit || type.defaultUnit
   return (

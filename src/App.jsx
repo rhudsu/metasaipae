@@ -18,6 +18,7 @@ import People from './pages/People'
 import InstallApp from './components/InstallApp'
 import SyncStatus from './components/SyncStatus'
 import Toasts from './components/Toasts'
+import TimerPill from './components/TimerPill'
 import Settings from './pages/Settings'
 import ProfileEdit from './pages/ProfileEdit'
 
@@ -49,6 +50,7 @@ export default function App() {
       {DEMO && <div className="demo-bar">Demonstração · dados de exemplo</div>}
       <SyncStatus />
       <Toasts />
+      <TimerPill />
       <main className="page">
         {!DEMO && <InstallApp />}
         <Routes>
