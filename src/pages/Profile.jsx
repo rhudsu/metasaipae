@@ -87,24 +87,25 @@ export default function Profile() {
                 </span>
               </Link>
             )}
+            {!isMe && (
+              <div className="profile-follow">
+                <FollowButton me={user.id} person={rel} onChange={relChanged} small />
+              </div>
+            )}
           </div>
         </div>
       </section>
 
+      {(isMe || profile.bio || profile.focus || profile.location || safeLink) && (
       <section className="card profile-about">
-        <div className="about-head">
-          <h2 className="card-title">Sobre</h2>
-          {isMe ? (
-            <Link className="btn small" to="/perfil/editar">
-              <Pencil size={15} aria-hidden="true" /> Editar perfil
-            </Link>
-          ) : (
-            <FollowButton me={user.id} person={rel} onChange={relChanged} small />
-          )}
-        </div>
+        {isMe && (
+          <Link className="about-edit" to="/perfil/editar" aria-label="Editar perfil" title="Editar perfil">
+            <Pencil size={16} aria-hidden="true" />
+          </Link>
+        )}
         {profile.bio && <p className="profile-bio">{profile.bio}</p>}
         {!profile.bio && !profile.focus && !profile.location && !safeLink && (
-          <p className="muted small">{isMe ? 'Conte um pouco sobre você, sua meta principal e onde mora.' : 'Ainda sem descrição.'}</p>
+          <p className="muted small">Conte um pouco sobre você, sua meta principal e onde mora.</p>
         )}
         {(profile.focus || profile.location || safeLink) && (
           <ul className="about-list">
@@ -131,6 +132,7 @@ export default function Profile() {
           </ul>
         )}
       </section>
+      )}
 
       {error && <div className="error">{error}</div>}
       {isMe && <InstallApp variant="inline" />}

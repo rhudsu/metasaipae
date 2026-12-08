@@ -1238,8 +1238,6 @@ input[type='password']::-ms-reveal { display: none; }
 .profile-action .btn.small { align-self: flex-start; }
 .profile-head { margin-bottom: var(--space-3); }
 .profile-about { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
-.about-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.about-head .card-title { margin: 0; font-size: 1.1rem; }
 .profile-about .profile-bio { margin: 0; white-space: pre-line; line-height: 1.45; }
 .about-list { list-style: none; margin: 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-2); }
 .about-list li { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--text-muted); font-size: 0.92rem; min-width: 0; }
@@ -1247,3 +1245,8 @@ input[type='password']::-ms-reveal { display: none; }
 .about-list li.focus span { color: var(--text); font-weight: 600; }
 .about-list a { color: var(--primary-text); text-decoration: none; overflow-wrap: anywhere; }
 .profile-about p + .about-list { margin-top: 0; }
+.profile-about { position: relative; }
+.profile-about > :not(.about-edit):first-of-type { padding-right: 36px; }
+.about-edit { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); }
+.about-edit:active { background: var(--surface-2); }
+.profile-follow { margin-top: var(--space-2); display: flex; }

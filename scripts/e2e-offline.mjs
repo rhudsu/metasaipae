@@ -113,7 +113,7 @@ await step('seguir pessoa sem internet mostra aviso discreto', async () => {
 
 await step('editar perfil sem internet mostra aviso discreto', async () => {
   await go('#/perfil/me')
-  await page.click('text=Editar perfil')
+  await page.click('[aria-label="Editar perfil"]')
   await page.locator('label:has-text("Nome") input').fill('Nome offline')
   await page.click('button:has-text("Salvar")')
   await toast('Sem internet. Tente de novo')
@@ -292,9 +292,9 @@ await step('botões mudam na hora mesmo com o banco lento', async () => {
   await fast('regra do grupo', () => page.click('button:has-text("Só hoje")'), () => [...document.querySelectorAll('button[aria-pressed="true"]')].some((b) => b.textContent.includes('Só hoje')))
   await fast('ranking do grupo', () => page.locator('.switch', { hasText: 'Ranking com metas pessoais' }).locator('input').click(), () => [...document.querySelectorAll('.switch')].some((l) => l.textContent.includes('Ranking com metas pessoais') && !l.querySelector('input').checked))
   await page.evaluate(() => (location.hash = '#/perfil/carla'))
-  await page.locator('.about-head button').waitFor({ timeout: 8000 })
-  const before = await page.locator('.about-head button').innerText()
-  await fast('seguir', () => page.click('.about-head button'), (b) => document.querySelector('.about-head button')?.innerText !== b, before)
+  await page.locator('.profile-follow button').waitFor({ timeout: 8000 })
+  const before = await page.locator('.profile-follow button').innerText()
+  await fast('seguir', () => page.click('.profile-follow button'), (b) => document.querySelector('.profile-follow button')?.innerText !== b, before)
   await page.evaluate(() => (globalThis.__demoLatency = 60))
   await page.waitForTimeout(2500)
 })
