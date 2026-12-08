@@ -5,7 +5,7 @@ import { fillCleanDays } from './avoid'
 import { isNetworkError, readCache, writeCache } from './cache'
 import { deleteBlob, getBlob, isLocal, keepLocal, localKey } from './blobs'
 import { queueable } from './outbox'
-import { overlayCheckins, overlaySteps } from './pending'
+import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
 
 function check({ data, error }) {
   if (error) {
@@ -32,7 +32,7 @@ export async function updateProfile(id, fields) {
 }
 
 export async function getGoals(userId) {
-  return check(
+  const rows = check(
     await supabase
       .from('goals')
       .select('*, group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))')
@@ -40,25 +40,38 @@ export async function getGoals(userId) {
       .eq('archived', false)
       .order('created_at')
   )
+  return overlayGoals(rows, userId)
 }
 
 export async function getGoal(id) {
-  return check(
-    await supabase.from('goals').select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))').eq('id', id).single()
-  )
+  const { data, error } = await supabase
+    .from('goals')
+    .select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))')
+    .eq('id', id)
+    .maybeSingle()
+  check({ error })
+  const row = overlayGoals(data ? [data] : [], null, true).find((g) => g.id === id)
+  if (!row) throw new Error('Meta não encontrada.')
+  return row
 }
+
+const queuedSaveGoal = queueable('saveGoal', async (goal, isNew) => {
+  const { id, profiles, group_goals, pending, ...fields } = goal
+  if (!isNew) return check(await supabase.from('goals').update(fields).eq('id', id).select().single())
+  const res = await supabase.from('goals').insert({ id, ...fields }).select().single()
+  if (res.error?.code === '23505') return check(await supabase.from('goals').select('*').eq('id', id).single())
+  return check(res)
+})
 
 export async function saveGoal(goal) {
-  if (goal.id) {
-    const { id, profiles, group_goals, ...fields } = goal
-    return check(await supabase.from('goals').update(fields).eq('id', id).select().single())
-  }
-  return check(await supabase.from('goals').insert(goal).select().single())
+  const isNew = !goal.id
+  const row = isNew ? { ...goal, id: crypto.randomUUID() } : goal
+  return (await queuedSaveGoal(row, isNew)) || pendingGoal(row)
 }
 
-export async function deleteGoal(id) {
-  return check(await supabase.from('goals').delete().eq('id', id))
-}
+export const deleteGoal = queueable('deleteGoal', async (id) => {
+  check(await supabase.from('goals').delete().eq('id', id))
+})
 
 export async function getCheckins({ userId, goalId, days = 371 }) {
   const from = toKey(addDays(today(), -days))
@@ -251,11 +264,12 @@ const ignoreDuplicate = ({ error }) => {
 const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
   const image_url = await sendPhoto(userId, imageUrl)
   ignoreDuplicate(await supabase.from('posts').insert({ id, user_id: userId, goal_id: goalId, text, image_url }))
+  return true
 })
 
 export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
   const img = file ? await keepPhoto(file) : imageUrl
-  await queuedCreatePost({ id: crypto.randomUUID(), userId, goalId: goalId || null, text, imageUrl: img })
+  return (await queuedCreatePost({ id: crypto.randomUUID(), userId, goalId: goalId || null, text, imageUrl: img })) !== null
 }
 
 const queuedAddComment = queueable('addComment', async (id, postId, userId, text) =>
@@ -432,13 +446,13 @@ export async function getReminder(goalId) {
   return check(await supabase.from('goal_reminders').select('*').eq('goal_id', goalId).maybeSingle())
 }
 
-export async function saveReminder(rem) {
-  return check(await supabase.from('goal_reminders').upsert({ every_min: 60, ...rem, last_sent_at: null }))
-}
+export const saveReminder = queueable('saveReminder', async (rem) => {
+  check(await supabase.from('goal_reminders').upsert({ every_min: 60, ...rem, last_sent_at: null }))
+})
 
-export async function deleteReminder(goalId) {
-  return check(await supabase.from('goal_reminders').delete().eq('goal_id', goalId))
-}
+export const deleteReminder = queueable('deleteReminder', async (goalId) => {
+  check(await supabase.from('goal_reminders').delete().eq('goal_id', goalId))
+})
 
 let taggable = null
 export function getTaggable(userId) {

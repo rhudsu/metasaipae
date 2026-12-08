@@ -78,7 +78,8 @@ export default function Feed() {
     e.target.reset()
     setComposing(false)
     try {
-      await createPost({ userId: user.id, goalId: draft.goalId, text: body, file: draft.file })
+      const sent = await createPost({ userId: user.id, goalId: draft.goalId, text: body, file: draft.file })
+      if (!sent) return setPosts((list) => (list || []).filter((p) => p.id !== temp.id))
       await load().catch(() => {})
       setPosts((list) => (list || []).filter((p) => p.id !== temp.id))
     } catch (err) {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
+import { useOutbox } from '../lib/useOutbox'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
@@ -45,13 +46,16 @@ export default function Today() {
   const navigate = useNavigate()
   const todayKey = toKey(today())
 
+  const load = () =>
+    Promise.all([getGoals(user.id), getCheckins({ userId: user.id })]).then(([g, c]) => {
+      setGoals(g)
+      setCheckins(c)
+    })
+
+  useOutbox(() => load().catch(() => {}))
+
   useEffect(() => {
-    Promise.all([getGoals(user.id), getCheckins({ userId: user.id })])
-      .then(([g, c]) => {
-        setGoals(g)
-        setCheckins(c)
-      })
-      .catch(quiet(setError, !!goals))
+    load().catch(quiet(setError, !!goals))
     getProjects(user.id).then(setProjects).catch(() => {})
   }, [user.id])
 

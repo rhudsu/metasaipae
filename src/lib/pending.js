@@ -56,3 +56,25 @@ export function overlayFeed(posts, me) {
   }
   return out
 }
+
+export function pendingGoal(goal, at = Date.now()) {
+  const { profiles, ...fields } = goal
+  return { archived: false, created_at: new Date(at).toISOString(), group_goals: null, ...fields, pending: true }
+}
+
+export function overlayGoals(rows, userId, keepArchived = false) {
+  const ops = pendingOps().filter((op) => op.name === 'saveGoal' || op.name === 'deleteGoal')
+  if (!ops.length || !rows) return rows
+  let out = rows
+  for (const { name, args, at } of ops) {
+    if (name === 'deleteGoal') {
+      out = out.filter((g) => g.id !== args[0])
+      continue
+    }
+    const [goal, isNew] = args
+    const { profiles, group_goals, ...fields } = goal
+    if (out.some((g) => g.id === goal.id)) out = out.map((g) => (g.id === goal.id ? { ...g, ...fields } : g))
+    else if (isNew && (!userId || goal.user_id === userId)) out = [...out, pendingGoal(goal, at)]
+  }
+  return keepArchived ? out : out.filter((g) => !g.archived)
+}

@@ -11,6 +11,7 @@ import { COLOR_NAMES, COLORS, GOAL_TYPES, UNITS } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
 import { fail } from '../lib/notice'
 import { usePrefs } from '../lib/prefs'
+import { readCache, writeCache } from '../lib/cache'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
 const DURATIONS = [3, 7, 14, 21, 30]
@@ -26,6 +27,23 @@ const STARTS = () => [
   { key: toKey(addDays(startOfWeek(today()), 7)), label: 'Segunda' },
 ].filter((o, i, all) => all.findIndex((x) => x.key === o.key) === i)
 
+function stripGoal(g) {
+  if (!g) return null
+  const { profiles, pending, ...rest } = g
+  return rest
+}
+
+function cachedGoal(userId, id) {
+  return readCache(`goal:${id}`) || (readCache(`today-goals:${userId}`) || []).find((g) => g.id === id) || null
+}
+
+function keepGoal(userId, saved) {
+  const goal = { ...readCache(`goal:${saved.id}`), ...saved }
+  writeCache(`goal:${saved.id}`, goal)
+  const list = readCache(`today-goals:${userId}`)
+  if (list) writeCache(`today-goals:${userId}`, list.some((g) => g.id === saved.id) ? list.map((g) => (g.id === saved.id ? { ...g, ...saved } : g)) : [...list, goal])
+}
+
 export default function GoalForm() {
   const { id, groupId } = useParams()
   const [groupName, setGroupName] = useState('')
@@ -33,7 +51,7 @@ export default function GoalForm() {
   const navigate = useNavigate()
   const confirm = useConfirm()
   const prefs = usePrefs()
-  const [goal, setGoal] = useState(id ? null : { ...EMPTY, is_hidden: prefs.hide_new })
+  const [goal, setGoal] = useState(() => (id ? stripGoal(cachedGoal(user.id, id)) : { ...EMPTY, is_hidden: prefs.hide_new }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [params] = useSearchParams()
@@ -51,8 +69,8 @@ export default function GoalForm() {
   useEffect(() => {
     if (id)
       getGoal(id)
-        .then(({ profiles, ...g }) => setGoal(g))
-        .catch((e) => setError(e.message))
+        .then((g) => setGoal(stripGoal(g)))
+        .catch((e) => !(e.network && cachedGoal(user.id, id)) && setError(e.message))
     if (id)
       getReminder(id)
         .then((r) => r && setRem({ on: true, at: r.at.slice(0, 5), repeat: !!r.until, until: (r.until || '22:00').slice(0, 5), saved: true }))
@@ -112,6 +130,7 @@ export default function GoalForm() {
         target: Number(goal.target) || 1,
         unit: goal.unit || null,
       })
+      keepGoal(user.id, saved)
       await storeReminder(saved.id)
       navigate(`/meta/${saved.id}`, { replace: true })
     } catch (err) {
@@ -122,7 +141,8 @@ export default function GoalForm() {
 
   async function remove() {
     if (!(await confirm({ title: 'Apagar esta meta?', message: 'Todo o histórico de dias, comentários e fotos dela some junto. Não dá para desfazer.', confirmLabel: 'Apagar meta', danger: true }))) return
-    await deleteGoal(id)
+    deleteGoal(id).catch(fail)
+    writeCache(`today-goals:${user.id}`, (readCache(`today-goals:${user.id}`) || []).filter((g) => g.id !== id))
     navigate('/', { replace: true })
   }
 

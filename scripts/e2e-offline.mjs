@@ -71,6 +71,8 @@ await step('post com foto sem internet fica salvo e aparece no feed', async () =
   const first = page.locator('.post').first()
   await first.locator('text=Aguardando internet').waitFor({ timeout: 3000 })
   expect((await first.innerText()).includes('Treino feito sem sinal'), 'texto do post não aparece')
+  await page.waitForTimeout(300)
+  expect((await page.locator('.post', { hasText: 'Treino feito sem sinal' }).count()) === 1, 'post aparece duplicado')
   await page.waitForFunction(() => document.querySelector('.post .post-img')?.classList.contains('img-ok'), null, { timeout: 3000 })
 })
 
@@ -131,6 +133,31 @@ await step('registrar meta com foto sem internet fica salvo', async () => {
   await noErrorBox()
 })
 
+await step('meta nova sem internet aparece na hora e dá para marcar', async () => {
+  await go('#/meta/nova')
+  await page.locator('label:has-text("Nome") input').fill('Ler offline')
+  await page.click('button.primary.big')
+  await page.waitForFunction(() => /#\/meta\/[^/]+$/.test(location.hash) && document.querySelector('h1')?.textContent.includes('Ler offline'), null, { timeout: 3000 })
+  await noErrorBox()
+  await go('#/')
+  const card = page.locator('.goal-card', { hasText: 'Ler offline' })
+  await card.waitFor({ timeout: 3000 })
+  await card.locator('.check-btn').click()
+  await card.locator('.check-btn.done').waitFor({ timeout: 2000 })
+  await noErrorBox()
+})
+
+await step('editar meta sem internet muda na hora', async () => {
+  const id = await page.evaluate(() => JSON.parse(localStorage.getItem('mc1:today-goals:me')).find((g) => g.title === 'Meditar').id)
+  await go(`#/meta/${id}/editar`)
+  await page.locator('label:has-text("Nome") input').fill('Meditar 10 min')
+  await page.click('button.primary.big')
+  await page.waitForFunction(() => document.querySelector('h1')?.textContent.includes('Meditar 10 min'), null, { timeout: 3000 })
+  await go('#/')
+  await page.locator('.goal-card', { hasText: 'Meditar 10 min' }).waitFor({ timeout: 3000 })
+  await noErrorBox()
+})
+
 await step('barra mostra quantos registros esperam a internet', async () => {
   const text = await page.locator('.sync-bar').innerText()
   expect(/\d+ registros? para sincronizar/.test(text), `barra: ${text}`)
@@ -154,6 +181,14 @@ await step('ao voltar a internet tudo é enviado', async () => {
   }, KEY)
   expect(posts.comments === 1, `comentários enviados: ${posts.comments}`)
   expect(posts.checkin, 'registro com foto não chegou')
+  const goals = await page.evaluate((key) => {
+    const db = JSON.parse(localStorage.getItem(key))
+    const g = db.goals.find((x) => x.title === 'Ler offline')
+    return { created: !!g, marked: !!g && db.checkins.some((c) => c.goal_id === g.id && c.value > 0), edited: db.goals.some((x) => x.title === 'Meditar 10 min') }
+  }, KEY)
+  expect(goals.created, 'meta criada sem internet não chegou')
+  expect(goals.marked, 'marcação da meta nova não chegou')
+  expect(goals.edited, 'edição da meta não chegou')
 })
 
 await step('tema escolhido continua depois de reabrir o app', async () => {
@@ -268,7 +303,7 @@ await step('se não salvar, a tela volta como estava e avisa', async () => {
   await go('#/grupo/grp1')
   await ctx.setOffline(true)
   await page.click('button:has-text("Qualquer dia")')
-  await toast('Voltou como estava')
+  await toast('Sem internet. Tente de novo')
   const on = await page.locator('button[aria-pressed="true"]', { hasText: 'Só hoje' }).count()
   await ctx.setOffline(false)
   expect(on === 1, 'a regra não voltou para a anterior')

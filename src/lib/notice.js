@@ -35,7 +35,7 @@ if (typeof window !== 'undefined')
 
 export function undone(e) {
   const offline = isNetworkError(e)
-  notify(offline ? 'Sem internet. Voltou como estava.' : `Não deu para salvar (${e?.message || e}). Voltou como estava.`, offline ? 'offline' : 'error')
+  notify(offline ? OFFLINE_SEND : `Não deu para salvar: ${e?.message || e}`, offline ? 'offline' : 'error')
 }
 
 export async function optimistic(set, before, after, run) {

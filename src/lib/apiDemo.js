@@ -2,7 +2,7 @@ import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
 import { queueable } from './outbox'
-import { overlayCheckins, overlaySteps } from './pending'
+import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
 
 export const DEMO_KEY = 'metas-demo-v11'
 const KEY = DEMO_KEY
@@ -206,39 +206,40 @@ function withGroup(g) {
 }
 
 export const getGoals = (userId) =>
-  wait(db.goals.filter((g) => g.user_id === userId && !g.archived && visible(g)).map(withGroup))
+  wait(overlayGoals(db.goals.filter((g) => g.user_id === userId && !g.archived && visible(g)).map(withGroup), userId))
 
 export async function getGoal(id) {
   const g = db.goals.find((x) => x.id === id)
-  if (!visible(g)) throw new Error('Meta não encontrada')
-  const p = prof(g.user_id)
-  return wait({ ...withGroup(g), profiles: { name: p.name, avatar_url: p.avatar_url } })
+  const row = overlayGoals(visible(g) ? [{ ...withGroup(g), profiles: { name: prof(g.user_id).name, avatar_url: prof(g.user_id).avatar_url } }] : [], null, true).find((x) => x.id === id)
+  if (!row) return offline() ? Promise.reject(netFail()) : Promise.reject(new Error('Meta não encontrada.'))
+  return wait(row)
 }
 
-export async function saveGoal(goal) {
+const queuedSaveGoal = queueable('saveGoal', async (goal, isNew) => {
   if (offline()) throw netFail()
   await pause()
-  if (goal.id) {
-    const g = db.goals.find((x) => x.id === goal.id)
-    const { profiles, group_goals, ...fields } = goal
-    Object.assign(g, fields)
-    save()
-    return wait(g)
-  }
-  const g = { archived: false, ...goal, id: uid(), created_at: new Date().toISOString() }
-  db.goals.push(g)
+  const { profiles, group_goals, pending, ...fields } = goal
+  const found = db.goals.find((x) => x.id === goal.id)
+  if (found) Object.assign(found, isNew ? {} : fields)
+  else if (isNew) db.goals.push({ archived: false, created_at: new Date().toISOString(), ...fields })
   save()
-  return wait(g)
+  return { ...db.goals.find((x) => x.id === goal.id) }
+})
+
+export async function saveGoal(goal) {
+  const isNew = !goal.id
+  const row = isNew ? { ...goal, id: uid() } : goal
+  return (await queuedSaveGoal(row, isNew)) || pendingGoal(row)
 }
 
-export async function deleteGoal(id) {
+export const deleteGoal = queueable('deleteGoal', async (id) => {
   if (offline()) throw netFail()
   await pause()
   db.goals = db.goals.filter((g) => g.id !== id)
   db.checkins = db.checkins.filter((c) => c.goal_id !== id)
   db.reminders = (db.reminders || []).filter((r) => r.goal_id !== id)
   save()
-}
+})
 
 export function getCheckins({ userId, goalId, days = 371 }) {
   const from = toKey(addDays(today(), -days))
@@ -438,14 +439,15 @@ export const keepPhoto = (file) => toDataUrl(file)
 const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
   if (offline()) throw netFail()
   await pause()
-  if (db.posts.some((p) => p.id === id)) return
+  if (db.posts.some((p) => p.id === id)) return true
   db.posts.push({ id, user_id: userId, goal_id: goalId || null, text, image_url: imageUrl, created_at: new Date().toISOString() })
   save()
+  return true
 })
 
 export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
   const img = file ? await toDataUrl(file) : imageUrl
-  await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl: img })
+  return (await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl: img })) !== null
 }
 
 const queuedAddComment = queueable('addComment', async (id, postId, userId, text) => {
@@ -655,19 +657,19 @@ export const getFollowCounts = (u) =>
 
 export const getReminder = (goalId) => wait((db.reminders || []).find((r) => r.goal_id === goalId) || null)
 
-export async function saveReminder(rem) {
+export const saveReminder = queueable('saveReminder', async (rem) => {
   if (offline()) throw netFail()
   await pause()
   db.reminders = [...(db.reminders || []).filter((r) => r.goal_id !== rem.goal_id), { every_min: 60, ...rem, last_sent_at: null }]
   save()
-}
+})
 
-export async function deleteReminder(goalId) {
+export const deleteReminder = queueable('deleteReminder', async (goalId) => {
   if (offline()) throw netFail()
   await pause()
   db.reminders = (db.reminders || []).filter((r) => r.goal_id !== goalId)
   save()
-}
+})
 
 export const getTaggable = (userId) =>
   wait(db.profiles.filter((p) => p.id !== userId && (canSee(p.id) || follows(userId, p.id) || follows(p.id, userId))).map(({ id, name, avatar_url }) => ({ id, name, avatar_url })))

@@ -11,6 +11,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (DEMO) return setSession({ user: { id: 'me' } })
+    const stored = storedSession()
+    if (stored) setSession(stored)
     supabase.auth
       .getSession()
       .then(({ data, error }) => setSession(data.session ?? (error || navigator.onLine === false ? storedSession() : null)))

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
+import { useOutbox } from '../lib/useOutbox'
 import { Link, useParams } from 'react-router-dom'
 import { Bar, BarChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../auth'
@@ -46,14 +47,17 @@ export default function GoalDetail() {
   const confirm = useConfirm()
   const [error, setError] = useState('')
 
+  const load = () =>
+    Promise.all([getGoal(id), getCheckins({ goalId: id }), getGoalChanges(id)]).then(([g, c, ch]) => {
+      setGoal(g)
+      setCheckins(c)
+      setChanges(ch)
+    })
+
+  useOutbox(() => load().catch(() => {}))
+
   useEffect(() => {
-    Promise.all([getGoal(id), getCheckins({ goalId: id }), getGoalChanges(id)])
-      .then(([g, c, ch]) => {
-        setGoal(g)
-        setCheckins(c)
-        setChanges(ch)
-      })
-      .catch(quiet(setError, !!goal))
+    load().catch(quiet(setError, !!goal))
   }, [id])
 
   useEffect(() => {
