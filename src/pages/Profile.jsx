@@ -89,27 +89,11 @@ export default function Profile() {
             )}
           </div>
         </div>
-        {profile.focus && (
-          <p className="profile-focus">
-            <Target size={15} aria-hidden="true" /> {profile.focus}
-          </p>
-        )}
-        {profile.bio && <p className="profile-bio box">{profile.bio}</p>}
-        {(profile.location || safeLink) && (
-          <div className="profile-meta">
-            {profile.location && (
-              <span>
-                <MapPin size={14} aria-hidden="true" /> {profile.location}
-              </span>
-            )}
-            {safeLink && (
-              <a href={safeLink} target="_blank" rel="noopener noreferrer nofollow">
-                <Link2 size={14} aria-hidden="true" /> {safeLink.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
-              </a>
-            )}
-          </div>
-        )}
-        <div className="profile-action">
+      </section>
+
+      <section className="card profile-about">
+        <div className="about-head">
+          <h2 className="card-title">Sobre</h2>
           {isMe ? (
             <Link className="btn small" to="/perfil/editar">
               <Pencil size={15} aria-hidden="true" /> Editar perfil
@@ -118,6 +102,34 @@ export default function Profile() {
             <FollowButton me={user.id} person={rel} onChange={relChanged} small />
           )}
         </div>
+        {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+        {!profile.bio && !profile.focus && !profile.location && !safeLink && (
+          <p className="muted small">{isMe ? 'Conte um pouco sobre você, sua meta principal e onde mora.' : 'Ainda sem descrição.'}</p>
+        )}
+        {(profile.focus || profile.location || safeLink) && (
+          <ul className="about-list">
+            {profile.focus && (
+              <li className="focus">
+                <Target size={16} aria-hidden="true" />
+                <span>{profile.focus}</span>
+              </li>
+            )}
+            {profile.location && (
+              <li>
+                <MapPin size={16} aria-hidden="true" />
+                <span>{profile.location}</span>
+              </li>
+            )}
+            {safeLink && (
+              <li>
+                <Link2 size={16} aria-hidden="true" />
+                <a href={safeLink} target="_blank" rel="noopener noreferrer nofollow">
+                  {safeLink.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
+                </a>
+              </li>
+            )}
+          </ul>
+        )}
       </section>
 
       {error && <div className="error">{error}</div>}
