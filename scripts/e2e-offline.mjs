@@ -327,6 +327,24 @@ await step('grupo mostra o nome sobre a capa, sem seta e sem convidar no topo', 
   expect((await hero.locator('[aria-label="Convidar amigos"]').count()) === 0, 'botão de convidar ainda no topo')
 })
 
+await step('tema personalizado usa as cores escolhidas e continua ao reabrir', async () => {
+  await go('#/configuracoes')
+  await page.click('button.theme-opt:has-text("Personalizado")')
+  const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim().toLowerCase())
+  expect((await primary()) === '#71d18f', `cor dos itens selecionados: ${await primary()}`)
+  await page.locator('.custom-color input[aria-label="Itens selecionados"]').evaluate((el) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    set.call(el, '#3366cc')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await page.reload()
+  await page.waitForSelector('h1')
+  expect((await primary()) === '#3366cc', `depois de reabrir: ${await primary()}`)
+  await go('#/configuracoes')
+  await page.click('button.theme-opt:has-text("Escuro")')
+  expect((await primary()) !== '#3366cc', 'cor personalizada ficou no tema escuro')
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()

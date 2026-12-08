@@ -1,7 +1,10 @@
+import { CUSTOM_DEFAULT, customVars } from './palette'
+
 export const THEMES = [
   { key: 'dark', label: 'Escuro', bg: '#111722', fg: '#f97316' },
   { key: 'light', label: 'Claro', bg: '#f4f6fa', fg: '#ea580c' },
   { key: 'alice', label: 'Alice Blue', bg: '#f0f8ff', fg: '#3f75a6' },
+  { key: 'custom', label: 'Personalizado', bg: 'linear-gradient(135deg, #b3a6ed 50%, #cdc8e8 50%)', fg: '#71d18f' },
   { key: 'system', label: 'Sistema', bg: 'linear-gradient(135deg, #111722 50%, #f4f6fa 50%)', fg: '#f97316' },
 ]
 
@@ -24,12 +27,30 @@ export function resolvedTheme(theme = getTheme()) {
   return theme === 'system' ? (media?.matches ? 'light' : 'dark') : theme
 }
 
+export function getCustomColors() {
+  try {
+    return { ...CUSTOM_DEFAULT, ...JSON.parse(localStorage.getItem('metas-custom-colors') || '{}') }
+  } catch {
+    return { ...CUSTOM_DEFAULT }
+  }
+}
+
+export function setCustomColors(colors) {
+  localStorage.setItem('metas-custom-colors', JSON.stringify(colors))
+  applyTheme()
+}
+
 export function applyTheme() {
   const t = resolvedTheme()
+  const custom = t === 'custom'
   const root = document.documentElement
-  root.dataset.theme = t
-  root.dataset.accent = t === 'alice' ? 'orange' : getAccent()
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BG[t])
+  root.dataset.theme = custom ? 'alice' : t
+  root.dataset.accent = custom || t === 'alice' ? 'orange' : getAccent()
+  const vars = custom ? customVars(getCustomColors()) : {}
+  for (const k of Object.keys(customVars({}))) root.style.removeProperty(k)
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v)
+  if (custom) localStorage.setItem('metas-custom-vars', JSON.stringify(vars))
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', custom ? vars['--tabbar-bg'] : BG[t])
 }
 
 export function setTheme(t) {

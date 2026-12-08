@@ -17,8 +17,13 @@
       try {
         var t = localStorage.getItem('metas-theme') || 'dark'
         if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-        document.documentElement.dataset.theme = t
-        document.documentElement.dataset.accent = t === 'alice' ? 'orange' : localStorage.getItem('metas-accent') || 'orange'
+        var r = document.documentElement
+        if (t === 'custom') {
+          var v = JSON.parse(localStorage.getItem('metas-custom-vars') || '{}')
+          for (var k in v) r.style.setProperty(k, v[k])
+        }
+        r.dataset.theme = t === 'custom' ? 'alice' : t
+        r.dataset.accent = t === 'alice' || t === 'custom' ? 'orange' : localStorage.getItem('metas-accent') || 'orange'
       } catch (e) {}
     </script>
   </head>

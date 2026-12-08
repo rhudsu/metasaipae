@@ -6,7 +6,8 @@ import { updateProfile } from '../lib/api'
 import { fail, notify, undone } from '../lib/notice'
 import { prefsOf } from '../lib/prefs'
 import { enablePush, pushState, testPush } from '../lib/push'
-import { ACCENTS, THEMES, getAccent, getTheme, getTodayRight, resolvedTheme, setAccent, setTheme, setTodayRight } from '../lib/theme'
+import { ACCENTS, THEMES, getAccent, getCustomColors, getTheme, getTodayRight, resolvedTheme, setAccent, setCustomColors, setTheme, setTodayRight } from '../lib/theme'
+import { CUSTOM_DEFAULT, CUSTOM_SLOTS } from '../lib/palette'
 import { MAX_LIMIT, enforceLimit, formatBytes, freeSpace, getLimit, measure, minLimit, setLimit } from '../lib/storage'
 
 const MB = 1024 * 1024
@@ -47,6 +48,11 @@ export default function Settings() {
   const [limit, setLim] = useState(getLimit())
   const [theme, setT] = useState(getTheme())
   const [todayRight, setTR] = useState(getTodayRight)
+  const [colors, setColors] = useState(getCustomColors)
+  const pickColor = (next) => {
+    setColors(next)
+    setCustomColors(next)
+  }
   const [accent, setA] = useState(getAccent())
   const [push, setPush] = useState(pushState)
 
@@ -134,7 +140,24 @@ export default function Settings() {
             </button>
           ))}
         </div>
-        {resolvedTheme(theme) !== 'alice' && (
+        {theme === 'custom' && (
+          <div className="custom-colors">
+            {CUSTOM_SLOTS.map((c) => (
+              <label key={c.key} className="custom-color">
+                <input type="color" value={colors[c.key]} onChange={(e) => pickColor({ ...colors, [c.key]: e.target.value })} aria-label={c.label} />
+                <span>
+                  {c.label}
+                  <small>{c.hint}</small>
+                </span>
+                <code>{colors[c.key]}</code>
+              </label>
+            ))}
+            <button type="button" className="btn small" onClick={() => pickColor({ ...CUSTOM_DEFAULT })}>
+              Voltar às cores sugeridas
+            </button>
+          </div>
+        )}
+        {!['alice', 'custom'].includes(resolvedTheme(theme)) && (
           <>
             <span className="muted small">Cor principal</span>
             <div className="accent-row" role="radiogroup" aria-label="Cor principal">
