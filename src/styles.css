@@ -1213,3 +1213,4 @@ input[type='password']::-ms-reveal { display: none; }
 .custom-color span { display: flex; flex-direction: column; flex: 1; min-width: 0; font-weight: 600; }
 .custom-color small { font-weight: 400; color: var(--text-muted); font-size: 0.8rem; }
 .custom-color code { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; }
+.custom-presets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }

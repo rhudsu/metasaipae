@@ -6,6 +6,7 @@ export const CUSTOM_SLOTS = [
 ]
 
 export const CUSTOM_DEFAULT = { nav: '#b3a6ed', selected: '#71d18f', done: '#00ff50', notice: '#cdc8e8' }
+export const ALICE_COLORS = { nav: '#f0f8ff', selected: '#3f75a6', done: '#16a34a', notice: '#0b2540' }
 
 const DARK = '#0b2540'
 const WHITE = '#ffffff'
@@ -43,22 +44,35 @@ export function darkEnough(color, bg, min = 4.5) {
   return c
 }
 
+export function tint(color, target) {
+  const toward = luminance(color) < target ? WHITE : DARK
+  let lo = 0, hi = 1
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2
+    if ((luminance(mix(color, toward, mid)) < target) === (toward === WHITE)) hi = mid
+    else lo = mid
+  }
+  return mix(color, toward, (lo + hi) / 2)
+}
+
+const L = (hex) => luminance(hex)
+
 export const textOn = (bg) => (contrast(DARK, bg) >= contrast(WHITE, bg) ? DARK : WHITE)
 
 export function customVars(colors) {
   const c = { ...CUSTOM_DEFAULT, ...colors }
   for (const k of Object.keys(CUSTOM_DEFAULT)) if (!isHex(c[k])) c[k] = CUSTOM_DEFAULT[k]
-  const bg = mix(c.nav, WHITE, 0.1)
+  const bg = tint(c.nav, L('#f0f8ff'))
   const surface = WHITE
   const rgbOf = (h) => rgb(h).join(' ')
   return {
     '--bg': bg,
     '--surface': surface,
-    '--surface-2': mix(c.nav, WHITE, 0.2),
-    '--border': mix(c.nav, WHITE, 0.45),
-    '--heat-empty': mix(c.nav, WHITE, 0.22),
-    '--muted-bar': mix(c.nav, WHITE, 0.22),
-    '--shimmer': mix(c.nav, WHITE, 0.05),
+    '--surface-2': tint(c.nav, L('#e2effb')),
+    '--border': tint(c.nav, L('#c3d7eb')),
+    '--heat-empty': tint(c.nav, L('#d9e7f4')),
+    '--muted-bar': tint(c.nav, L('#d9e7f4')),
+    '--shimmer': tint(c.nav, L('#f7fbff')),
     '--tabbar-bg': c.nav,
     '--tabbar-text': darkEnough(mix(textOn(c.nav), c.nav, 0.75), c.nav, 4.5),
     '--tabbar-active': darkEnough(c.selected, c.nav, 3),

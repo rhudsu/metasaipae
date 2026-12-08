@@ -7,7 +7,7 @@ import { fail, notify, undone } from '../lib/notice'
 import { prefsOf } from '../lib/prefs'
 import { enablePush, pushState, testPush } from '../lib/push'
 import { ACCENTS, THEMES, getAccent, getCustomColors, getTheme, getTodayRight, resolvedTheme, setAccent, setCustomColors, setTheme, setTodayRight } from '../lib/theme'
-import { CUSTOM_DEFAULT, CUSTOM_SLOTS } from '../lib/palette'
+import { ALICE_COLORS, CUSTOM_DEFAULT, CUSTOM_SLOTS } from '../lib/palette'
 import { MAX_LIMIT, enforceLimit, formatBytes, freeSpace, getLimit, measure, minLimit, setLimit } from '../lib/storage'
 
 const MB = 1024 * 1024
@@ -152,9 +152,14 @@ export default function Settings() {
                 <code>{colors[c.key]}</code>
               </label>
             ))}
-            <button type="button" className="btn small" onClick={() => pickColor({ ...CUSTOM_DEFAULT })}>
-              Voltar às cores sugeridas
-            </button>
+            <div className="custom-presets">
+              <button type="button" className="btn small" onClick={() => pickColor({ ...CUSTOM_DEFAULT })}>
+                Cores sugeridas
+              </button>
+              <button type="button" className="btn small" onClick={() => pickColor({ ...ALICE_COLORS })}>
+                Cores do Alice Blue
+              </button>
+            </div>
           </div>
         )}
         {!['alice', 'custom'].includes(resolvedTheme(theme)) && (
