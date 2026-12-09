@@ -1249,12 +1249,12 @@ input[type='password']::-ms-reveal { display: none; }
 .profile-about > :not(.about-edit):first-of-type { padding-right: 36px; }
 .about-edit { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); }
 .about-edit:active { background: var(--surface-2); }
-.profile-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--space-3); }
+.profile-name-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 .profile-name-row h1 { font-size: 1.6rem; }
-.profile-name-row .btn.small { position: relative; min-height: 28px; padding: 0 10px; gap: 5px; font-size: 0.78rem; border-radius: 999px; border: 0; background: var(--surface-2); color: var(--text); box-shadow: none; }
-.profile-name-row .btn.small::before { content: ''; position: absolute; inset: -8px -4px; }
-.profile-name-row .btn.small svg { width: 14px; height: 14px; }
-.profile-id.on-cover .profile-name-row .btn.small { background: rgb(255 255 255 / 0.18); color: #fff; backdrop-filter: blur(6px); }
+.profile-name-row .btn.small { position: relative; min-height: 0; height: 24px; padding: 0 10px; gap: 4px; font-size: 0.75rem; font-weight: 700; border-radius: 999px; border: 1.5px solid currentColor; background: none; color: var(--text); box-shadow: none; }
+.profile-name-row .btn.small::before { content: ''; position: absolute; inset: -10px -6px; }
+.profile-name-row .btn.small svg { display: none; }
+.profile-id.on-cover .profile-name-row .btn.small { color: #fff; background: none; }
 .profile-id .follow-stats { font-size: 0.85rem; }
 
 .levels-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
