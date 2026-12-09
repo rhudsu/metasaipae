@@ -1,12 +1,4 @@
-export const CUSTOM_SLOTS = [
-  { key: 'nav', label: 'Navegação', hint: 'Barra de baixo e fundos' },
-  { key: 'selected', label: 'Itens selecionados', hint: 'Botões e o que está escolhido' },
-  { key: 'done', label: 'Feito', hint: 'Metas cumpridas e progresso' },
-  { key: 'notice', label: 'Avisos', hint: 'Mensagens no topo da tela' },
-]
-
 export const CUSTOM_DEFAULT = { nav: '#b3a6ed', selected: '#71d18f', done: '#00ff50', notice: '#cdc8e8' }
-export const ALICE_COLORS = { nav: '#f0f8ff', selected: '#3f75a6', done: '#16a34a', notice: '#0b2540' }
 
 const DARK = '#0b2540'
 const WHITE = '#ffffff'

@@ -27,17 +27,12 @@ export function resolvedTheme(theme = getTheme()) {
   return theme === 'system' ? (media?.matches ? 'light' : 'dark') : theme
 }
 
-export function getCustomColors() {
+function getCustomColors() {
   try {
     return { ...CUSTOM_DEFAULT, ...JSON.parse(localStorage.getItem('metas-custom-colors') || '{}') }
   } catch {
     return { ...CUSTOM_DEFAULT }
   }
-}
-
-export function setCustomColors(colors) {
-  localStorage.setItem('metas-custom-colors', JSON.stringify(colors))
-  applyTheme()
 }
 
 export function applyTheme() {
