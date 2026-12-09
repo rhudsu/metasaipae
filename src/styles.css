@@ -1251,7 +1251,10 @@ input[type='password']::-ms-reveal { display: none; }
 .about-edit:active { background: var(--surface-2); }
 .profile-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--space-3); }
 .profile-name-row h1 { font-size: 1.6rem; }
-.profile-name-row .btn.small { min-height: 36px; padding: 0 12px; font-size: 0.85rem; }
+.profile-name-row .btn.small { position: relative; min-height: 28px; padding: 0 10px; gap: 5px; font-size: 0.78rem; border-radius: 999px; border: 0; background: var(--surface-2); color: var(--text); box-shadow: none; }
+.profile-name-row .btn.small::before { content: ''; position: absolute; inset: -8px -4px; }
+.profile-name-row .btn.small svg { width: 14px; height: 14px; }
+.profile-id.on-cover .profile-name-row .btn.small { background: rgb(255 255 255 / 0.18); color: #fff; backdrop-filter: blur(6px); }
 .profile-id .follow-stats { font-size: 0.85rem; }
 
 .levels-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
