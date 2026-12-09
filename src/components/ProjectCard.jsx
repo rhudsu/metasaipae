@@ -3,7 +3,7 @@ import { FolderKanban, Lock, Trophy } from 'lucide-react'
 import { dueLabel, nextStep, progress } from '../lib/projects'
 
 export default function ProjectCard({ project }) {
-  const { done, total, pct } = progress(project)
+  const { done, total, pct, goals } = progress(project)
   const next = nextStep(project)
   const due = dueLabel(project)
   return (
@@ -15,11 +15,11 @@ export default function ProjectCard({ project }) {
         </span>
         <b className="project-pct">{pct}%</b>
       </div>
-      <div className="bar" role="img" aria-label={`${done} de ${total} etapas feitas`}>
+      <div className="bar" role="img" aria-label={`${pct}% do projeto`}>
         <div style={{ width: `${pct}%`, background: project.color }} />
       </div>
       <div className="muted small project-meta">
-        <span>{project.done_at ? 'Concluído' : `${done} de ${total} etapas`}</span>
+        <span>{project.done_at ? 'Concluído' : [goals ? `${goals} ${goals === 1 ? 'meta' : 'metas'}` : null, total ? `${done} de ${total} etapas` : null].filter(Boolean).join(' · ') || 'Sem metas ainda'}</span>
         {due && <span className={due.late ? 'late' : ''}>{due.text}</span>}
       </div>
       {!project.done_at && next && (

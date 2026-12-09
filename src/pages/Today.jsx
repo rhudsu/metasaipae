@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today, WEEKDAYS } from '../lib/dates'
 import { getTodayRight } from '../lib/theme'
+import { levelInfo, levelReady } from '../lib/levels'
 import { dayRatio, typeOf } from '../lib/goalTypes'
 import OverallCard from '../components/OverallCard'
 import PendingGroupGoals from '../components/PendingGroupGoals'
@@ -14,7 +15,7 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { Camera, CalendarDays, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
+import { Camera, CalendarDays, ChevronsUp, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import ProjectCard from '../components/ProjectCard'
 import DayEntry from '../components/DayEntry'
@@ -242,6 +243,12 @@ export default function Today() {
                 <span className="meta-badges">
                   <span className="muted small">{typeOf(g).describe(g)}</span>
                   <Streak value={r.streak.current} unit={typeOf(g).period === 'week' ? 'semanas' : 'dias'} />
+                  {levelInfo(g) && (
+                    <span className={`badge level${levelReady(g, map) ? ' ready' : ''}`} title={levelReady(g, map) ? 'Pronto para subir de nível' : undefined}>
+                      Nível {levelInfo(g).index + 1}/{levelInfo(g).total}
+                      {levelReady(g, map) && <ChevronsUp size={12} aria-label="pronto para subir" />}
+                    </span>
+                  )}
                 </span>
               </Link>
               {typeOf(g).input === 'toggle' && control}

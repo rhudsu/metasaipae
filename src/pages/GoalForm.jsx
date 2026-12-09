@@ -5,7 +5,8 @@ import { Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { createGroupGoal, deleteGoal, deleteReminder, getGoal, getGroup, getReminder, saveGoal, saveReminder } from '../lib/api'
+import { createGroupGoal, deleteGoal, deleteReminder, getGoal, getGroup, getProjects, getReminder, saveGoal, saveReminder } from '../lib/api'
+import { canLevel, levelsText, parseLevels } from '../lib/levels'
 import { enablePush, pushState } from '../lib/push'
 import { COLOR_NAMES, COLORS, GOAL_TYPES, UNITS } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
@@ -38,7 +39,14 @@ function cachedGoal(userId, id) {
 }
 
 function keepGoal(userId, saved) {
-  const goal = { ...readCache(`goal:${saved.id}`), ...saved }
+  const before = readCache(`goal:${saved.id}`) || {}
+  for (const pid of new Set([before.project_id, saved.project_id].filter(Boolean))) {
+    const p = readCache(`project:${pid}`)
+    if (!p) continue
+    const rest = (p.goals || []).filter((g) => g.id !== saved.id)
+    writeCache(`project:${pid}`, { ...p, goals: saved.project_id === pid ? [...rest, { ...before, ...saved }] : rest })
+  }
+  const goal = { ...before, ...saved }
   writeCache(`goal:${saved.id}`, goal)
   const list = readCache(`today-goals:${userId}`)
   if (list) writeCache(`today-goals:${userId}`, list.some((g) => g.id === saved.id) ? list.map((g) => (g.id === saved.id ? { ...g, ...saved } : g)) : [...list, goal])
@@ -51,19 +59,23 @@ export default function GoalForm() {
   const navigate = useNavigate()
   const confirm = useConfirm()
   const prefs = usePrefs()
-  const [goal, setGoal] = useState(() => (id ? stripGoal(cachedGoal(user.id, id)) : { ...EMPTY, is_hidden: prefs.hide_new }))
+  const [params] = useSearchParams()
+  const [goal, setGoal] = useState(() => (id ? stripGoal(cachedGoal(user.id, id)) : { ...EMPTY, is_hidden: prefs.hide_new, project_id: params.get('projeto') || null }))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [params] = useSearchParams()
   const [challenge, setChallenge] = useState(params.get('desafio') === '1')
   const [startsOn, setStartsOn] = useState(toKey(today()))
   const [days, setDays] = useState(7)
   const [customUnit, setCustomUnit] = useState(false)
   const [rem, setRem] = useState(NO_REMINDER)
+  const [projects, setProjects] = useState(() => (readCache(`today-projects:${user.id}`) || []).filter((p) => !p.done_at))
+  const [levelsOn, setLevelsOn] = useState(null)
+  const [levelsDraft, setLevelsDraft] = useState(null)
   const [push, setPush] = useState(pushState)
 
   useEffect(() => {
     if (groupId) getGroup(groupId).then((g) => setGroupName(g.name)).catch(() => {})
+    else getProjects(user.id).then((list) => setProjects(list.filter((p) => !p.done_at))).catch(() => {})
   }, [groupId])
 
   useEffect(() => {
@@ -80,6 +92,9 @@ export default function GoalForm() {
   if (!goal) return <Skeleton error={error} />
 
   const type = GOAL_TYPES[goal.type]
+  const hasLevels = levelsOn ?? !!goal.levels?.length
+  const draftLevels = levelsDraft ?? levelsText(goal)
+  const levelPreview = hasLevels ? parseLevels(draftLevels, goal.target, goal.levels || []) : null
   const custom = customUnit || (!!goal.unit && !UNITS.some((u) => u.unit === goal.unit))
   const pickUnit = (u) => {
     setCustomUnit(false)
@@ -129,10 +144,12 @@ export default function GoalForm() {
         user_id: user.id,
         target: Number(goal.target) || 1,
         unit: goal.unit || null,
+        levels: canLevel(goal) ? levelPreview : null,
+        project_id: goal.project_id || null,
       })
       keepGoal(user.id, saved)
       await storeReminder(saved.id)
-      navigate(`/meta/${saved.id}`, { replace: true })
+      navigate(params.get('projeto') && saved.project_id ? `/projeto/${saved.project_id}` : `/meta/${saved.id}`, { replace: true })
     } catch (err) {
       fail(err, setError)
       setSaving(false)
@@ -258,6 +275,49 @@ export default function GoalForm() {
             value={goal.target}
             onChange={set('target')}
           />
+        </label>
+      )}
+
+      {!groupId && canLevel(goal) && (
+        <div className="levels-box">
+          <label className="switch">
+            <span>
+              Subir de nível aos poucos
+              <small className="muted">Ex.: correr 5 km, depois 10, 15 e 21. Você sobe quando estiver pronto.</small>
+            </span>
+            <input type="checkbox" checked={hasLevels} onChange={(e) => setLevelsOn(e.target.checked)} />
+          </label>
+          {hasLevels && (
+            <>
+              <label>
+                Próximos níveis{goal.unit ? ` (${goal.unit})` : ''}
+                <input inputMode="decimal" value={draftLevels} onChange={(e) => setLevelsDraft(e.target.value)} placeholder={`${Number(goal.target) * 2 || 10}, ${Number(goal.target) * 3 || 15}`} />
+              </label>
+              {levelPreview && (
+                <ol className="level-trail" aria-label="Níveis">
+                  {levelPreview.map((n, i) => (
+                    <li key={n} className={n === Number(goal.target) ? 'on' : n < Number(goal.target) ? 'past' : ''}>
+                      {n}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {!groupId && (projects.length > 0 || goal.project_id) && (
+        <label>
+          Projeto
+          <select value={goal.project_id || ''} onChange={(e) => setGoal({ ...goal, project_id: e.target.value || null })}>
+            <option value="">Nenhum</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
         </label>
       )}
 

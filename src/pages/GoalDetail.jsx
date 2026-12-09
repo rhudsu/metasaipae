@@ -17,6 +17,9 @@ import GroupBadge from '../components/GroupBadge'
 import { goalPeriod } from '../lib/periods'
 import { daysBetween } from '../lib/dates'
 import CheckinControl from '../components/CheckinControl'
+import LevelCard from '../components/LevelCard'
+import { levelInfo } from '../lib/levels'
+import { readCache } from '../lib/cache'
 import Analysis from '../components/Analysis'
 import Avatar from '../components/Avatar'
 import Skeleton from '../components/Skeleton'
@@ -181,6 +184,16 @@ export default function GoalDetail() {
         </Link>
       )}
 
+      <LevelCard
+        goal={goal}
+        map={map}
+        isOwner={isOwner}
+        project={goal.project_id && ((readCache(`today-projects:${user.id}`) || []).find((p) => p.id === goal.project_id) || { id: goal.project_id, title: 'ver projeto' })}
+        onLevelUp={async (next) => {
+          if (await confirm({ title: 'Subir de nível?', message: `A meta passa a ser: ${type.describe({ ...goal, target: next })}.`, confirmLabel: 'Subir' })) evolve(next, 'Subiu de nível')
+        }}
+      />
+
       <section className="card">
         <PeriodPicker value={period} onChange={(p) => { setPeriod(p); setSelected(null); setPending(null) }} />
         <PeriodView
@@ -280,7 +293,7 @@ export default function GoalDetail() {
 
       <Achievements goal={goal} map={map} result={result} changes={changes} />
 
-      {isOwner && result.suggestion && (
+      {isOwner && result.suggestion && !levelInfo(goal) && (
         <section className={`card suggestion ${result.suggestion.direction}`}>
           <h3 className="with-icon">
             {result.suggestion.direction === 'up' ? <Rocket size={18} aria-hidden="true" /> : <Compass size={18} aria-hidden="true" />}

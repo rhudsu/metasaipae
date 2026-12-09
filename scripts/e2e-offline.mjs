@@ -375,6 +375,37 @@ await step('meta por tempo: cronômetro continua em segundo plano e soma ao para
   expect((await page.locator('.timer-pill').count()) === 0, 'cronômetro continuou depois de parar')
 })
 
+await step('projeto reúne metas com níveis; criar, ligar e subir de nível', async () => {
+  await go('#/projeto/pr1')
+  await page.locator('.project-goal', { hasText: 'Correr' }).locator('text=Nível 2/4').waitFor({ timeout: 3000 })
+  await page.click('a:has-text("Nova meta")')
+  await page.waitForSelector('h1:has-text("Nova meta")')
+  expect((await page.locator('select').inputValue()) === 'pr1', 'projeto não veio escolhido')
+  await page.locator('label:has-text("Nome") input').fill('Nadar')
+  await page.click('button.type-option:has-text("Contagem")')
+  await page.locator('label:has-text("Quantidade por dia") input').fill('1')
+  await page.locator('.switch', { hasText: 'Subir de nível aos poucos' }).locator('input').click()
+  await page.locator('label:has-text("Próximos níveis") input').fill('2, 3')
+  await page.click('button.primary.big')
+  await page.waitForFunction(() => location.hash === '#/projeto/pr1', null, { timeout: 4000 })
+  await page.locator('.project-goal', { hasText: 'Nadar' }).locator('text=Nível 1/3').waitFor({ timeout: 3000 })
+  await page.click('button:has-text("Ligar meta")')
+  await page.locator('.create-option', { hasText: 'Leitura' }).click()
+  await page.locator('.project-goal', { hasText: 'Leitura' }).waitFor({ timeout: 3000 })
+  await go('#/meta/g31')
+  await page.click('button:has-text("Subir para 15 km")')
+  await page.click('.sheet-stack button.primary:has-text("Subir")')
+  await page.locator('.level-head', { hasText: 'Nível 3 de 4' }).waitFor({ timeout: 3000 })
+  await page.waitForTimeout(500)
+  const saved = await page.evaluate((key) => {
+    const db = JSON.parse(localStorage.getItem(key))
+    return { run: db.goals.find((g) => g.id === 'g31').target, swim: db.goals.find((g) => g.title === 'Nadar')?.levels, read: db.goals.find((g) => g.title === 'Leitura' && g.user_id === 'me')?.project_id }
+  }, KEY)
+  expect(saved.run === 15, `nível salvo: ${saved.run}`)
+  expect(JSON.stringify(saved.swim) === '[1,2,3]', `níveis salvos: ${JSON.stringify(saved.swim)}`)
+  expect(saved.read === 'pr1', 'meta ligada não ficou no projeto')
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()

@@ -360,8 +360,12 @@ export async function declineGroupGoal(groupGoalId, userId) {
   return check(await supabase.from('group_goal_declines').insert({ group_goal_id: groupGoalId, user_id: userId }))
 }
 
-const PROJECT_SELECT = '*, project_steps(id, title, status, position, done_at, created_at)'
-const sortSteps = (p) => ({ ...p, project_steps: [...(p.project_steps || [])].sort((a, b) => a.position - b.position) })
+const PROJECT_SELECT = '*, project_steps(id, title, status, position, done_at, created_at), goals(id, user_id, title, type, target, unit, color, levels, archived, is_hidden, track_slips, require_photo, project_id, created_at)'
+const sortSteps = (p) => ({
+  ...p,
+  project_steps: [...(p.project_steps || [])].sort((a, b) => a.position - b.position),
+  goals: (overlayGoals([...(p.goals || [])], null) || []).filter((g) => g.project_id === p.id && !g.archived).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '')),
+})
 
 export async function getProjects(userId) {
   const rows = check(await supabase.from('projects').select(PROJECT_SELECT).eq('user_id', userId).order('created_at'))
@@ -369,7 +373,16 @@ export async function getProjects(userId) {
 }
 
 export async function getProject(id) {
-  return overlaySteps(sortSteps(check(await supabase.from('projects').select(`${PROJECT_SELECT}, profiles(name, avatar_url)`).eq('id', id).single())))
+  const from = toKey(addDays(today(), -14))
+  const row = check(
+    await supabase
+      .from('projects')
+      .select(`${PROJECT_SELECT.replace('created_at)', 'created_at, checkins(day, value))')}, profiles(name, avatar_url)`)
+      .eq('id', id)
+      .gte('goals.checkins.day', from)
+      .single()
+  )
+  return overlaySteps(sortSteps(row))
 }
 
 export async function saveProject({ id, title, description, color, due_on, is_hidden, done_at }, steps = []) {

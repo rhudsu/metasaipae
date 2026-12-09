@@ -1253,3 +1253,24 @@ input[type='password']::-ms-reveal { display: none; }
 .profile-name-row h1 { font-size: 1.6rem; }
 .profile-name-row .btn.small { min-height: 36px; padding: 0 12px; font-size: 0.85rem; }
 .profile-id .follow-stats { font-size: 0.85rem; }
+
+.levels-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.level-trail { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.level-trail li { position: relative; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.level-trail li.past { background: rgb(var(--success-rgb) / 0.14); border-color: transparent; color: var(--success-text); }
+.level-trail li.on { background: var(--goal, var(--primary)); border-color: var(--goal, var(--primary)); color: #0b1220; }
+.level-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.level-project { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.9rem; text-decoration: none; }
+.level-project b { color: var(--primary-text); }
+.level-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.level-head svg { color: var(--goal, var(--primary)); }
+.level-up { display: flex; flex-direction: column; gap: var(--space-2); }
+.level-up p { margin: 0; color: var(--text-muted); }
+.level-up.ready p { color: var(--text); }
+.badge.level { display: inline-flex; align-items: center; gap: 3px; }
+.badge.level.ready, .badge.ready { background: rgb(var(--success-rgb) / 0.16); color: var(--success-text); display: inline-flex; align-items: center; gap: 3px; }
+.project-goal { display: flex; flex-direction: column; gap: 4px; border-left: 4px solid; text-decoration: none; color: var(--text); margin-bottom: var(--space-2); }
+.project-goal-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.project-goal .progress-row { margin-top: 4px; }
+.project-goal-actions { margin: var(--space-2) 0 var(--space-2); }
+.create-option .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; display: block; }

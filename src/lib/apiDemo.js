@@ -4,7 +4,7 @@ import { fillCleanDays } from './avoid'
 import { queueable } from './outbox'
 import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
 
-export const DEMO_KEY = 'metas-demo-v12'
+export const DEMO_KEY = 'metas-demo-v13'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -65,9 +65,11 @@ function seed() {
     g('g20', 'carla', 'Semana sem delivery', 'daily', 1, '#22C55E', { group_goal_id: 'gg4', created_at: c4 }),
     g('g21', ME, 'Sem doce', 'avoid', 1, '#ff7b72', { track_slips: true, created_at: addDays(today(), -40).toISOString() }),
     g('g30', ME, 'Estudar inglês', 'time', 30, '#ffa657', { unit: 'min' }),
+    g('g31', ME, 'Correr', 'count', 10, '#F97316', { unit: 'km', project_id: 'pr1', levels: [5, 10, 15, 21] }),
+    g('g32', ME, 'Treinos de corrida', 'weekly', 3, '#22C55E', { project_id: 'pr1', levels: [3, 4, 5] }),
   ]
   const windows = { g15: [s3, e3], g16: [s3, e3], g17: [s3, e3], g18: [s4, e4], g19: [s4, e4], g20: [s4, e4] }
-  const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6, g30: 0.7 }
+  const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6, g30: 0.7, g31: 0.75, g32: 0.6 }
   const r = rand(42)
   const checkins = []
   for (const goal of goals) {
@@ -144,7 +146,7 @@ function seed() {
       { id: 'pr2', user_id: 'ana', title: 'Mudar de apartamento', description: null, color: '#58a6ff', due_on: toKey(addDays(today(), 40)), is_hidden: false, done_at: null, created_at: addDays(today(), -10).toISOString() },
     ],
     steps: [
-      ...[['Comprar um tênis bom', 'done'], ['Correr 5 km sem parar', 'done'], ['Correr 10 km', 'doing'], ['Fazer uma prova de 10 km', 'todo'], ['Correr 15 km', 'todo'], ['Correr 18 km', 'todo'], ['Inscrição na meia', 'todo']].map(([title, status], i) => ({ id: `st${i}`, project_id: 'pr1', title, status, position: i, done_at: status === 'done' ? addDays(today(), -20 + i * 6).toISOString() : null, created_at: start })),
+      ...[['Comprar um tênis bom', 'done'], ['Consulta com ortopedista', 'done'], ['Montar a playlist', 'doing'], ['Fazer uma prova de 10 km', 'todo'], ['Inscrição na meia', 'todo']].map(([title, status], i) => ({ id: `st${i}`, project_id: 'pr1', title, status, position: i, done_at: status === 'done' ? addDays(today(), -20 + i * 6).toISOString() : null, created_at: start })),
       ...[['Separar o que doar', 'done'], ['Orçamento de mudança', 'doing'], ['Empacotar a cozinha', 'todo']].map(([title, status], i) => ({ id: `sa${i}`, project_id: 'pr2', title, status, position: i, done_at: status === 'done' ? ago(50) : null, created_at: start })),
     ],
     changes: [{ id: 'c1', goal_id: 'g2', user_id: ME, old_target: 2000, new_target: 2500, reason: 'Você cumpriu 88% nas últimas semanas.', created_at: addDays(today(), -30).toISOString() }],
@@ -554,7 +556,11 @@ export async function declineGroupGoal(groupGoalId, userId) {
   save()
 }
 
-const withSteps = (p) => ({ ...p, project_steps: db.steps.filter((s) => s.project_id === p.id).sort((a, b) => a.position - b.position) })
+const withSteps = (p) => ({
+  ...p,
+  project_steps: db.steps.filter((s) => s.project_id === p.id).sort((a, b) => a.position - b.position),
+  goals: overlayGoals(db.goals.filter((g) => visible(g)), null).filter((g) => g.project_id === p.id && !g.archived),
+})
 
 export const getProjects = (userId) => wait(db.projects.filter((p) => p.user_id === userId && visible(p)).map(withSteps).map(overlaySteps))
 
@@ -562,7 +568,10 @@ export function getProject(id) {
   const p = db.projects.find((x) => x.id === id)
   if (!visible(p)) return Promise.reject(new Error('Projeto não encontrado'))
   const o = prof(p.user_id)
-  return wait(overlaySteps({ ...withSteps(p), profiles: { name: o.name, avatar_url: o.avatar_url } }))
+  const from = toKey(addDays(today(), -14))
+  const full = withSteps(p)
+  full.goals = full.goals.map((g) => ({ ...g, checkins: db.checkins.filter((c) => c.goal_id === g.id && c.day >= from).map(({ day, value }) => ({ day, value })) }))
+  return wait(overlaySteps({ ...full, profiles: { name: o.name, avatar_url: o.avatar_url } }))
 }
 
 export async function saveProject({ id, title, description, color, due_on, is_hidden, done_at }, steps = []) {
@@ -588,6 +597,7 @@ export async function deleteProject(id) {
   await pause()
   db.projects = db.projects.filter((p) => p.id !== id)
   db.steps = db.steps.filter((s) => s.project_id !== id)
+  db.goals.forEach((g) => g.project_id === id && (g.project_id = null))
   save()
 }
 

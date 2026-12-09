@@ -67,8 +67,8 @@ describe('projetos', () => {
   const p = { project_steps: [{ status: 'done' }, { status: 'todo', title: 'b' }, { status: 'doing', title: 'c' }, { status: 'done' }] }
 
   it('progresso e próxima etapa', () => {
-    expect(progress(p)).toEqual({ done: 2, total: 4, pct: 50 })
-    expect(progress({})).toEqual({ done: 0, total: 0, pct: 0 })
+    expect(progress(p)).toEqual({ done: 2, total: 4, goals: 0, pct: 50 })
+    expect(progress({})).toEqual({ done: 0, total: 0, goals: 0, pct: 0 })
     expect(nextStep(p).title).toBe('c')
   })
 

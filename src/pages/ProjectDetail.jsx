@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Check, PartyPopper, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronsUp, Link2, PartyPopper, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth'
-import { addStep, createPost, deleteStep, getProject, saveProject, updateStep } from '../lib/api'
+import { addStep, createPost, deleteStep, getGoals, getProject, saveGoal, saveProject, updateStep } from '../lib/api'
+import { levelInfo, levelReady } from '../lib/levels'
+import { checkinMap } from '../lib/analysis'
+import { typeOf } from '../lib/goalTypes'
+import { readCache } from '../lib/cache'
 import { dueLabel, progress } from '../lib/projects'
 import { shortDate, toKey } from '../lib/dates'
 import BackButton from '../components/BackButton'
@@ -30,15 +34,35 @@ export default function ProjectDetail() {
   const [open, setOpen] = useState(null)
   const [rename, setRename] = useState('')
 
+  const [linking, setLinking] = useState(false)
+  const [mine, setMine] = useState([])
+
   useEffect(() => {
     getProject(id).then(setProject).catch(quiet(setError, !!project))
   }, [id])
+
+  function openLinking() {
+    setMine((readCache(`today-goals:${user.id}`) || []).filter((g) => !g.group_goals))
+    setLinking(true)
+    getGoals(user.id).then((list) => setMine(list.filter((g) => !g.group_goals))).catch(() => {})
+  }
+
+  function link(goal) {
+    setLinking(false)
+    run(async () => {
+      const { profiles, group_goals, ...fields } = goal
+      setProject((p) => ({ ...p, goals: [...(p.goals || []).filter((g) => g.id !== goal.id), { ...fields, project_id: project.id }] }))
+      await saveGoal({ ...fields, project_id: project.id })
+    })
+  }
 
   if (!project) return <Skeleton error={error} />
 
   const isOwner = project.user_id === user.id
   const steps = project.project_steps
-  const { done, total, pct } = progress(project)
+  const { done, total, pct, goals: goalCount } = progress(project)
+  const goals = project.goals || []
+
   const due = dueLabel(project)
   const groups = { doing: [], todo: [], done: [] }
   for (const s of steps) groups[s.status]?.push(s)
@@ -171,9 +195,7 @@ export default function ProjectDetail() {
         <div className="project-summary-top">
           <span className="big-pct" style={{ color: project.color }}>{pct}%</span>
           <div>
-            <b>
-              {done} de {total} etapas
-            </b>
+            <b>{[goalCount ? `${goalCount} ${goalCount === 1 ? 'meta' : 'metas'}` : null, total ? `${done} de ${total} etapas` : null].filter(Boolean).join(' · ') || 'Comece adicionando metas'}</b>
             <div className="muted small">
               {project.done_at ? `Concluído em ${shortDate(toKey(new Date(project.done_at)))}` : due ? <span className={due.late ? 'late' : ''}>{due.text}</span> : 'Sem prazo'}
             </div>
@@ -185,11 +207,11 @@ export default function ProjectDetail() {
         {project.description && <p className="project-desc">{project.description}</p>}
       </section>
 
-      {isOwner && !project.done_at && total > 0 && done === total && (
+      {isOwner && !project.done_at && (total > 0 || goalCount > 0) && pct === 100 && (
         <section className="card celebrate">
           <PartyPopper size={22} aria-hidden="true" />
           <div className="grow">
-            <b>Todas as etapas feitas!</b>
+            <b>Tudo no último nível e etapas feitas!</b>
             <div className="muted small">Fechou tudo? Conclua o projeto.</div>
           </div>
           <button type="button" className="btn primary" onClick={conclude}>
@@ -203,6 +225,52 @@ export default function ProjectDetail() {
         </button>
       )}
 
+      <div className="section-row">
+        <h3 className="section-title">Metas do projeto</h3>
+      </div>
+      {goals.length === 0 && <p className="muted small">{isOwner ? 'Coloque aqui as metas que levam ao objetivo. Cada uma pode subir de nível, como correr 5 km, depois 10, 15…' : 'Nenhuma meta neste projeto.'}</p>}
+      {goals.map((g) => {
+        const info = levelInfo(g)
+        const ready = info && levelReady(g, checkinMap(g.checkins || []))
+        return (
+          <Link key={g.id} to={`/meta/${g.id}`} className="card project-goal" style={{ borderLeftColor: g.color }}>
+            <div className="project-goal-top">
+              <b>{g.title}</b>
+              {ready && (
+                <span className="badge ready">
+                  <ChevronsUp size={13} aria-hidden="true" /> pronto para subir
+                </span>
+              )}
+            </div>
+            <span className="muted small">{typeOf(g).describe(g)}</span>
+            {info && (
+              <div className="progress-row">
+                <div className="bar">
+                  <div style={{ width: `${Math.max(4, info.fraction * 100)}%`, background: g.color }} />
+                </div>
+                <span>
+                  Nível {info.index + 1}/{info.total}
+                </span>
+              </div>
+            )}
+          </Link>
+        )
+      })}
+      {isOwner && !project.done_at && (
+        <div className="row project-goal-actions">
+          <Link className="btn grow" to={`/meta/nova?projeto=${project.id}`}>
+            <Plus size={16} aria-hidden="true" /> Nova meta
+          </Link>
+          <button type="button" className="btn grow" onClick={openLinking}>
+            <Link2 size={16} aria-hidden="true" /> Ligar meta
+          </button>
+        </div>
+      )}
+
+      <div className="section-row">
+        <h3 className="section-title">Etapas</h3>
+      </div>
+
       {groups.doing.length > 0 && (
         <section className="card">
           <h3>Fazendo</h3>
@@ -213,7 +281,7 @@ export default function ProjectDetail() {
       {!(project.done_at && groups.todo.length === 0) && (
       <section className="card">
         <h3>A fazer</h3>
-        {groups.todo.length === 0 && <p className="muted small">{total === 0 ? 'Nenhuma etapa ainda. Quebre o projeto em passos pequenos.' : 'Nada pendente.'}</p>}
+        {groups.todo.length === 0 && <p className="muted small">{total === 0 ? 'Opcional: tarefas de uma vez só, como comprar o tênis ou fazer a inscrição.' : 'Nada pendente.'}</p>}
         <ul className="steps">{groups.todo.map(row)}</ul>
         {isOwner && !project.done_at && (
           <form className="add-step" onSubmit={add}>
@@ -234,6 +302,23 @@ export default function ProjectDetail() {
           <ul className="steps">{[...groups.done].sort((a, b) => (b.done_at || '').localeCompare(a.done_at || '')).map(row)}</ul>
         </details>
       )}
+
+      <BottomSheet open={linking} onClose={() => setLinking(false)} title="Ligar uma meta ao projeto">
+        <div className="sheet-stack">
+          {mine.filter((g) => g.project_id !== project.id).length === 0 && <p className="muted small">Todas as suas metas já estão aqui. Crie uma nova.</p>}
+          {mine
+            .filter((g) => g.project_id !== project.id)
+            .map((g) => (
+              <button key={g.id} type="button" className="create-option" onClick={() => link(g)}>
+                <span className="dot" style={{ background: g.color }} aria-hidden="true" />
+                <span>
+                  <b>{g.title}</b>
+                  <small>{g.project_id ? 'Sai do outro projeto e entra neste' : typeOf(g).describe(g)}</small>
+                </span>
+              </button>
+            ))}
+        </div>
+      </BottomSheet>
 
       <BottomSheet open={!!current} onClose={() => setOpen(null)} title="Etapa">
         {current && (

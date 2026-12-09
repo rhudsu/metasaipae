@@ -1,9 +1,14 @@
 import { daysBetween, fromKey, today } from './dates'
+import { levelInfo } from './levels'
 
 export function progress(p) {
   const steps = p.project_steps || []
   const done = steps.filter((s) => s.status === 'done').length
-  return { done, total: steps.length, pct: steps.length ? Math.round((done / steps.length) * 100) : 0 }
+  const goals = (p.goals || []).filter((g) => !g.archived)
+  const parts = goals.map(levelInfo).filter(Boolean).map((l) => l.fraction)
+  if (steps.length) parts.push(done / steps.length)
+  const pct = parts.length ? Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100) : 0
+  return { done, total: steps.length, goals: goals.length, pct }
 }
 
 export function nextStep(p) {
