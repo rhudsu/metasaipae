@@ -1249,4 +1249,7 @@ input[type='password']::-ms-reveal { display: none; }
 .profile-about > :not(.about-edit):first-of-type { padding-right: 36px; }
 .about-edit { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); }
 .about-edit:active { background: var(--surface-2); }
-.profile-follow { margin-top: var(--space-2); display: flex; }
+.profile-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--space-3); }
+.profile-name-row h1 { font-size: 1.6rem; }
+.profile-name-row .btn.small { min-height: 36px; padding: 0 12px; font-size: 0.85rem; }
+.profile-id .follow-stats { font-size: 0.85rem; }

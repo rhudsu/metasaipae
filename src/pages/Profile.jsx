@@ -74,9 +74,12 @@ export default function Profile() {
               <Settings size={18} aria-hidden="true" />
             </Link>
           )}
-          <Avatar profile={profile} size={72} />
+          <Avatar profile={profile} size={60} />
           <div className="grow">
-            <h1>{profile.name}</h1>
+            <div className="profile-name-row">
+              <h1>{profile.name}</h1>
+              {!isMe && <FollowButton me={user.id} person={rel} onChange={relChanged} small />}
+            </div>
             {counts && (
               <Link to="/pessoas" className="follow-stats">
                 <span>
@@ -86,11 +89,6 @@ export default function Profile() {
                   <b>{counts.following}</b> seguindo
                 </span>
               </Link>
-            )}
-            {!isMe && (
-              <div className="profile-follow">
-                <FollowButton me={user.id} person={rel} onChange={relChanged} small />
-              </div>
             )}
           </div>
         </div>
