@@ -1,6 +1,6 @@
-import { addDays, daysBetween, startOfWeek, toKey, today } from './dates'
+import { addDays, daysBetween, fromKey, startOfWeek, toKey, today } from './dates'
 import { dayRatio, typeOf } from './goalTypes'
-import { scheduledOn } from './schedule'
+import { weekdaysOf } from './schedule'
 
 export const PERIODS = [
   { key: 'week', label: '7 dias' },
@@ -36,17 +36,18 @@ export function ratioMapOf(goal, map) {
   return out
 }
 
-export function weeklyCredit(ratioMap, start, end, target, isOn = () => true) {
+export function weeklyCredit(ratioMap, start, end, target, isOn = null) {
   let credit = 0, expected = 0
   for (let ws = startOfWeek(start); ws <= end; ws = addDays(ws, 7)) {
     let daysIn = 0, onWeek = 0, done = 0
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i)
-      const on = isOn(toKey(d))
+      const k = toKey(d)
+      const on = !isOn || isOn(k)
       if (on) onWeek++
       if (d < start || d > end) continue
       if (on) daysIn++
-      if ((ratioMap[toKey(d)] || 0) >= 1) done++
+      if ((ratioMap[k] || 0) >= 1) done++
     }
     if (!onWeek) continue
     const exp = (Math.min(target, onWeek) * daysIn) / onWeek
@@ -90,7 +91,8 @@ export function goalPeriod(goal, map, key) {
   const ratio = ratioMapOf(goal, map)
   const created = new Date(since.getFullYear(), since.getMonth(), since.getDate())
   const clamp = (r) => (r.start < created ? { ...r, start: created } : r)
-  const isOn = (k) => scheduledOn(goal, k)
+  const days = weekdaysOf(goal)
+  const isOn = days ? (k) => days.includes(fromKey(k).getDay()) : null
   const cur = rangeStats(ratio, clamp(range), weekly, map, isOn)
   const prevRange = previousRange(key, range)
   const prev = key === 'all' || prevRange.end < created ? null : rangeStats(ratio, clamp(prevRange), weekly, map, isOn)

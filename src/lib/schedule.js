@@ -9,7 +9,7 @@ export const canSchedule = (goal) => ['day', 'week'].includes(typeOf(goal).perio
 
 export function weekdaysOf(goal) {
   const w = goal?.weekdays
-  if (!canSchedule(goal || {}) || !Array.isArray(w) || w.length === 0 || w.length >= 7) return null
+  if (!Array.isArray(w) || w.length === 0 || w.length >= 7 || !canSchedule(goal)) return null
   return [...new Set(w.map(Number))].sort()
 }
 
