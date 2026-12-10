@@ -125,6 +125,14 @@ export default function Login({ invited }) {
         {invited && ' Entre para aceitar o convite do seu grupo.'}
       </p>
 
+      <button type="button" className="btn big google-btn" onClick={google} disabled={loading}>
+        <GoogleMark />
+        Continuar com Google
+      </button>
+      <div className="login-or" aria-hidden="true">
+        <span>ou com seu e-mail</span>
+      </div>
+
       <div className="segmented login-tabs" role="group" aria-label="Entrar ou criar conta">
         <button type="button" aria-pressed={!signup} className={!signup ? 'on' : ''} onClick={() => go('entrar')}>
           Entrar
@@ -157,13 +165,6 @@ export default function Login({ invited }) {
         </button>
       </form>
 
-      <div className="login-or" aria-hidden="true">
-        <span>ou</span>
-      </div>
-      <button type="button" className="btn big google-btn" onClick={google} disabled={loading}>
-        <GoogleMark />
-        Entrar com Google
-      </button>
       <InstallApp />
       <p className="muted small legal-links">
         <a href="/termos">Termos de Uso</a> · <a href="/privacidade">Privacidade</a>
