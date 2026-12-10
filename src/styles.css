@@ -1322,3 +1322,4 @@ input[type='password']::-ms-reveal { display: none; }
 .account-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); color: var(--primary-text); display: grid; place-items: center; flex: none; }
 .center-text { text-align: center; margin: 0; }
 .inline-link { margin: 0; padding: 0 2px; color: var(--primary-text); font-size: inherit; font-weight: 600; }
+.draft-goal-actions { display: flex; gap: 2px; flex: none; }

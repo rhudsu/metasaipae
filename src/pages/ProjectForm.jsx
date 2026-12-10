@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronDown, Link2, Plus, X } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ChevronDown, Link2, Pencil, Plus, X } from 'lucide-react'
 import { deleteProject, getGoals, getProject, saveGoal, saveProject } from '../lib/api'
 import { useAuth } from '../auth'
 import { readCache, writeCache } from '../lib/cache'
@@ -66,7 +66,9 @@ export default function ProjectForm() {
   const draftLevels = goalDraft ? parseLevels(goalDraft.next, Number(goalDraft.target)) : null
   function addGoal() {
     if (!goalDraft.title.trim() || !(Number(goalDraft.target) > 0)) return
-    setNewGoals([...newGoals, { ...goalDraft, title: goalDraft.title.trim().slice(0, 80), levels: draftLevels }])
+    const { index, ...rest } = goalDraft
+    const goal = { ...rest, title: goalDraft.title.trim().slice(0, 80), levels: draftLevels }
+    setNewGoals(index == null ? [...newGoals, goal] : newGoals.map((g, j) => (j === index ? goal : g)))
     setGoalDraft(null)
   }
 
@@ -148,19 +150,47 @@ export default function ProjectForm() {
       </div>
       {project.due_on && <div className="muted small">Até {shortDate(project.due_on)}.</div>}
 
+      {id && project.goals?.length > 0 && (
+        <>
+          <div className="label">Metas do projeto</div>
+          {project.goals.map((g) => (
+            <Link key={g.id} to={`/meta/${g.id}/editar`} className="card project-goal draft-goal" style={{ borderLeftColor: g.color }} aria-label={`Editar ${g.title}`}>
+              <div className="project-goal-top">
+                <b>{g.title}</b>
+                <Pencil size={16} aria-hidden="true" className="muted" />
+              </div>
+              <span className="muted small">{describeGoal(g)}</span>
+            </Link>
+          ))}
+        </>
+      )}
+
       {!id && (
         <>
           <div className="label" id="metas-label">Metas do projeto</div>
           {newGoals.length === 0 && linked.length === 0 && !goalDraft && (
             <div className="muted small">Ex.: correr 5 km por dia e ir subindo para 10, 15 e 21 km. Cada meta pode subir de nível.</div>
           )}
-          {newGoals.map((g, i) => (
+          {newGoals.map((g, i) => goalDraft?.index === i ? null : (
             <div key={`n${i}`} className="card project-goal draft-goal" style={{ borderLeftColor: project.color }}>
               <div className="project-goal-top">
                 <b>{g.title}</b>
-                <button type="button" className="icon-btn" aria-label={`Tirar ${g.title}`} onClick={() => setNewGoals(newGoals.filter((_, j) => j !== i))}>
-                  <X size={18} />
-                </button>
+                <span className="draft-goal-actions">
+                  <button type="button" className="icon-btn" aria-label={`Editar ${g.title}`} onClick={() => setGoalDraft({ ...g, index: i })}>
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Tirar ${g.title}`}
+                    onClick={() => {
+                      setNewGoals(newGoals.filter((_, j) => j !== i))
+                      if (goalDraft?.index != null) setGoalDraft(null)
+                    }}
+                  >
+                    <X size={18} />
+                  </button>
+                </span>
               </div>
               <span className="muted small">{g.levels ? `Sobe de nível: ${g.levels.join(' › ')} ${g.unit}` : `${g.target} ${g.unit} por dia`}</span>
             </div>
@@ -217,7 +247,7 @@ export default function ProjectForm() {
                   Cancelar
                 </button>
                 <button type="button" className="btn primary grow" onClick={addGoal} disabled={!goalDraft.title.trim()}>
-                  Adicionar meta
+                  {goalDraft.index == null ? 'Adicionar meta' : 'Salvar meta'}
                 </button>
               </div>
             </div>
