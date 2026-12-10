@@ -104,9 +104,9 @@ export function dayRatio(goal, value) {
   return Math.min(1, value / typeOf(goal).dailyTarget(goal))
 }
 
-export const COLORS = ['#39d353', '#58a6ff', '#f778ba', '#ffa657', '#d2a8ff', '#ff7b72', '#e3b341']
+export const COLORS = ['#39d353', '#58a6ff', '#f778ba', '#ffa657', '#d2a8ff', '#ff7b72']
 
-export const COLOR_NAMES = ['Verde', 'Azul', 'Rosa', 'Laranja', 'Lilás', 'Vermelho', 'Amarelo']
+export const COLOR_NAMES = ['Verde', 'Azul', 'Rosa', 'Laranja', 'Lilás', 'Vermelho']
 
 export function formatMinutes(min) {
   const m = Math.round(Number(min) || 0)
