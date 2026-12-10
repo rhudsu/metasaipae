@@ -4,9 +4,8 @@ import { useAuth } from '../auth'
 import { authError } from '../lib/authErrors'
 import PasswordField from '../components/PasswordField'
 
-export default function Signup({ name, onBack }) {
+export default function Signup({ name, email, onBack }) {
   const { signUpEmail } = useAuth()
-  const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
   const [again, setAgain] = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,7 +17,6 @@ export default function Signup({ name, onBack }) {
   async function submit(e) {
     e.preventDefault()
     setError('')
-    if (!/\S+@\S+\.\S+/.test(email.trim())) return setError('Confira o e-mail.')
     if (!long) return setError('A senha precisa ter pelo menos 6 caracteres.')
     if (!same) return setError('As duas senhas não são iguais.')
     setLoading(true)
@@ -38,16 +36,15 @@ export default function Signup({ name, onBack }) {
         <span className="on" />
       </div>
       <p className="muted small signup-count">Passo 2 de 2</p>
-      <h1>Prazer, {name.trim().split(' ')[0]}! Agora seu e-mail e uma senha</h1>
+      <h1>Prazer, {name.trim().split(' ')[0]}! Agora crie uma senha</h1>
+      <p className="muted">
+        Para entrar com <b className="text">{email.trim()}</b>.
+      </p>
 
       <form className="form login-form" onSubmit={submit} noValidate>
         <label>
-          E-mail
-          <input autoFocus type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@exemplo.com" />
-        </label>
-        <label>
           Senha
-          <PasswordField value={pass} onChange={setPass} autoComplete="new-password" />
+          <PasswordField value={pass} onChange={setPass} autoComplete="new-password" autoFocus />
         </label>
         <ul className="pass-rules">
           <li className={long ? 'ok' : ''}>

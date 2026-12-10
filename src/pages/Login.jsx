@@ -18,7 +18,10 @@ export default function Login({ invited }) {
   const [wait, setWait] = useState(0)
   const [step2, setStep2] = useState(false)
   const signup = mode === 'criar'
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const set = (k) => (e) => {
+    setForm({ ...form, [k]: e.target.value })
+    if (error) setError('')
+  }
   const go = (m) => {
     setMode(m)
     setError('')
@@ -43,7 +46,11 @@ export default function Login({ invited }) {
 
   async function submit(e) {
     e.preventDefault()
-    if (signup) return form.name.trim() && setStep2(true)
+    if (signup) {
+      if (!/\S+@\S+\.\S+/.test(form.email.trim())) return setError('Confira o e-mail.')
+      setError('')
+      return form.name.trim() && setStep2(true)
+    }
     setLoading(true)
     setError('')
     setInfo('')
@@ -116,7 +123,7 @@ export default function Login({ invited }) {
     )
   }
 
-  if (signup && step2) return <Signup name={form.name} onBack={() => setStep2(false)} />
+  if (signup && step2) return <Signup name={form.name} email={form.email} onBack={() => setStep2(false)} />
 
   return (
     <div className="login">
@@ -155,7 +162,16 @@ export default function Login({ invited }) {
               Como seus amigos te chamam?
               <input autoFocus autoComplete="name" maxLength={60} value={form.name} onChange={set('name')} placeholder="Seu nome" />
             </label>
-            <button className="btn primary big" disabled={!form.name.trim()}>
+            <label>
+              E-mail
+              <input type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} placeholder="voce@exemplo.com" />
+            </label>
+            {error && (
+              <div className="error" role="alert">
+                {error}
+              </div>
+            )}
+            <button className="btn primary big" disabled={!form.name.trim() || !form.email.trim()}>
               Continuar
             </button>
           </>
