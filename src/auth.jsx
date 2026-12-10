@@ -74,6 +74,11 @@ export function AuthProvider({ children }) {
     signInGoogle: () =>
       supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } } }),
     signInEmail: (email, password) => supabase.auth.signInWithPassword({ email, password }),
+    emailTaken: async (email) => {
+      if (DEMO) return false
+      const { data, error } = await supabase.rpc('email_taken', { p_email: email })
+      return error ? null : !!data
+    },
     recovering,
     finishRecovery: () => {
       setRecovering(false)

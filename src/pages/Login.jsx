@@ -9,7 +9,7 @@ import Signup from './Signup'
 const WAIT = 60
 
 export default function Login({ invited }) {
-  const { signInEmail, signInGoogle, sendReset } = useAuth()
+  const { signInEmail, signInGoogle, sendReset, emailTaken } = useAuth()
   const [mode, setMode] = useState('entrar')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [loading, setLoading] = useState(false)
@@ -48,8 +48,13 @@ export default function Login({ invited }) {
     e.preventDefault()
     if (signup) {
       if (!/\S+@\S+\.\S+/.test(form.email.trim())) return setError('Confira o e-mail.')
+      if (!form.name.trim()) return
       setError('')
-      return form.name.trim() && setStep2(true)
+      setLoading(true)
+      const taken = await emailTaken(form.email.trim())
+      setLoading(false)
+      if (taken) return setError('taken')
+      return setStep2(true)
     }
     setLoading(true)
     setError('')
@@ -162,13 +167,22 @@ export default function Login({ invited }) {
               E-mail
               <input type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} placeholder="voce@exemplo.com" />
             </label>
-            {error && (
+            {error === 'taken' ? (
               <div className="error" role="alert">
-                {error}
+                Já existe uma conta com esse e-mail.{' '}
+                <button type="button" className="link-btn inline-link" onClick={() => go('entrar')}>
+                  Entrar com ele
+                </button>
               </div>
+            ) : (
+              error && (
+                <div className="error" role="alert">
+                  {error}
+                </div>
+              )
             )}
-            <button className="btn primary big" disabled={!form.name.trim() || !form.email.trim()}>
-              Continuar
+            <button className="btn primary big" disabled={loading || !form.name.trim() || !form.email.trim()}>
+              {loading ? 'Conferindo…' : 'Continuar'}
             </button>
           </>
         ) : (
