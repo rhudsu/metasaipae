@@ -211,7 +211,7 @@ export default function ProjectDetail() {
         <section className="card celebrate">
           <PartyPopper size={22} aria-hidden="true" />
           <div className="grow">
-            <b>Tudo no último nível e etapas feitas!</b>
+            <b>{total ? 'Tudo no último nível e etapas feitas!' : 'Todas as metas no último nível!'}</b>
             <div className="muted small">Fechou tudo? Conclua o projeto.</div>
           </div>
           <button type="button" className="btn primary" onClick={conclude}>
@@ -267,6 +267,8 @@ export default function ProjectDetail() {
         </div>
       )}
 
+      {total > 0 && (
+        <>
       <div className="section-row">
         <h3 className="section-title">Etapas</h3>
       </div>
@@ -301,6 +303,8 @@ export default function ProjectDetail() {
           </summary>
           <ul className="steps">{[...groups.done].sort((a, b) => (b.done_at || '').localeCompare(a.done_at || '')).map(row)}</ul>
         </details>
+      )}
+        </>
       )}
 
       <BottomSheet open={linking} onClose={() => setLinking(false)} title="Ligar uma meta ao projeto">

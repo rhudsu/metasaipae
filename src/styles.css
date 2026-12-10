@@ -1298,10 +1298,6 @@ input[type='password']::-ms-reveal { display: none; }
 .goal-draft-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-2); align-items: end; }
 .goal-draft-row .chip-grid button { font-size: 0.85rem; padding: 0 4px; }
 .draft-goal { margin-bottom: 0; }
-.steps-toggle { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 8px 14px; border: 1px dashed var(--border); border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.steps-toggle > span { flex: 1; display: flex; flex-wrap: wrap; gap: 0 6px; }
-.steps-toggle small { flex-basis: 100%; }
-.steps-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
 .forgot-link { align-self: flex-end; margin-top: -8px; color: var(--primary-text); font-size: 0.95rem; font-weight: 600; }
 .forgot-link:hover, .recover .link-btn:hover { color: var(--primary); }
 .recover { align-items: stretch; text-align: left; justify-content: flex-start; padding-top: var(--space-4); }

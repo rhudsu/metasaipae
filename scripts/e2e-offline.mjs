@@ -479,7 +479,7 @@ await step('atalho Marcar hoje abre o painel e marca a meta', async () => {
   expect(!(await page.evaluate(() => location.hash.includes('marcar'))), 'endereço continuou com marcar')
 })
 
-await step('novo projeto começa pelas metas com níveis e etapas opcionais', async () => {
+await step('novo projeto é feito só de metas com níveis, sem etapas', async () => {
   await go('#/projeto/novo')
   await page.locator('label:has-text("Nome") input').first().fill('Meia maratona')
   await page.click('button:has-text("Criar meta")')
@@ -498,14 +498,12 @@ await step('novo projeto começa pelas metas com níveis e etapas opcionais', as
   expect((await page.locator('.draft-goal', { hasText: 'Pedalar' }).count()) === 1, 'meta editada ficou duplicada')
   await page.click('button:has-text("Ligar uma minha")')
   await page.locator('[role=dialog] .create-option', { hasText: 'Meditar' }).click()
-  expect((await page.locator('input[aria-label="Nova etapa"]').count()) === 0, 'etapas deveriam começar fechadas')
-  await page.click('button.steps-toggle')
-  await page.locator('input[aria-label="Nova etapa"]').fill('Comprar tênis')
+  expect((await page.locator('input[aria-label="Nova etapa"], .steps-toggle').count()) === 0, 'formulário não deveria ter etapas')
   await page.click('button.primary.big:has-text("Criar projeto")')
   await page.waitForSelector('h3:has-text("Metas do projeto")', { timeout: 5000 })
   await page.locator('.project-goal', { hasText: 'Pedalar' }).locator('text=Nível 1/4').waitFor({ timeout: 3000 })
   await page.locator('.project-goal', { hasText: 'Meditar' }).waitFor({ timeout: 3000 })
-  await page.locator('text=Comprar tênis').first().waitFor({ timeout: 3000 })
+  expect((await page.locator('h3.section-title:has-text("Etapas")').count()) === 0, 'projeto novo não deveria mostrar etapas')
   await page.click('a:has-text("Editar")')
   await page.click('a[aria-label="Editar Pedalar"]')
   await page.waitForURL(/\/meta\/.+\/editar/, { timeout: 3000 })

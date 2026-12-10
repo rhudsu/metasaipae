@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronDown, Link2, Pencil, Plus, X } from 'lucide-react'
+import { Link2, Pencil, Plus, X } from 'lucide-react'
 import { deleteProject, getGoals, getProject, saveGoal, saveProject } from '../lib/api'
 import { useAuth } from '../auth'
 import { readCache, writeCache } from '../lib/cache'
@@ -35,8 +35,6 @@ export default function ProjectForm() {
   const confirm = useConfirm()
   const prefs = usePrefs()
   const [project, setProject] = useState(id ? null : { ...EMPTY, is_hidden: prefs.hide_new })
-  const [steps, setSteps] = useState([])
-  const [draft, setDraft] = useState('')
   const [dueDays, setDueDays] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -46,7 +44,6 @@ export default function ProjectForm() {
   const [mine, setMine] = useState(() => readCache(`today-goals:${user.id}`) || [])
   const [linked, setLinked] = useState([])
   const [linking, setLinking] = useState(false)
-  const [stepsOpen, setStepsOpen] = useState(false)
 
   useEffect(() => {
     if (id)
@@ -80,20 +77,12 @@ export default function ProjectForm() {
     setProject({ ...project, due_on: n ? toKey(addDays(today(), n)) : null })
   }
 
-  function addDraft() {
-    const t = draft.trim()
-    if (!t) return
-    setSteps([...steps, t.slice(0, 120)])
-    setDraft('')
-  }
-
   async function submit(e) {
     e.preventDefault()
     setSaving(true)
     setError('')
     try {
-      const all = draft.trim() ? [...steps, draft.trim().slice(0, 120)] : steps
-      const saved = await saveProject(project, all)
+      const saved = await saveProject(project)
       if (!id) await linkGoals(saved)
       navigate(`/projeto/${saved.id}`, { replace: true })
     } catch (err) {
@@ -115,7 +104,7 @@ export default function ProjectForm() {
   }
 
   async function remove() {
-    if (!(await confirm({ title: 'Apagar projeto?', message: 'O projeto e todas as etapas somem. Não dá para desfazer.', confirmLabel: 'Apagar', danger: true }))) return
+    if (!(await confirm({ title: 'Apagar projeto?', message: 'O projeto some e as metas ficam soltas. Não dá para desfazer.', confirmLabel: 'Apagar', danger: true }))) return
     await deleteProject(id)
     navigate('/', { replace: true })
   }
@@ -270,48 +259,6 @@ export default function ProjectForm() {
             </div>
           </BottomSheet>
 
-          <button type="button" className="steps-toggle" aria-expanded={stepsOpen || steps.length > 0} onClick={() => setStepsOpen(!stepsOpen)}>
-            <span>
-              <b>Etapas</b> <span className="muted">(opcional)</span>
-              <small className="muted">Coisas de uma vez só, ex.: comprar tênis</small>
-            </span>
-            <ChevronDown size={20} aria-hidden="true" />
-          </button>
-          {(stepsOpen || steps.length > 0) && (
-            <>
-          {steps.length > 0 && (
-            <ol className="draft-steps" aria-labelledby="etapas-label">
-              {steps.map((s, i) => (
-                <li key={i}>
-                  <span>{s}</span>
-                  <button type="button" className="icon-btn" aria-label={`Tirar ${s}`} onClick={() => setSteps(steps.filter((_, j) => j !== i))}>
-                    <X size={18} />
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-          <div className="add-step">
-            <input
-              value={draft}
-              maxLength={120}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  addDraft()
-                }
-              }}
-              placeholder={steps.length ? 'Próxima etapa' : 'Primeira etapa, ex.: Comprar tênis'}
-              aria-label="Nova etapa"
-            />
-            <button type="button" className="btn" onClick={addDraft} disabled={!draft.trim()} aria-label="Adicionar etapa">
-              <Plus size={18} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="muted small">Pode começar com poucas. Dá para adicionar e mudar etapas depois.</div>
-            </>
-          )}
         </>
       )}
 
