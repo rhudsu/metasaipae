@@ -5,6 +5,7 @@ import { useAuth } from './auth'
 import { DEMO } from './lib/supabase'
 import Login from './pages/Login'
 import Welcome from './pages/Welcome'
+import Legal from './pages/Legal'
 import NewPassword from './pages/NewPassword'
 import Today from './pages/Today'
 import GoalForm from './pages/GoalForm'
@@ -41,6 +42,9 @@ export default function App() {
   }, [user])
 
   if (session === undefined) return <div className="center muted" aria-busy="true">Carregando…</div>
+
+  const legal = location.pathname.match(/^\/(privacidade|termos)\/?$/)
+  if (legal) return <Legal kind={legal[1]} />
 
   if (recovering) return <NewPassword />
 

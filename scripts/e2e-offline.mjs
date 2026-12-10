@@ -491,6 +491,13 @@ await step('quem entra com Google só escolhe o nome e cria a conta', async () =
   expect(name === 'Novo Amigo', `nome salvo: ${name}`)
 })
 
+await step('páginas de privacidade e termos abrem sem precisar entrar', async () => {
+  await go('#/privacidade')
+  await page.waitForSelector('h1:has-text("Política de Privacidade")')
+  await page.click('.legal a:has-text("Termos de Uso")')
+  await page.waitForSelector('h1:has-text("Termos de Uso")')
+})
+
 await step('atalho Marcar hoje abre o painel e marca a meta', async () => {
   await go('#/?marcar=1')
   await page.waitForSelector('[role=dialog][aria-label="Marcar hoje"]')

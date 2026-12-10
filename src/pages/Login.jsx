@@ -174,6 +174,9 @@ export default function Login({ invited }) {
         {signup ? 'Criar conta com Google' : 'Entrar com Google'}
       </button>
       <InstallApp />
+      <p className="muted small legal-links">
+        <a href="/termos">Termos de Uso</a> · <a href="/privacidade">Privacidade</a>
+      </p>
     </div>
   )
 }
