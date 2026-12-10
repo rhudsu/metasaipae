@@ -466,6 +466,21 @@ await step('organizar muda a ordem das metas arrastando e pelo teclado', async (
   expect(pos >= 2, 'ordem não foi salva')
 })
 
+await step('meta semanal escolhe dias e só deixa salvar com dias suficientes', async () => {
+  await go('#/meta/nova')
+  await page.locator('label:has-text("Nome") input').fill('Cinema')
+  await page.click('.type-option:has-text("Semanal")')
+  await page.locator('label:has-text("Dias por semana") input').fill('3')
+  await page.click('button:has-text("Dias da semana")')
+  await page.locator('.field-warn', { hasText: 'pelo menos 3 dias' }).waitFor({ timeout: 2000 })
+  await page.locator('label:has-text("Dias por semana") input').fill('1')
+  expect((await page.locator('.field-warn').count()) === 0, 'aviso continuou com 1x por semana')
+  await page.click('button.primary.big')
+  await page.waitForSelector('h1:has-text("Cinema")', { timeout: 4000 })
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).goals.find((g) => g.title === 'Cinema'), KEY)
+  expect(saved.type === 'weekly' && JSON.stringify(saved.weekdays) === '[0,6]', `salvou: ${saved.type} ${JSON.stringify(saved.weekdays)}`)
+})
+
 await step('atalho Marcar hoje abre o painel e marca a meta', async () => {
   await go('#/?marcar=1')
   await page.waitForSelector('[role=dialog][aria-label="Marcar hoje"]')

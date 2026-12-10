@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import nodeCrypto from 'node:crypto'
 import ece from 'http_ece'
-import { b64u, doneToday, encryptPayload, isDue, localParts, makeVapidKeys, messageFor, unb64u, vapidHeader, weekDays } from '../../supabase/functions/lembretes/index.ts'
+import { b64u, doneToday, onDay, encryptPayload, isDue, localParts, makeVapidKeys, messageFor, unb64u, vapidHeader, weekDays } from '../../supabase/functions/lembretes/index.ts'
 
 const TZ = 'America/Sao_Paulo'
 const at = (iso) => new Date(iso)
@@ -183,5 +183,13 @@ describe('aviso de quem foi marcado', () => {
     const pushed = calls.find((c) => c.url === sub.endpoint)
     const msg = JSON.parse(ece.decrypt(Buffer.from(pushed.body), { version: 'aes128gcm', privateKey: ua, authSecret: auth }).toString())
     expect(msg).toEqual({ title: 'Ana marcou você num post', body: 'valeu @Beto pelo treino', url: '/feed', tag: `marcou-${C}` })
+  })
+})
+
+describe('lembrete em dias da semana', () => {
+  it('só toca nos dias marcados', () => {
+    expect(onDay({ type: 'weekly', weekdays: [0, 6] }, '2026-12-12')).toBe(true)
+    expect(onDay({ type: 'weekly', weekdays: [0, 6] }, '2026-12-09')).toBe(false)
+    expect(onDay({ type: 'daily', weekdays: null }, '2026-12-09')).toBe(true)
   })
 })

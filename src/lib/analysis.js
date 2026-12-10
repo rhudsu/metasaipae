@@ -63,7 +63,7 @@ function rateBetween(goal, map, from, to) {
   if (typeOf(goal).period === 'week') {
     const ratio = {}
     for (const k in map) ratio[k] = dayRatio(goal, map[k])
-    const w = weeklyCredit(ratio, from, to, Number(goal.target))
+    const w = weeklyCredit(ratio, from, to, Number(goal.target), (k) => scheduledOn(goal, k))
     return w.expected ? Math.min(1, w.credit / w.expected) : null
   }
   let sum = 0, n = 0

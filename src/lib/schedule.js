@@ -5,7 +5,7 @@ const NAMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sá
 export const WEEKEND = [0, 6]
 export const WORKDAYS = [1, 2, 3, 4, 5]
 
-export const canSchedule = (goal) => typeOf(goal).period === 'day' && goal.type !== 'avoid'
+export const canSchedule = (goal) => ['day', 'week'].includes(typeOf(goal).period) && goal.type !== 'avoid'
 
 export function weekdaysOf(goal) {
   const w = goal?.weekdays

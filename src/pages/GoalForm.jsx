@@ -105,6 +105,8 @@ export default function GoalForm() {
     setGoal({ ...goal, unit: u.unit, target: id ? goal.target : u.target })
   }
   const someDays = Array.isArray(goal.weekdays) && goal.weekdays.length > 0
+  const weeklyGoal = type?.period === 'week'
+  const fewDays = weeklyGoal && someDays && goal.weekdays.length < (Number(goal.target) || 1)
   const toggleDay = (d) => {
     const cur = goal.weekdays || []
     const next = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]
@@ -142,6 +144,7 @@ export default function GoalForm() {
 
   async function submit(e) {
     e.preventDefault()
+    if (!groupId && canSchedule(goal) && fewDays) return setError(`Marque pelo menos ${goal.target} dias ou diminua as vezes por semana.`)
     setSaving(true)
     try {
       if (groupId) {
@@ -294,7 +297,7 @@ export default function GoalForm() {
           <div className="label" id="dias-label">Quais dias?</div>
           <div className="segmented" role="group" aria-labelledby="dias-label">
             <button type="button" className={!someDays ? 'on' : ''} aria-pressed={!someDays} onClick={() => setGoal({ ...goal, weekdays: null })}>
-              Todo dia
+              {weeklyGoal ? 'Qualquer dia' : 'Todo dia'}
             </button>
             <button type="button" className={someDays ? 'on' : ''} aria-pressed={someDays} onClick={() => !someDays && setGoal({ ...goal, weekdays: [...WEEKEND] })}>
               Dias da semana
@@ -316,7 +319,16 @@ export default function GoalForm() {
                   </button>
                 ))}
               </div>
-              <div className="muted small">{weekdaysLabel(goal)}. Nos outros dias ela continua na tela Hoje, só que apagadinha e no fim da lista, e esses dias não contam na sua porcentagem.</div>
+              {fewDays ? (
+                <div className="field-warn">Marque pelo menos {goal.target} dias para fazer {goal.target}x por semana.</div>
+              ) : (
+                <div className="muted small">
+                  {weekdaysLabel(goal)}.{' '}
+                  {weeklyGoal
+                    ? 'A semana conta pelos dias marcados, e o lembrete só toca neles. Nos outros dias a meta fica apagadinha e no fim da lista.'
+                    : 'Nos outros dias ela continua na tela Hoje, só que apagadinha e no fim da lista, e esses dias não contam na sua porcentagem.'}
+                </div>
+              )}
             </>
           )}
         </>

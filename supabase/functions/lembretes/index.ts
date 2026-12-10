@@ -92,6 +92,12 @@ export function weekDays(day: string) {
   return Array.from({ length: 7 }, (_, i) => dayKey(new Date(d.getTime() + (i - back) * 86400000)))
 }
 
+export function onDay(goal: any, day: string) {
+  const w = goal.weekdays
+  if (!Array.isArray(w) || w.length === 0 || w.length >= 7 || goal.type === 'avoid') return true
+  return w.map(Number).includes(new Date(`${day}T12:00:00Z`).getUTCDay())
+}
+
 export function doneToday(goal: any, checkins: { day: string; value: number }[], day: string) {
   const val = (k: string) => checkins.filter((c) => c.day === k).reduce((n, c) => n + Number(c.value), 0)
   if (goal.type === 'weekly') {
@@ -209,8 +215,8 @@ export async function run(req: Request) {
   }
 
   const now = new Date()
-  const reminders = await q('goal_reminders?select=*,goals(id,title,type,target,unit,archived,track_slips)')
-  const due = reminders.filter((r: any) => r.goals && !r.goals.archived && !(r.goals.type === 'avoid' && r.goals.track_slips) && isDue(r, now))
+  const reminders = await q('goal_reminders?select=*,goals(id,title,type,target,unit,archived,track_slips,weekdays)')
+  const due = reminders.filter((r: any) => r.goals && !r.goals.archived && !(r.goals.type === 'avoid' && r.goals.track_slips) && onDay(r.goals, localParts(now, r.tz).day) && isDue(r, now))
   if (!due.length) return new Response('{"sent":0}', { headers: cors })
 
   const ids = due.map((r: any) => r.goal_id).join(',')

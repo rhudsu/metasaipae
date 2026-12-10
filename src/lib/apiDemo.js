@@ -4,7 +4,7 @@ import { fillCleanDays } from './avoid'
 import { queueable } from './outbox'
 import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
 
-export const DEMO_KEY = 'metas-demo-v14'
+export const DEMO_KEY = 'metas-demo-v15'
 const KEY = DEMO_KEY
 const ME = 'me'
 
@@ -67,7 +67,7 @@ function seed() {
     g('g30', ME, 'Estudar inglês', 'time', 30, '#ffa657', { unit: 'min' }),
     g('g31', ME, 'Correr', 'count', 10, '#F97316', { unit: 'km', project_id: 'pr1', levels: [5, 10, 15, 21] }),
     g('g32', ME, 'Treinos de corrida', 'weekly', 3, '#22C55E', { project_id: 'pr1', levels: [3, 4, 5] }),
-    g('g33', ME, 'Ver um filme', 'daily', 1, '#f778ba', { weekdays: [0, 6] }),
+    g('g33', ME, 'Ver um filme', 'weekly', 1, '#f778ba', { weekdays: [0, 6] }),
   ]
   const windows = { g15: [s3, e3], g16: [s3, e3], g17: [s3, e3], g18: [s4, e4], g19: [s4, e4], g20: [s4, e4] }
   const odds = { g15: 0.9, g16: 0.7, g17: 0.8, g18: 0.9, g19: 0.75, g20: 0.5, g1: 0.62, g2: 0.8, g3: 0.7, g4: 0.5, g5: 0.5, g6: 0.9, g7: 0.75, g8: 0.85, g9: 0.7, g10: 0.6, g11: 0.8, g12: 0.6, g13: 0.7, g14: 0.6, g30: 0.7, g31: 0.75, g32: 0.6, g33: 0.8 }

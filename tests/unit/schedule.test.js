@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { canSchedule, describeGoal, scheduledOn, sortGoals, weekdaysLabel } from '../../src/lib/schedule'
 import { analyze, overallMap } from '../../src/lib/analysis'
-import { goalPeriod } from '../../src/lib/periods'
+import { goalPeriod, weeklyCredit } from '../../src/lib/periods'
 import { levelReady } from '../../src/lib/levels'
 import { addDays, toKey, today } from '../../src/lib/dates'
 
@@ -22,10 +22,23 @@ describe('metas em dias da semana', () => {
     expect(scheduledOn({ ...movie, weekdays: null }, '2026-12-09')).toBe(true)
   })
 
-  it('metas semanais e de evitar não usam dias da semana', () => {
-    expect(canSchedule({ type: 'weekly' })).toBe(false)
+  it('meta semanal também pode ter dias; a de evitar não', () => {
+    expect(canSchedule({ type: 'weekly' })).toBe(true)
     expect(canSchedule({ type: 'avoid' })).toBe(false)
-    expect(scheduledOn({ type: 'weekly', weekdays: [1] }, '2026-12-09')).toBe(true)
+    expect(scheduledOn({ type: 'weekly', weekdays: [1] }, '2026-12-09')).toBe(false)
+    expect(scheduledOn({ type: 'avoid', weekdays: [1] }, '2026-12-09')).toBe(true)
+    expect(describeGoal({ type: 'weekly', target: 1, weekdays: [0, 6] })).toMatch(/· Sáb e Dom$/)
+  })
+
+  it('semana da meta semanal conta só pelos dias marcados', () => {
+    const on = (k) => [0, 6].includes(new Date(k + 'T12:00').getDay())
+    const sat = { '2026-12-05': 1 }
+    const full = weeklyCredit(sat, new Date('2026-11-30T00:00'), new Date('2026-12-06T00:00'), 1, on)
+    expect(full).toEqual({ credit: 1, expected: 1 })
+    const midweek = weeklyCredit({}, new Date('2026-12-07T00:00'), new Date('2026-12-09T00:00'), 1, on)
+    expect(midweek.expected).toBe(0)
+    const tooMany = weeklyCredit(sat, new Date('2026-11-30T00:00'), new Date('2026-12-06T00:00'), 3, on)
+    expect(tooMany.expected).toBe(2)
   })
 
   it('descreve os dias em português', () => {
