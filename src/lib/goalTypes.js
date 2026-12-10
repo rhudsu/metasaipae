@@ -89,6 +89,8 @@ export const UNITS = [
   { unit: 'repetições', target: 50, adds: [5, 10, 20] },
 ]
 
+export const UNIT_CHOICES = UNITS.filter((u) => ['vezes', 'ml', 'páginas', 'km'].includes(u.unit))
+
 export function quickAddsOf(goal) {
   const t = typeOf(goal)
   if (t.input !== 'amount' || t.timer) return []

@@ -318,7 +318,7 @@ function shrinkImage(file, max = 1280, square = false) {
   })
 }
 
-const GOAL_FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo', 'track_slips']
+const GOAL_FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo', 'track_slips', 'weekdays', 'levels']
 const pick = (o) => Object.fromEntries(GOAL_FIELDS.map((k) => [k, o[k] ?? null]))
 
 export async function getGroupGoals(groupId) {
@@ -346,8 +346,8 @@ export async function createGroupGoal({ groupId, userId, goal }) {
   const gg = check(
     await supabase.from('group_goals').insert({ ...pick(goal), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null }).select().single()
   )
-  await acceptGroupGoal(gg, userId)
-  return gg
+  const mine = await acceptGroupGoal(gg, userId)
+  return { ...gg, mine }
 }
 
 export async function acceptGroupGoal(groupGoal, userId) {

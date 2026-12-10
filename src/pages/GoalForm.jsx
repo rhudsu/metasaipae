@@ -9,7 +9,7 @@ import { createGroupGoal, deleteGoal, deleteReminder, getGoal, getGroup, getProj
 import { buildLevels, canLevel, levelsAfter, levelsBefore } from '../lib/levels'
 import LevelsEditor from '../components/LevelsEditor'
 import { enablePush, pushState } from '../lib/push'
-import { COLOR_NAMES, COLORS, GOAL_TYPES, UNITS } from '../lib/goalTypes'
+import { COLOR_NAMES, COLORS, GOAL_TYPES, UNIT_CHOICES } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
 import { fail } from '../lib/notice'
 import { usePrefs } from '../lib/prefs'
@@ -78,7 +78,7 @@ export default function GoalForm() {
 
   useEffect(() => {
     if (groupId) getGroup(groupId).then((g) => setGroupName(g.name)).catch(() => {})
-    else getProjects(user.id).then((list) => setProjects(list.filter((p) => !p.done_at))).catch(() => {})
+    getProjects(user.id).then((list) => setProjects(list.filter((p) => !p.done_at))).catch(() => {})
   }, [groupId])
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function GoalForm() {
   const draftLevels = levelsDraft ?? levelsAfter(goal)
   const pastLevels = levelsBefore(goal).filter((n) => n !== Number(goal.target) && !draftLevels.includes(n))
   const levelPreview = hasLevels ? buildLevels(goal.target, draftLevels, pastLevels) : null
-  const custom = customUnit || (!!goal.unit && !UNITS.some((u) => u.unit === goal.unit))
+  const custom = customUnit || (!!goal.unit && !UNIT_CHOICES.some((u) => u.unit === goal.unit))
   const pickUnit = (u) => {
     setCustomUnit(false)
     setGoal({ ...goal, unit: u.unit, target: id ? goal.target : u.target })
@@ -144,23 +144,23 @@ export default function GoalForm() {
 
   async function submit(e) {
     e.preventDefault()
-    if (!groupId && canSchedule(goal) && fewDays) return setError(`Marque pelo menos ${goal.target} dias ou diminua as vezes por semana.`)
+    if (canSchedule(goal) && fewDays) return setError(`Marque pelo menos ${goal.target} dias ou diminua as vezes por semana.`)
     setSaving(true)
     try {
-      if (groupId) {
-        const extra = challenge ? { starts_on: startsOn, ends_on: toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)) } : {}
-        await createGroupGoal({ groupId, userId: user.id, goal: { ...goal, ...extra, target: Number(goal.target) || 1 } })
-        return navigate(`/grupo/${groupId}`, { replace: true })
-      }
-      const saved = await saveGoal({
-        ...goal,
-        user_id: user.id,
+      const shared = {
         target: Number(goal.target) || 1,
         unit: goal.unit || null,
         levels: canLevel(goal) ? levelPreview : null,
         weekdays: canSchedule(goal) && goal.weekdays?.length ? [...goal.weekdays].sort() : null,
-        project_id: goal.project_id || null,
-      })
+      }
+      if (groupId) {
+        const extra = challenge ? { starts_on: startsOn, ends_on: toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)) } : {}
+        const { mine } = await createGroupGoal({ groupId, userId: user.id, goal: { ...goal, ...extra, ...shared } })
+        if (mine?.id && goal.project_id) await saveGoal({ id: mine.id, project_id: goal.project_id }).catch(fail)
+        if (mine?.id) await storeReminder(mine.id)
+        return navigate(`/grupo/${groupId}`, { replace: true })
+      }
+      const saved = await saveGoal({ ...goal, ...shared, user_id: user.id, project_id: goal.project_id || null })
       keepGoal(user.id, saved)
       await storeReminder(saved.id)
       navigate(params.get('projeto') && saved.project_id ? `/projeto/${saved.project_id}` : `/meta/${saved.id}`, { replace: true })
@@ -260,7 +260,7 @@ export default function GoalForm() {
         <>
           <div className="label" id="unidade-label">Unidade</div>
           <div className="chip-grid unit-grid" role="group" aria-labelledby="unidade-label">
-            {UNITS.map((u) => (
+            {UNIT_CHOICES.map((u) => (
               <button type="button" key={u.unit} className={!custom && (goal.unit || 'vezes') === u.unit ? 'on' : ''} aria-pressed={!custom && (goal.unit || 'vezes') === u.unit} onClick={() => pickUnit(u)}>
                 {u.unit}
               </button>
@@ -292,7 +292,7 @@ export default function GoalForm() {
         </label>
       )}
 
-      {!groupId && canSchedule(goal) && (
+      {canSchedule(goal) && (
         <>
           <div className="label" id="dias-label">Quais dias?</div>
           <div className="segmented" role="group" aria-labelledby="dias-label">
@@ -334,7 +334,7 @@ export default function GoalForm() {
         </>
       )}
 
-      {!groupId && canLevel(goal) && (
+      {canLevel(goal) && (
         <div className="levels-box">
           <label className="switch">
             <span>
@@ -347,9 +347,9 @@ export default function GoalForm() {
         </div>
       )}
 
-      {!groupId && (projects.length > 0 || goal.project_id) && (
+      {(projects.length > 0 || goal.project_id) && (
         <label>
-          Projeto
+          {groupId ? 'Projeto (só na sua meta)' : 'Projeto'}
           <select value={goal.project_id || ''} onChange={(e) => setGoal({ ...goal, project_id: e.target.value || null })}>
             <option value="">Nenhum</option>
             {projects.map((p) => (
@@ -401,12 +401,12 @@ export default function GoalForm() {
         </label>
       )}
 
-      {!groupId && !(goal.type === 'avoid' && goal.track_slips) && (
+      {!(goal.type === 'avoid' && goal.track_slips) && (
         <>
           <label className="switch">
             <input type="checkbox" checked={rem.on} onChange={(e) => toggleReminder(e.target.checked)} />
             <span>
-              Lembrar de marcar <small className="muted">Notificação se ainda não marcou no dia</small>
+              Lembrar de marcar <small className="muted">{groupId ? 'Só para você. ' : ''}Notificação se ainda não marcou no dia</small>
             </span>
           </label>
           {rem.on && (

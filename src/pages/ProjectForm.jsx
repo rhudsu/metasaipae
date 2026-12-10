@@ -8,7 +8,7 @@ import { buildLevels } from '../lib/levels'
 import LevelsEditor from '../components/LevelsEditor'
 import { describeGoal } from '../lib/schedule'
 import BottomSheet from '../components/BottomSheet'
-import { COLOR_NAMES, COLORS } from '../lib/goalTypes'
+import { COLOR_NAMES, COLORS, UNIT_CHOICES } from '../lib/goalTypes'
 import { addDays, shortDate, toKey, today } from '../lib/dates'
 import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
@@ -26,7 +26,7 @@ const DUES = [
 ]
 
 const EMPTY = { title: '', description: '', color: '#F97316', due_on: null, is_hidden: false }
-const QUICK_UNITS = ['km', 'minutos', 'vezes', 'páginas']
+const QUICK_UNITS = UNIT_CHOICES.map((u) => u.unit)
 const NEW_GOAL = { title: '', target: 5, unit: 'km', next: [] }
 
 export default function ProjectForm() {

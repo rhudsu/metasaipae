@@ -1144,7 +1144,8 @@ input[type='password']::-ms-reveal { display: none; }
 .accent-dot.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
 .settings-card .switch { display: flex; }
 :root[data-accent='alice']:not([data-theme='light']):not([data-theme='alice']) .switch input[type='checkbox']:checked::after { background: #0f172a; }
-.chip-grid.unit-grid { grid-template-columns: repeat(3, 1fr); }
+.chip-grid.unit-grid { display: flex; }
+.chip-grid.unit-grid button { flex: 1 1 auto; padding: 0 8px; }
 
 .medal-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-muted); border: 2px solid var(--border); }
 .medal-icon.tier-1 { background: rgba(205, 127, 50, 0.18); color: #cd7f32; border-color: #cd7f32; }

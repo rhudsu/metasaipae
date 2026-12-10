@@ -518,7 +518,7 @@ function toDataUrl(file, max = 900) {
   })
 }
 
-const FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo', 'track_slips']
+const FIELDS = ['title', 'type', 'target', 'unit', 'color', 'require_photo', 'track_slips', 'weekdays', 'levels']
 const pick = (o) => Object.fromEntries(FIELDS.map((k) => [k, o[k] ?? null]))
 
 export function getGroupGoals(groupId) {
@@ -548,8 +548,8 @@ export async function createGroupGoal({ groupId, userId, goal }) {
   await pause()
   const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, created_at: new Date().toISOString() }
   db.groupGoals.push(gg)
-  await acceptGroupGoal(gg, userId)
-  return wait(gg)
+  const mine = await acceptGroupGoal(gg, userId)
+  return wait({ ...gg, mine })
 }
 
 export async function acceptGroupGoal(groupGoal, userId) {

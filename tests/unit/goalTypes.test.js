@@ -49,5 +49,11 @@ describe('unidades da Contagem', () => {
     expect(quickAddsOf(goal({ type: 'count', unit: 'capítulos' }))).toEqual([1, 5, 10])
     expect(quickAddsOf(goal({ type: 'daily' }))).toEqual([])
     expect(new Set(UNITS.map((u) => u.unit)).size).toBe(UNITS.length)
+    expect(quickAddsOf(goal({ type: 'count', unit: 'passos' }))).toEqual([1000, 2000, 5000])
+  })
+
+  it('formulário mostra só 4 unidades, mais Outra', async () => {
+    const { UNIT_CHOICES } = await import('../../src/lib/goalTypes')
+    expect(UNIT_CHOICES.map((u) => u.unit)).toEqual(['vezes', 'ml', 'páginas', 'km'])
   })
 })

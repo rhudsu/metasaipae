@@ -443,6 +443,31 @@ await step('arrastar a meta para o lado tira do projeto sem apagar a meta', asyn
   await page.locator('text=Treinos de corrida').first().waitFor({ timeout: 3000 })
 })
 
+await step('meta de grupo tem dias da semana, níveis, projeto e lembrete', async () => {
+  await go('#/grupo/grp1/nova-meta')
+  await page.waitForSelector('h1:has-text("Nova meta do grupo")')
+  await page.locator('label:has-text("Nome") input').fill('Pedalar juntos')
+  await page.click('button.type-option:has-text("Contagem")')
+  await page.click('.unit-grid button:has-text("km")')
+  await page.locator('label:has-text("Quantidade por dia") input').fill('10')
+  await page.click('button:has-text("Dias da semana")')
+  await page.locator('.switch', { hasText: 'Subir de nível aos poucos' }).locator('input').click()
+  await addLevels(['20'])
+  await page.locator('label:has-text("Projeto") select').selectOption('pr1')
+  expect((await page.locator('.switch', { hasText: 'Lembrar de marcar' }).count()) === 1, 'lembrete não aparece na meta de grupo')
+  await page.click('button.primary.big')
+  await page.waitForFunction(() => location.hash === '#/grupo/grp1', null, { timeout: 5000 })
+  await page.waitForTimeout(300)
+  const saved = await page.evaluate((key) => {
+    const db = JSON.parse(localStorage.getItem(key))
+    const gg = db.groupGoals.find((g) => g.title === 'Pedalar juntos')
+    const mine = db.goals.find((g) => g.group_goal_id === gg?.id && g.user_id === 'me')
+    return { gg: gg && { w: gg.weekdays, l: gg.levels }, mine: mine && { w: mine.weekdays, l: mine.levels, p: mine.project_id } }
+  }, KEY)
+  expect(JSON.stringify(saved.gg) === '{"w":[0,6],"l":[10,20]}', `meta do grupo: ${JSON.stringify(saved.gg)}`)
+  expect(JSON.stringify(saved.mine) === '{"w":[0,6],"l":[10,20],"p":"pr1"}', `minha meta: ${JSON.stringify(saved.mine)}`)
+})
+
 await step('meta em dias da semana fica apagada e no fim nos outros dias', async () => {
   const off = [1, 2, 3, 4, 5, 6, 0].filter((d) => d !== new Date().getDay()).slice(0, 2)
   await go('#/meta/nova')
