@@ -968,8 +968,7 @@ textarea, input, [contenteditable] { -webkit-user-select: text; user-select: tex
 .chip-grid.three { grid-template-columns: repeat(3, 1fr); }
 .chip-grid button { min-height: var(--touch); border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text-muted); font: inherit; font-weight: 700; cursor: pointer; }
 .chip-grid button.on { border-color: var(--primary); background: rgb(var(--primary-rgb) / 0.16); color: var(--text); }
-.colors { flex-wrap: wrap; }
-.colors { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); justify-content: space-between; gap: 4px; }
+.colors { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 44px); justify-content: space-between; gap: 4px; }
 .colors .color { width: 100%; height: auto; aspect-ratio: 1; }
 .page-head.compact { margin-bottom: 0; }
 .invite-card-page { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-6); }
