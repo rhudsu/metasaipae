@@ -16,6 +16,7 @@ export default function Login({ invited }) {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [wait, setWait] = useState(0)
+  const [step2, setStep2] = useState(false)
   const signup = mode === 'criar'
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const go = (m) => {
@@ -42,6 +43,7 @@ export default function Login({ invited }) {
 
   async function submit(e) {
     e.preventDefault()
+    if (signup) return form.name.trim() && setStep2(true)
     setLoading(true)
     setError('')
     setInfo('')
@@ -114,7 +116,7 @@ export default function Login({ invited }) {
     )
   }
 
-  if (signup) return <Signup onBack={() => go('entrar')} />
+  if (signup && step2) return <Signup name={form.name} onBack={() => setStep2(false)} />
 
   return (
     <div className="login">
@@ -143,26 +145,44 @@ export default function Login({ invited }) {
       </div>
 
       <form className="form login-form" onSubmit={submit}>
-        <label>
-          E-mail
-          <input required type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} />
-        </label>
-        <label>
-          Senha
-          <PasswordField value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete="current-password" />
-        </label>
-        <button type="button" className="link-btn forgot-link" onClick={() => go('esqueci')}>
-          Esqueci minha senha
-        </button>
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
+        {signup ? (
+          <>
+            <div className="signup-steps" aria-label="Passo 1 de 2">
+              <span className="on" />
+              <span />
+            </div>
+            <label>
+              Como seus amigos te chamam?
+              <input autoFocus autoComplete="name" maxLength={60} value={form.name} onChange={set('name')} placeholder="Seu nome" />
+            </label>
+            <button className="btn primary big" disabled={!form.name.trim()}>
+              Continuar
+            </button>
+          </>
+        ) : (
+          <>
+            <label>
+              E-mail
+              <input required type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} />
+            </label>
+            <label>
+              Senha
+              <PasswordField value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete="current-password" />
+            </label>
+            <button type="button" className="link-btn forgot-link" onClick={() => go('esqueci')}>
+              Esqueci minha senha
+            </button>
+            {error && (
+              <div className="error" role="alert">
+                {error}
+              </div>
+            )}
+            {info && <div className="notice" role="status">{info}</div>}
+            <button className="btn primary big" disabled={loading}>
+              {loading ? 'Aguarde…' : 'Entrar'}
+            </button>
+          </>
         )}
-        {info && <div className="notice" role="status">{info}</div>}
-        <button className="btn primary big" disabled={loading}>
-          {loading ? 'Aguarde…' : 'Entrar'}
-        </button>
       </form>
 
       <InstallApp />
