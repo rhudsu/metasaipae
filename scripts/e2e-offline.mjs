@@ -481,6 +481,16 @@ await step('meta semanal escolhe dias e só deixa salvar com dias suficientes', 
   expect(saved.type === 'weekly' && JSON.stringify(saved.weekdays) === '[0,6]', `salvou: ${saved.type} ${JSON.stringify(saved.weekdays)}`)
 })
 
+await step('quem entra com Google só escolhe o nome e cria a conta', async () => {
+  await go('#/boas-vindas')
+  await page.waitForSelector('h1:has-text("Quase lá!")')
+  await page.locator('label:has-text("Seu nome") input').fill('Novo Amigo')
+  await page.click('button.primary.big:has-text("Criar conta")')
+  await page.waitForSelector('.goal-card', { timeout: 4000 })
+  const name = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).profiles.find((p) => p.id === 'me')?.name, KEY)
+  expect(name === 'Novo Amigo', `nome salvo: ${name}`)
+})
+
 await step('atalho Marcar hoje abre o painel e marca a meta', async () => {
   await go('#/?marcar=1')
   await page.waitForSelector('[role=dialog][aria-label="Marcar hoje"]')

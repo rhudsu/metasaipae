@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { DEMO, supabase } from './lib/supabase'
-import { DEMO_KEY, getProfile } from './lib/apiDemo'
+import { DEMO_KEY, getProfile, updateProfile as updateDemoProfile } from './lib/apiDemo'
 import { clearCache, readCache, writeCache } from './lib/cache'
 
 const AuthContext = createContext(null)
@@ -47,9 +47,22 @@ export function AuthProvider({ children }) {
     reloadProfile()
   }, [userId])
 
+  const user = session?.user ?? null
   const value = {
     session,
-    user: session?.user ?? null,
+    user,
+    needsName: !DEMO && user?.app_metadata?.provider === 'google' && !user?.user_metadata?.onboarded,
+    finishSignup: async (name) => {
+      if (DEMO) await updateDemoProfile(userId, { name })
+      else {
+        const { error: e } = await supabase.from('profiles').update({ name }).eq('id', userId)
+        if (e) throw e
+      }
+      const { data, error } = DEMO ? { data: {} } : await supabase.auth.updateUser({ data: { onboarded: true, full_name: name } })
+      if (error) throw error
+      setProfile((p) => ({ ...p, name }))
+      if (data?.user) setSession((s) => (s ? { ...s, user: data.user } : s))
+    },
     profile,
     reloadProfile,
     patchProfile: (fields) =>
@@ -59,7 +72,7 @@ export function AuthProvider({ children }) {
         return next
       }),
     signInGoogle: () =>
-      supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }),
+      supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } } }),
     signInEmail: (email, password) => supabase.auth.signInWithPassword({ email, password }),
     recovering,
     finishRecovery: () => {

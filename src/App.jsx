@@ -4,6 +4,7 @@ import { CircleCheckBig, Images, UserRound, UsersRound } from 'lucide-react'
 import { useAuth } from './auth'
 import { DEMO } from './lib/supabase'
 import Login from './pages/Login'
+import Welcome from './pages/Welcome'
 import NewPassword from './pages/NewPassword'
 import Today from './pages/Today'
 import GoalForm from './pages/GoalForm'
@@ -27,7 +28,7 @@ import ProfileEdit from './pages/ProfileEdit'
 const PENDING_INVITE = 'convite-pendente'
 
 export default function App() {
-  const { session, user, recovering } = useAuth()
+  const { session, user, recovering, needsName } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -48,6 +49,8 @@ export default function App() {
     if (m) localStorage.setItem(PENDING_INVITE, m[1])
     return <Login invited={!!m} />
   }
+
+  if (needsName || (DEMO && location.pathname === '/boas-vindas')) return <Welcome />
 
   return (
     <div className="app">

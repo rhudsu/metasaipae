@@ -1335,3 +1335,7 @@ input[type='password']::-ms-reveal { display: none; }
 @media (prefers-reduced-motion: reduce) { .level-row { transition: none; } }
 .level-add .grow, .level-row .grow { flex: 1; min-width: 0; }
 .field-warn { color: var(--danger-text); font-size: 0.85rem; font-weight: 600; }
+.login-or { display: flex; align-items: center; gap: var(--space-3); width: 100%; color: var(--text-muted); font-size: 0.85rem; }
+.login-or::before, .login-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.google-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.welcome-avatar { border-radius: 50%; object-fit: cover; }
