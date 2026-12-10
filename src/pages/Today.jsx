@@ -152,8 +152,8 @@ export default function Today() {
           <h1>Olá{first ? `, ${first}` : ''}</h1>
         </div>
         {goals.length > 1 && (
-          <Link className="btn small ghost organize-btn" to="/organizar">
-            <ArrowUpDown size={16} aria-hidden="true" /> Organizar
+          <Link className="icon-btn organize-btn" to="/organizar" aria-label="Organizar metas" title="Organizar metas">
+            <ArrowUpDown size={20} aria-hidden="true" />
           </Link>
         )}
       </header>

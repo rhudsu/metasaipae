@@ -334,18 +334,19 @@ await step('grupo mostra o nome sobre a capa, sem seta e sem convidar no topo', 
   expect((await hero.locator('[aria-label="Convidar amigos"]').count()) === 0, 'botão de convidar ainda no topo')
 })
 
-await step('tema personalizado continua com as cores guardadas, sem a seção de cores', async () => {
-  await page.evaluate(() => localStorage.setItem('metas-custom-colors', JSON.stringify({ selected: '#3366cc' })))
-  await go('#/configuracoes')
-  await page.click('button.theme-opt:has-text("Personalizado")')
-  const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim().toLowerCase())
-  expect((await page.locator('input[type=color]').count()) === 0, 'seção de cores ainda aparece')
+await step('quem usava o tema Personalizado vai para Alice Blue e a opção sumiu', async () => {
+  await page.evaluate(() => {
+    localStorage.setItem('metas-theme', 'custom')
+    localStorage.setItem('metas-custom-vars', JSON.stringify({ '--primary': '#3366cc' }))
+  })
   await page.reload()
   await page.waitForSelector('h1')
-  expect((await primary()) === '#3366cc', `depois de reabrir: ${await primary()}`)
+  const state = await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.documentElement).getPropertyValue('--primary').trim().toLowerCase(), localStorage.getItem('metas-theme'), localStorage.getItem('metas-custom-vars')])
+  expect(state[0] === 'alice' && state[1] !== '#3366cc' && state[2] === 'alice' && state[3] === null, `tema depois de reabrir: ${JSON.stringify(state)}`)
   await go('#/configuracoes')
+  expect((await page.locator('button.theme-opt:has-text("Personalizado")').count()) === 0, 'opção Personalizado ainda aparece')
+  expect((await page.locator('button.theme-opt.on:has-text("Alice Blue")').count()) === 1, 'Alice Blue não ficou marcado')
   await page.click('button.theme-opt:has-text("Escuro")')
-  expect((await primary()) !== '#3366cc', 'cor personalizada ficou no tema escuro')
 })
 
 await step('meta por tempo: cronômetro continua em segundo plano e soma ao parar', async () => {
@@ -413,6 +414,35 @@ await step('projeto reúne metas com níveis; criar, ligar e subir de nível', a
   expect(saved.read === 'pr1', 'meta ligada não ficou no projeto')
 })
 
+await step('arrastar a meta para o lado tira do projeto sem apagar a meta', async () => {
+  await go('#/projeto/pr1')
+  const cdp = await ctx.newCDPSession(page)
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  async function swipe(text, dist) {
+    const row = page.locator('.swipe-row', { hasText: text })
+    await row.waitFor({ timeout: 3000 })
+    await row.scrollIntoViewIfNeeded()
+    const box = await row.boundingBox()
+    const x = box.x + box.width - 20
+    const y = box.y + 30
+    await touch('touchStart', x, y)
+    for (let i = 1; i <= 10; i++) await touch('touchMove', x - (dist * i) / 10, y + i * 0.4)
+    await touch('touchEnd')
+  }
+  await swipe('Correr', 50)
+  await page.waitForTimeout(400)
+  expect((await page.locator('.swipe-row', { hasText: 'Correr' }).count()) === 1, 'arrasto curto tirou a meta')
+  await swipe('Treinos de corrida', 220)
+  await page.locator('.swipe-row', { hasText: 'Treinos de corrida' }).waitFor({ state: 'detached', timeout: 2000 })
+  expect((await page.evaluate(() => location.hash)) === '#/projeto/pr1', 'arrastar abriu a meta')
+  await page.locator('.toast', { hasText: 'tirada do projeto' }).waitFor({ timeout: 2000 })
+  await page.waitForTimeout(500)
+  const g = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).goals.find((x) => x.id === 'g32'), KEY)
+  expect(g && g.project_id == null && !g.archived, `meta deveria continuar sem projeto: ${JSON.stringify(g && { p: g.project_id, a: g.archived })}`)
+  await go('#/')
+  await page.locator('text=Treinos de corrida').first().waitFor({ timeout: 3000 })
+})
+
 await step('meta em dias da semana fica apagada e no fim nos outros dias', async () => {
   const off = [1, 2, 3, 4, 5, 6, 0].filter((d) => d !== new Date().getDay()).slice(0, 2)
   await go('#/meta/nova')
@@ -439,7 +469,8 @@ await step('meta em dias da semana fica apagada e no fim nos outros dias', async
 
 await step('organizar muda a ordem das metas arrastando e pelo teclado', async () => {
   await go('#/')
-  await page.click('a:has-text("Organizar")')
+  expect((await page.locator('a.organize-btn').innerText()).trim() === '', 'botão Organizar ainda tem texto')
+  await page.click('a[aria-label="Organizar metas"]')
   await page.waitForSelector('h1:has-text("Organizar metas")')
   const names = () => page.locator('.organize-row b').allInnerTexts()
   const before = await names()

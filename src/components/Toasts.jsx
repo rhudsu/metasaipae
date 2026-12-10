@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, CloudOff } from 'lucide-react'
+import { AlertCircle, Check, CloudOff } from 'lucide-react'
 import { OFFLINE_QUEUED, notify, onNotice } from '../lib/notice'
 import { onQueued } from '../lib/outbox'
 
@@ -22,7 +22,7 @@ export default function Toasts() {
     <div className="toasts" role="status" aria-live="polite">
       {items.map((n) => (
         <div key={n.id} className={`toast ${n.kind}`}>
-          {n.kind === 'error' ? <AlertCircle size={16} aria-hidden="true" /> : <CloudOff size={16} aria-hidden="true" />}
+          {n.kind === 'error' ? <AlertCircle size={16} aria-hidden="true" /> : n.kind === 'ok' ? <Check size={16} aria-hidden="true" /> : <CloudOff size={16} aria-hidden="true" />}
           <span>{n.text}</span>
         </div>
       ))}

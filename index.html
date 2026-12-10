@@ -19,11 +19,13 @@
         if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         var r = document.documentElement
         if (t === 'custom') {
-          var v = JSON.parse(localStorage.getItem('metas-custom-vars') || '{}')
-          for (var k in v) r.style.setProperty(k, v[k])
+          t = 'alice'
+          localStorage.setItem('metas-theme', t)
+          localStorage.removeItem('metas-custom-vars')
+          localStorage.removeItem('metas-custom-colors')
         }
-        r.dataset.theme = t === 'custom' ? 'alice' : t
-        r.dataset.accent = t === 'alice' || t === 'custom' ? 'orange' : localStorage.getItem('metas-accent') || 'orange'
+        r.dataset.theme = t
+        r.dataset.accent = t === 'alice' ? 'orange' : localStorage.getItem('metas-accent') || 'orange'
       } catch (e) {}
     </script>
   </head>

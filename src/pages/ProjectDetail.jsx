@@ -7,14 +7,15 @@ import { useAuth } from '../auth'
 import { addStep, createPost, deleteStep, getGoals, getProject, saveGoal, saveProject, updateStep } from '../lib/api'
 import { levelInfo, levelReady } from '../lib/levels'
 import { checkinMap } from '../lib/analysis'
-import { readCache } from '../lib/cache'
+import { readCache, writeCache } from '../lib/cache'
 import { dueLabel, progress } from '../lib/projects'
 import { shortDate, toKey } from '../lib/dates'
 import BackButton from '../components/BackButton'
 import BottomSheet from '../components/BottomSheet'
 import Skeleton from '../components/Skeleton'
 import { useConfirm } from '../components/Confirm'
-import { undone } from '../lib/notice'
+import { notify, undone } from '../lib/notice'
+import SwipeRow from '../components/SwipeRow'
 import { usePrefs } from '../lib/prefs'
 
 const STATUS = [
@@ -53,6 +54,16 @@ export default function ProjectDetail() {
       const { profiles, group_goals, ...fields } = goal
       setProject((p) => ({ ...p, goals: [...(p.goals || []).filter((g) => g.id !== goal.id), { ...fields, project_id: project.id }] }))
       await saveGoal({ ...fields, project_id: project.id })
+    })
+  }
+
+  function unlink(goal) {
+    run(async () => {
+      setProject((p) => ({ ...p, goals: (p.goals || []).filter((g) => g.id !== goal.id) }))
+      await saveGoal({ id: goal.id, project_id: null })
+      const list = readCache(`today-goals:${user.id}`)
+      if (list) writeCache(`today-goals:${user.id}`, list.map((g) => (g.id === goal.id ? { ...g, project_id: null } : g)))
+      notify('Meta tirada do projeto. Ela continua nas suas metas.', 'ok')
     })
   }
 
@@ -233,29 +244,32 @@ export default function ProjectDetail() {
         const info = levelInfo(g)
         const ready = info && levelReady(g, checkinMap(g.checkins || []))
         return (
-          <Link key={g.id} to={`/meta/${g.id}`} className="card project-goal" style={{ borderLeftColor: g.color }}>
-            <div className="project-goal-top">
-              <b>{g.title}</b>
-              {ready && (
-                <span className="badge ready">
-                  <ChevronsUp size={13} aria-hidden="true" /> pronto para subir
-                </span>
-              )}
-            </div>
-            <span className="muted small">{describeGoal(g)}</span>
-            {info && (
-              <div className="progress-row">
-                <div className="bar">
-                  <div style={{ width: `${Math.max(4, info.fraction * 100)}%`, background: g.color }} />
-                </div>
-                <span>
-                  Nível {info.index + 1}/{info.total}
-                </span>
+          <SwipeRow key={g.id} label={g.title} actionLabel="Tirar do projeto" onSwipe={() => unlink(g)} disabled={!isOwner}>
+            <Link to={`/meta/${g.id}`} className="card project-goal" style={{ borderLeftColor: g.color }}>
+              <div className="project-goal-top">
+                <b>{g.title}</b>
+                {ready && (
+                  <span className="badge ready">
+                    <ChevronsUp size={13} aria-hidden="true" /> pronto para subir
+                  </span>
+                )}
               </div>
-            )}
-          </Link>
+              <span className="muted small">{describeGoal(g)}</span>
+              {info && (
+                <div className="progress-row">
+                  <div className="bar">
+                    <div style={{ width: `${Math.max(4, info.fraction * 100)}%`, background: g.color }} />
+                  </div>
+                  <span>
+                    Nível {info.index + 1}/{info.total}
+                  </span>
+                </div>
+              )}
+            </Link>
+          </SwipeRow>
         )
       })}
+      {isOwner && goals.length > 0 && <p className="muted small swipe-hint">Arraste uma meta para o lado para tirar do projeto.</p>}
       {isOwner && !project.done_at && (
         <div className="row project-goal-actions">
           <Link className="btn grow" to={`/meta/nova?projeto=${project.id}`}>

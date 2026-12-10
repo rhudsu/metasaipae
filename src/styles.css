@@ -1134,7 +1134,7 @@ input[type='password']::-ms-reveal { display: none; }
 .storage-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--border); flex: 0 0 auto; }
 .storage-limit { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
 .storage-limit input { width: 100%; accent-color: var(--primary); min-height: var(--touch); }
-.theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .theme-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: var(--space-2) 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; min-height: var(--touch); }
 .theme-opt.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .theme-swatch { width: 40px; height: 28px; border-radius: 8px; border: 1px solid var(--border); display: grid; place-items: end; padding: 4px; }
@@ -1345,3 +1345,14 @@ input[type='password']::-ms-reveal { display: none; }
 .legal-brand img { border-radius: 10px; }
 .legal ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
 .legal a, .legal-links a { color: var(--primary-text); }
+.swipe-row { position: relative; margin-bottom: var(--space-2); border-radius: var(--radius); overflow: hidden; }
+.swipe-row .project-goal { margin-bottom: 0; }
+.swipe-top { position: relative; touch-action: pan-y; transition: transform 0.18s ease-out; }
+.swipe-under { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 var(--space-4); background: var(--danger); color: #fff; font-weight: 700; font-size: 0.9rem; opacity: 0; }
+.swipe-under.right { justify-content: flex-end; }
+.swipe-row.moving .swipe-under { opacity: 1; }
+.swipe-key:focus-visible { position: static; width: auto; height: auto; margin: var(--space-1) 0 0; clip: auto; white-space: normal; padding: 6px 10px; border-radius: 10px; background: var(--danger); color: #fff; font: inherit; font-weight: 700; }
+.swipe-hint { margin: -4px 0 var(--space-2); }
+.toast.ok svg { color: var(--success, #22c55e); }
+@media (prefers-reduced-motion: reduce) { .swipe-top { transition: none; } }
+.swipe-top a { -webkit-user-drag: none; }

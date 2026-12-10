@@ -137,7 +137,7 @@ export default function Settings() {
             </button>
           ))}
         </div>
-        {!['alice', 'custom'].includes(resolvedTheme(theme)) && (
+        {resolvedTheme(theme) !== 'alice' && (
           <>
             <span className="muted small">Cor principal</span>
             <div className="accent-row" role="radiogroup" aria-label="Cor principal">
