@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { describeGoal } from '../lib/schedule'
 import { Camera, Lock } from 'lucide-react'
 import { analyze, checkinMap } from '../lib/analysis'
 import { typeOf } from '../lib/goalTypes'
@@ -46,7 +47,7 @@ export default function GoalMiniCard({ goal, checkins, as = 'card' }) {
         <Streak value={r.streak.current} unit={unit} />
       </div>
       <div className="meta-badges">
-        <span className="muted small">{typeOf(goal).describe(goal)}</span>
+        <span className="muted small">{describeGoal(goal)}</span>
         <GroupBadge goal={goal} link={false} />
         {ch && <span className={`badge challenge ${ch.status}`}>{challengeLabel(ch)}</span>}
       </div>

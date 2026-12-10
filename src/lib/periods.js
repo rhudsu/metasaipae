@@ -1,5 +1,6 @@
 import { addDays, daysBetween, startOfWeek, toKey, today } from './dates'
 import { dayRatio, typeOf } from './goalTypes'
+import { scheduledOn } from './schedule'
 
 export const PERIODS = [
   { key: 'week', label: '7 dias' },
@@ -52,10 +53,11 @@ export function weeklyCredit(ratioMap, start, end, target) {
   return { credit, expected }
 }
 
-export function rangeStats(ratioMap, { start, end }, weeklyTarget, rawMap) {
+export function rangeStats(ratioMap, { start, end }, weeklyTarget, rawMap, isOn) {
   let days = 0, done = 0, active = 0, run = 0, best = 0, sum = 0, ratioSum = 0
   for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
     const k = toKey(d)
+    if (isOn && !isOn(k)) continue
     const r = ratioMap[k] || 0
     days++
     ratioSum += r
@@ -85,9 +87,10 @@ export function goalPeriod(goal, map, key) {
   const ratio = ratioMapOf(goal, map)
   const created = new Date(since.getFullYear(), since.getMonth(), since.getDate())
   const clamp = (r) => (r.start < created ? { ...r, start: created } : r)
-  const cur = rangeStats(ratio, clamp(range), weekly, map)
+  const isOn = (k) => scheduledOn(goal, k)
+  const cur = rangeStats(ratio, clamp(range), weekly, map, isOn)
   const prevRange = previousRange(key, range)
-  const prev = key === 'all' || prevRange.end < created ? null : rangeStats(ratio, clamp(prevRange), weekly, map)
+  const prev = key === 'all' || prevRange.end < created ? null : rangeStats(ratio, clamp(prevRange), weekly, map, isOn)
   return { range, ratio, cur, prev }
 }
 

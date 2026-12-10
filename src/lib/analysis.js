@@ -1,6 +1,7 @@
 import { addDays, daysBetween, shortDate, startOfWeek, toKey, today, WEEKDAYS } from './dates'
 import { dayRatio, typeOf } from './goalTypes'
 import { weeklyCredit } from './periods'
+import { scheduledOn } from './schedule'
 
 export function checkinMap(checkins) {
   const map = {}
@@ -21,15 +22,18 @@ function weekDone(goal, map, weekStart) {
 
 function dayStreaks(goal, map, start, end) {
   let best = 0, run = 0
+  const on = (d) => scheduledOn(goal, d)
+  const hit = (d) => dayRatio(goal, map[toKey(d)]) >= 1
   for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
-    run = dayRatio(goal, map[toKey(d)]) >= 1 ? run + 1 : 0
+    if (!on(d) && !hit(d)) continue
+    run = hit(d) ? run + 1 : 0
     best = Math.max(best, run)
   }
   let current = 0
   if (map[toKey(end)] < 0) return { current, best }
-  let d = dayRatio(goal, map[toKey(end)]) >= 1 ? end : addDays(end, -1)
-  while (d >= start && dayRatio(goal, map[toKey(d)]) >= 1) {
-    current++
+  let d = hit(end) || !on(end) ? end : addDays(end, -1)
+  while (d >= start && (hit(d) || !on(d))) {
+    if (hit(d)) current++
     d = addDays(d, -1)
   }
   return { current, best }
@@ -64,6 +68,7 @@ function rateBetween(goal, map, from, to) {
   }
   let sum = 0, n = 0
   for (let d = new Date(from); d <= to; d = addDays(d, 1)) {
+    if (!scheduledOn(goal, d)) continue
     sum += dayRatio(goal, map[toKey(d)]) >= 1 ? 1 : 0
     n++
   }
@@ -171,9 +176,8 @@ export function overallMap(goals, checkins) {
     if (!g) continue
     sums[c.day] = (sums[c.day] || 0) + dayRatio(g, Number(c.value))
   }
-  const n = goals.length || 1
   const out = {}
-  for (const k in sums) out[k] = sums[k] / n
+  for (const k in sums) out[k] = Math.min(1, sums[k] / (goals.filter((g) => scheduledOn(g, k)).length || 1))
   return out
 }
 

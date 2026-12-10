@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { describeGoal } from '../lib/schedule'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, ChevronsUp, Link2, PartyPopper, Plus, RotateCcw, Trash2 } from 'lucide-react'
@@ -6,7 +7,6 @@ import { useAuth } from '../auth'
 import { addStep, createPost, deleteStep, getGoals, getProject, saveGoal, saveProject, updateStep } from '../lib/api'
 import { levelInfo, levelReady } from '../lib/levels'
 import { checkinMap } from '../lib/analysis'
-import { typeOf } from '../lib/goalTypes'
 import { readCache } from '../lib/cache'
 import { dueLabel, progress } from '../lib/projects'
 import { shortDate, toKey } from '../lib/dates'
@@ -242,7 +242,7 @@ export default function ProjectDetail() {
                 </span>
               )}
             </div>
-            <span className="muted small">{typeOf(g).describe(g)}</span>
+            <span className="muted small">{describeGoal(g)}</span>
             {info && (
               <div className="progress-row">
                 <div className="bar">
@@ -313,7 +313,7 @@ export default function ProjectDetail() {
                 <span className="dot" style={{ background: g.color }} aria-hidden="true" />
                 <span>
                   <b>{g.title}</b>
-                  <small>{g.project_id ? 'Sai do outro projeto e entra neste' : typeOf(g).describe(g)}</small>
+                  <small>{g.project_id ? 'Sai do outro projeto e entra neste' : describeGoal(g)}</small>
                 </span>
               </button>
             ))}

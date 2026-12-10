@@ -1,4 +1,5 @@
 import { addDays, toKey, today } from './dates'
+import { scheduledOn } from './schedule'
 import { dayRatio, typeOf } from './goalTypes'
 
 export const canLevel = (goal) => !!typeOf(goal).evolve && goal.type !== 'avoid'
@@ -34,7 +35,12 @@ export function levelReady(goal, map) {
     for (let i = 0; i < 7; i++) if (dayRatio(goal, map[toKey(addDays(start, i))]) >= 1) n++
     return n >= goal.target ? { hits: n, of: 7 } : null
   }
-  let hits = 0
-  for (let i = 0; i < 7; i++) if (dayRatio(goal, map[toKey(addDays(today(), -i))]) >= 1) hits++
-  return hits >= 5 ? { hits, of: 7 } : null
+  let hits = 0, of = 0
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today(), -i)
+    if (!scheduledOn(goal, d)) continue
+    of++
+    if (dayRatio(goal, map[toKey(d)]) >= 1) hits++
+  }
+  return hits >= Math.min(5, of) && hits > 0 ? { hits, of } : null
 }

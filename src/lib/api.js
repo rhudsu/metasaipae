@@ -69,6 +69,10 @@ export async function saveGoal(goal) {
   return (await queuedSaveGoal(row, isNew)) || pendingGoal(row)
 }
 
+export const saveGoalOrder = queueable('saveGoalOrder', async (ids) => {
+  await Promise.all(ids.map(async (id, position) => check(await supabase.from('goals').update({ position }).eq('id', id))))
+})
+
 export const deleteGoal = queueable('deleteGoal', async (id) => {
   check(await supabase.from('goals').delete().eq('id', id))
 })

@@ -1,33 +1,34 @@
 import InstallApp from '../components/InstallApp'
-import { Eye, EyeOff } from 'lucide-react'
-import { useState } from 'react'
+import PasswordField from '../components/PasswordField'
+import { ArrowLeft, KeyRound, Mail } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../auth'
+import { authError } from '../lib/authErrors'
 
 const GOOGLE = import.meta.env.VITE_GOOGLE_LOGIN === 'true'
-
-const ERRORS = {
-  'Invalid login credentials': 'E-mail ou senha incorretos.',
-  'User already registered': 'Já existe uma conta com esse e-mail. Use "Entrar".',
-  'Email not confirmed': 'Confirme seu e-mail pelo link que enviamos antes de entrar.',
-}
-
-function translate(msg) {
-  if (ERRORS[msg]) return ERRORS[msg]
-  if (/at least 6/i.test(msg)) return 'A senha precisa ter pelo menos 6 caracteres.'
-  if (/rate limit/i.test(msg)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'
-  return msg
-}
+const WAIT = 60
 
 export default function Login({ invited }) {
-  const { signInEmail, signUpEmail, signInGoogle } = useAuth()
+  const { signInEmail, signUpEmail, signInGoogle, sendReset } = useAuth()
   const [mode, setMode] = useState('entrar')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [loading, setLoading] = useState(false)
-  const [showPass, setShowPass] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [wait, setWait] = useState(0)
   const signup = mode === 'criar'
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const go = (m) => {
+    setMode(m)
+    setError('')
+    setInfo('')
+  }
+
+  useEffect(() => {
+    if (wait <= 0) return
+    const t = setTimeout(() => setWait(wait - 1), 1000)
+    return () => clearTimeout(t)
+  }, [wait])
 
   async function submit(e) {
     e.preventDefault()
@@ -39,8 +40,71 @@ export default function Login({ invited }) {
       ? await signUpEmail(form.name.trim(), email, form.password)
       : await signInEmail(email, form.password)
     setLoading(false)
-    if (error) return setError(translate(error.message))
+    if (error) return setError(authError(error.message))
     if (signup && !data.session) setInfo('Conta criada! Abra o link que enviamos para o seu e-mail para confirmar e depois entre.')
+  }
+
+  async function reset(e) {
+    e?.preventDefault()
+    setLoading(true)
+    setError('')
+    const { error } = await sendReset(form.email.trim())
+    setLoading(false)
+    if (error) return setError(authError(error.message))
+    setWait(WAIT)
+    setMode('enviado')
+  }
+
+  if (mode === 'esqueci' || mode === 'enviado') {
+    const sent = mode === 'enviado'
+    return (
+      <div className="login recover">
+        <button type="button" className="back-btn" aria-label="Voltar" onClick={() => go(sent ? 'esqueci' : 'entrar')}>
+          <ArrowLeft size={24} aria-hidden="true" />
+        </button>
+        <span className={`recover-icon${sent ? ' sent' : ''}`} aria-hidden="true">
+          {sent ? <Mail size={32} /> : <KeyRound size={30} />}
+        </span>
+        <h1>{sent ? 'Confira seu e-mail' : 'Esqueceu a senha?'}</h1>
+        {sent ? (
+          <>
+            <p className="muted">
+              Mandamos um link para <b className="text">{form.email.trim()}</b>. Abra pelo celular para criar a senha nova. O link vale por 1 hora.
+            </p>
+            <div className="card recover-hint muted small">Não chegou? Olhe a caixa de spam ou Promoções. Pode levar uns minutos.</div>
+            {error && <div className="error" role="alert">{error}</div>}
+            <div className="recover-actions">
+              <button type="button" className="btn big" disabled={wait > 0 || loading} onClick={reset}>
+                {wait > 0 ? `Reenviar em 0:${String(wait).padStart(2, '0')}` : loading ? 'Enviando…' : 'Reenviar link'}
+              </button>
+              <button type="button" className="btn primary big" onClick={() => go('entrar')}>
+                Voltar para entrar
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted">Sem problema. Digite o e-mail da sua conta e mandamos um link para você criar uma senha nova.</p>
+            <form className="form login-form" onSubmit={reset}>
+              <label>
+                E-mail
+                <input required autoFocus type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} />
+              </label>
+              {error && <div className="error" role="alert">{error}</div>}
+              <button className="btn primary big" disabled={loading}>
+                {loading ? 'Enviando…' : 'Enviar link'}
+              </button>
+            </form>
+            <p className="muted small">
+              Lembrou?{' '}
+              <button type="button" className="link-btn" onClick={() => go('entrar')}>
+                Voltar para entrar
+              </button>
+            </p>
+          </>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -53,10 +117,10 @@ export default function Login({ invited }) {
       </p>
 
       <div className="segmented login-tabs" role="group" aria-label="Entrar ou criar conta">
-        <button type="button" aria-pressed={!signup} className={!signup ? 'on' : ''} onClick={() => setMode('entrar')}>
+        <button type="button" aria-pressed={!signup} className={!signup ? 'on' : ''} onClick={() => go('entrar')}>
           Entrar
         </button>
-        <button type="button" aria-pressed={signup} className={signup ? 'on' : ''} onClick={() => setMode('criar')}>
+        <button type="button" aria-pressed={signup} className={signup ? 'on' : ''} onClick={() => go('criar')}>
           Criar conta
         </button>
       </div>
@@ -74,21 +138,14 @@ export default function Login({ invited }) {
         </label>
         <label>
           Senha
-          <span className="pass-field">
-            <input
-              required
-              type={showPass ? 'text' : 'password'}
-              minLength={6}
-              autoComplete={signup ? 'new-password' : 'current-password'}
-              value={form.password}
-              onChange={set('password')}
-            />
-            <button type="button" className="icon-btn" aria-label={showPass ? 'Esconder senha' : 'Mostrar senha'} onClick={() => setShowPass(!showPass)}>
-              {showPass ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </span>
+          <PasswordField value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete={signup ? 'new-password' : 'current-password'} />
           {signup && <span className="muted small">Mínimo de 6 caracteres.</span>}
         </label>
+        {!signup && (
+          <button type="button" className="link-btn forgot-link" onClick={() => go('esqueci')}>
+            Esqueci minha senha
+          </button>
+        )}
         {error && (
           <div className="error" role="alert">
             {error}

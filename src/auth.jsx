@@ -4,10 +4,13 @@ import { DEMO_KEY, getProfile } from './lib/apiDemo'
 import { clearCache, readCache, writeCache } from './lib/cache'
 
 const AuthContext = createContext(null)
+const RESET_PATH = '/nova-senha'
+const startsRecovering = () => !DEMO && (window.location.pathname === RESET_PATH || /type=recovery/.test(window.location.hash))
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined)
   const [profile, setProfile] = useState(null)
+  const [recovering, setRecovering] = useState(startsRecovering)
 
   useEffect(() => {
     if (DEMO) return setSession({ user: { id: 'me' } })
@@ -18,6 +21,7 @@ export function AuthProvider({ children }) {
       .then(({ data, error }) => setSession(data.session ?? (error || navigator.onLine === false ? storedSession() : null)))
       .catch(() => setSession(storedSession()))
     const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === 'PASSWORD_RECOVERY') setRecovering(true)
       if (!s && e !== 'SIGNED_OUT' && navigator.onLine === false) return
       setSession(s)
     })
@@ -57,6 +61,16 @@ export function AuthProvider({ children }) {
     signInGoogle: () =>
       supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }),
     signInEmail: (email, password) => supabase.auth.signInWithPassword({ email, password }),
+    recovering,
+    finishRecovery: () => {
+      setRecovering(false)
+      window.history.replaceState(null, '', '/')
+    },
+    sendReset: (email) =>
+      DEMO ? Promise.resolve({ error: null }) : supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + RESET_PATH }),
+    setPassword: (password) => (DEMO ? Promise.resolve({ error: null }) : supabase.auth.updateUser({ password })),
+    checkPassword: (password) =>
+      DEMO ? Promise.resolve({ error: password ? null : { message: 'Invalid login credentials' } }) : supabase.auth.signInWithPassword({ email: session?.user?.email, password }),
     signUpEmail: (name, email, password) =>
       supabase.auth.signUp({
         email,

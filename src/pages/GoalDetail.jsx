@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { describeGoal } from '../lib/schedule'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { useOutbox } from '../lib/useOutbox'
 import { Link, useParams } from 'react-router-dom'
@@ -152,7 +153,7 @@ export default function GoalDetail() {
           </h1>
           <div className="meta-badges">
             <span className="muted small">
-              {type.describe(goal)}
+              {describeGoal(goal)}
             </span>
             <GroupBadge goal={goal} />
             {goal.require_photo && (

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Plus, X } from 'lucide-react'
-import { deleteProject, getProject, saveProject } from '../lib/api'
+import { ChevronDown, Link2, Plus, X } from 'lucide-react'
+import { deleteProject, getGoals, getProject, saveGoal, saveProject } from '../lib/api'
+import { useAuth } from '../auth'
+import { readCache, writeCache } from '../lib/cache'
+import { parseLevels } from '../lib/levels'
+import { describeGoal } from '../lib/schedule'
+import BottomSheet from '../components/BottomSheet'
 import { COLOR_NAMES, COLORS } from '../lib/goalTypes'
 import { addDays, shortDate, toKey, today } from '../lib/dates'
 import BackButton from '../components/BackButton'
@@ -20,6 +25,8 @@ const DUES = [
 ]
 
 const EMPTY = { title: '', description: '', color: '#F97316', due_on: null, is_hidden: false }
+const QUICK_UNITS = ['km', 'minutos', 'vezes', 'páginas']
+const NEW_GOAL = { title: '', target: 5, unit: 'km', next: '' }
 
 export default function ProjectForm() {
   const { id } = useParams()
@@ -32,6 +39,13 @@ export default function ProjectForm() {
   const [dueDays, setDueDays] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const { user } = useAuth()
+  const [newGoals, setNewGoals] = useState([])
+  const [goalDraft, setGoalDraft] = useState(null)
+  const [mine, setMine] = useState(() => readCache(`today-goals:${user.id}`) || [])
+  const [linked, setLinked] = useState([])
+  const [linking, setLinking] = useState(false)
+  const [stepsOpen, setStepsOpen] = useState(false)
 
   useEffect(() => {
     if (id)
@@ -43,7 +57,18 @@ export default function ProjectForm() {
         .catch((e) => setError(e.message))
   }, [id])
 
+  useEffect(() => {
+    if (!id) getGoals(user.id).then(setMine).catch(() => {})
+  }, [id])
+
   if (!project) return <Skeleton error={error} />
+
+  const draftLevels = goalDraft ? parseLevels(goalDraft.next, Number(goalDraft.target)) : null
+  function addGoal() {
+    if (!goalDraft.title.trim() || !(Number(goalDraft.target) > 0)) return
+    setNewGoals([...newGoals, { ...goalDraft, title: goalDraft.title.trim().slice(0, 80), levels: draftLevels }])
+    setGoalDraft(null)
+  }
 
   const set = (k) => (e) => setProject({ ...project, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
@@ -66,11 +91,24 @@ export default function ProjectForm() {
     try {
       const all = draft.trim() ? [...steps, draft.trim().slice(0, 120)] : steps
       const saved = await saveProject(project, all)
+      if (!id) await linkGoals(saved)
       navigate(`/projeto/${saved.id}`, { replace: true })
     } catch (err) {
       fail(err, setError)
       setSaving(false)
     }
+  }
+
+  async function linkGoals(saved) {
+    const base = { user_id: user.id, project_id: saved.id, color: project.color, is_hidden: !!project.is_hidden }
+    const made = await Promise.all([
+      ...newGoals.map((g) => saveGoal({ ...base, title: g.title, type: 'count', target: Number(g.target), unit: g.unit, levels: g.levels })),
+      ...linked.map((gid) => saveGoal({ id: gid, project_id: saved.id })),
+    ])
+    const list = readCache(`today-goals:${user.id}`)
+    if (!list) return
+    const byId = Object.fromEntries(made.filter(Boolean).map((g) => [g.id, g]))
+    writeCache(`today-goals:${user.id}`, [...list.map((g) => (byId[g.id] ? { ...g, project_id: saved.id } : g)), ...made.filter((g) => g && !list.some((x) => x.id === g.id))])
   }
 
   async function remove() {
@@ -85,7 +123,7 @@ export default function ProjectForm() {
         <BackButton />
         <div className="grow">
           <h1>{id ? 'Editar projeto' : 'Novo projeto'}</h1>
-          {!id && <p className="muted small">Algo grande, que você vai fazendo aos poucos, etapa por etapa.</p>}
+          {!id && <p className="muted small">Um objetivo grande, feito de metas que você vai evoluindo.</p>}
         </div>
       </header>
       {error && <div className="error">{error}</div>}
@@ -112,7 +150,113 @@ export default function ProjectForm() {
 
       {!id && (
         <>
-          <div className="label" id="etapas-label">Etapas</div>
+          <div className="label" id="metas-label">Metas do projeto</div>
+          {newGoals.length === 0 && linked.length === 0 && !goalDraft && (
+            <div className="muted small">Ex.: correr 5 km por dia e ir subindo para 10, 15 e 21 km. Cada meta pode subir de nível.</div>
+          )}
+          {newGoals.map((g, i) => (
+            <div key={`n${i}`} className="card project-goal draft-goal" style={{ borderLeftColor: project.color }}>
+              <div className="project-goal-top">
+                <b>{g.title}</b>
+                <button type="button" className="icon-btn" aria-label={`Tirar ${g.title}`} onClick={() => setNewGoals(newGoals.filter((_, j) => j !== i))}>
+                  <X size={18} />
+                </button>
+              </div>
+              <span className="muted small">{g.levels ? `Sobe de nível: ${g.levels.join(' › ')} ${g.unit}` : `${g.target} ${g.unit} por dia`}</span>
+            </div>
+          ))}
+          {linked.map((gid) => {
+            const g = mine.find((x) => x.id === gid)
+            if (!g) return null
+            return (
+              <div key={gid} className="card project-goal draft-goal" style={{ borderLeftColor: g.color }}>
+                <div className="project-goal-top">
+                  <b>{g.title}</b>
+                  <button type="button" className="icon-btn" aria-label={`Tirar ${g.title}`} onClick={() => setLinked(linked.filter((x) => x !== gid))}>
+                    <X size={18} />
+                  </button>
+                </div>
+                <span className="muted small">{describeGoal(g)}</span>
+              </div>
+            )
+          })}
+          {goalDraft && (
+            <div className="card goal-draft">
+              <label>
+                Nome da meta
+                <input autoFocus maxLength={80} value={goalDraft.title} onChange={(e) => setGoalDraft({ ...goalDraft, title: e.target.value })} placeholder="Ex.: Correr" />
+              </label>
+              <div className="goal-draft-row">
+                <label>
+                  Começa com
+                  <input type="number" min="1" inputMode="decimal" value={goalDraft.target} onChange={(e) => setGoalDraft({ ...goalDraft, target: e.target.value })} />
+                </label>
+                <div className="chip-grid four" role="group" aria-label="Unidade">
+                  {QUICK_UNITS.map((u) => (
+                    <button type="button" key={u} className={goalDraft.unit === u ? 'on' : ''} aria-pressed={goalDraft.unit === u} onClick={() => setGoalDraft({ ...goalDraft, unit: u })}>
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label>
+                Próximos níveis <small className="muted">opcional</small>
+                <input inputMode="decimal" value={goalDraft.next} onChange={(e) => setGoalDraft({ ...goalDraft, next: e.target.value })} placeholder={`${Number(goalDraft.target) * 2 || 10}, ${Number(goalDraft.target) * 3 || 15}`} />
+              </label>
+              {draftLevels && (
+                <ol className="level-trail" aria-label="Níveis">
+                  {draftLevels.map((n) => (
+                    <li key={n} className={n === Number(goalDraft.target) ? 'on' : ''}>
+                      {n}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <div className="row">
+                <button type="button" className="btn grow" onClick={() => setGoalDraft(null)}>
+                  Cancelar
+                </button>
+                <button type="button" className="btn primary grow" onClick={addGoal} disabled={!goalDraft.title.trim()}>
+                  Adicionar meta
+                </button>
+              </div>
+            </div>
+          )}
+          {!goalDraft && (
+            <div className="row project-goal-actions">
+              <button type="button" className="btn grow" onClick={() => setGoalDraft({ ...NEW_GOAL })}>
+                <Plus size={16} aria-hidden="true" /> Criar meta
+              </button>
+              {mine.some((g) => !linked.includes(g.id)) && (
+                <button type="button" className="btn grow" onClick={() => setLinking(true)}>
+                  <Link2 size={16} aria-hidden="true" /> Ligar uma minha
+                </button>
+              )}
+            </div>
+          )}
+          <BottomSheet open={linking} onClose={() => setLinking(false)} title="Ligar meta">
+            <div className="sheet-stack">
+              {mine.filter((g) => !linked.includes(g.id)).map((g) => (
+                <button type="button" key={g.id} className="create-option" onClick={() => { setLinked([...linked, g.id]); setLinking(false) }}>
+                  <span className="dot" style={{ background: g.color }} aria-hidden="true" />
+                  <span>
+                    <b>{g.title}</b>
+                    <small>{g.project_id ? 'Sai do outro projeto e entra neste' : describeGoal(g)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </BottomSheet>
+
+          <button type="button" className="steps-toggle" aria-expanded={stepsOpen || steps.length > 0} onClick={() => setStepsOpen(!stepsOpen)}>
+            <span>
+              <b>Etapas</b> <span className="muted">(opcional)</span>
+              <small className="muted">Coisas de uma vez só, ex.: comprar tênis</small>
+            </span>
+            <ChevronDown size={20} aria-hidden="true" />
+          </button>
+          {(stepsOpen || steps.length > 0) && (
+            <>
           {steps.length > 0 && (
             <ol className="draft-steps" aria-labelledby="etapas-label">
               {steps.map((s, i) => (
@@ -136,7 +280,7 @@ export default function ProjectForm() {
                   addDraft()
                 }
               }}
-              placeholder={steps.length ? 'Próxima etapa' : 'Primeira etapa, ex.: Correr 5 km'}
+              placeholder={steps.length ? 'Próxima etapa' : 'Primeira etapa, ex.: Comprar tênis'}
               aria-label="Nova etapa"
             />
             <button type="button" className="btn" onClick={addDraft} disabled={!draft.trim()} aria-label="Adicionar etapa">
@@ -144,6 +288,8 @@ export default function ProjectForm() {
             </button>
           </div>
           <div className="muted small">Pode começar com poucas. Dá para adicionar e mudar etapas depois.</div>
+            </>
+          )}
         </>
       )}
 

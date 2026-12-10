@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { useOutbox } from '../lib/useOutbox'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today, WEEKDAYS } from '../lib/dates'
@@ -15,7 +15,7 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { Camera, CalendarDays, ChevronsUp, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
+import { ArrowUpDown, Camera, CalendarDays, ChevronsUp, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import ProjectCard from '../components/ProjectCard'
 import DayEntry from '../components/DayEntry'
@@ -27,6 +27,8 @@ import { isSlipMode } from '../lib/avoid'
 import { undone } from '../lib/notice'
 import Img from '../components/Img'
 import Fab from '../components/Fab'
+import MarkTodaySheet from '../components/MarkTodaySheet'
+import { describeGoal, scheduledOn, sortGoals } from '../lib/schedule'
 
 function weekCount(goal, map, day) {
   const ws = startOfWeek(day)
@@ -46,6 +48,8 @@ export default function Today() {
   const [creating, setCreating] = useState(false)
   const [projects, setProjects] = usePersisted(`today-projects:${user.id}`, [])
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const marking = params.get('marcar') === '1'
   const todayKey = toKey(today())
   const todayRight = getTodayRight()
   const strip = useRef(null)
@@ -117,15 +121,17 @@ export default function Today() {
     const c = challengeOf(g.group_goals)
     return c && c.status !== 'active'
   })
-  const results = goals
+  const all = sortGoals(goals)
     .filter((g) => !offChallenges.includes(g))
     .map((g) => {
       const map = mapFor(g.id)
       const r = analyze(g, map)
       const doneDay = dayRatio(g, map[dayKey]) >= 1
       const weekMet = typeOf(g).period === 'week' && weekCount(g, map, sel) >= g.target
-      return { g, map, r, done: doneDay || weekMet, rule: canLogDay(g, dayKey), entry: entryOf(g.id), ch: challengeOf(g.group_goals) }
+      return { g, map, r, done: doneDay || weekMet, rule: canLogDay(g, dayKey), entry: entryOf(g.id), ch: challengeOf(g.group_goals), off: !scheduledOn(g, dayKey) }
     })
+  const results = all.filter((x) => !x.off)
+  const offDay = all.filter((x) => x.off)
   const days = Array.from({ length: 6 }, (_, i) => addDays(d, -i))
   const other = (
     <button type="button" className={`dp-day dp-other${days.every((x) => toKey(x) !== dayKey) ? ' on' : ''}`} onClick={() => setPicking(true)}>
@@ -145,7 +151,13 @@ export default function Today() {
           </div>
           <h1>Olá{first ? `, ${first}` : ''}</h1>
         </div>
+        {goals.length > 1 && (
+          <Link className="btn small ghost organize-btn" to="/organizar">
+            <ArrowUpDown size={16} aria-hidden="true" /> Organizar
+          </Link>
+        )}
       </header>
+      <MarkTodaySheet open={marking} onClose={() => setParams({}, { replace: true })} items={[...results, ...offDay].filter((x) => x.rule.ok)} dayKey={dayKey} onChange={change} onAddTo={addTime} />
       <Fab label="Criar meta ou projeto" onClick={() => setCreating(true)} />
       <BottomSheet open={creating} onClose={() => setCreating(false)} title="O que você quer criar?">
         <div className="create-options">
@@ -160,7 +172,7 @@ export default function Today() {
             <FolderKanban size={22} aria-hidden="true" />
             <span>
               <b>Projeto</b>
-              <small>Algo grande, feito aos poucos e dividido em etapas</small>
+              <small>Objetivo grande, feito de metas que sobem de nível</small>
             </span>
           </button>
         </div>
@@ -228,12 +240,14 @@ export default function Today() {
         </div>
       )}
 
-      {results.map(({ g, map, r, done, rule, entry, ch }) => {
+      {[...results, ...offDay].map(({ g, map, r, done, rule, entry, ch, off }, i) => {
         const value = isSlipMode(g) ? map[dayKey] : map[dayKey] || 0
         const isEditing = editing?.id === g.id
         const control = rule.ok && <CheckinControl goal={g} value={value} day={dayKey} onChange={(v) => change(g, v)} onAddTo={(d, m) => addTime(g, d, m)} />
         return (
-          <section className={`card goal-card${done ? ' is-done' : ''}`} key={g.id} style={{ borderLeftColor: g.color }}>
+          <div key={g.id} className="goal-slot">
+          {off && i === results.length && <h3 className="section-title off-day-title">Não é dia {isToday ? 'hoje' : 'neste dia'}</h3>}
+          <section className={`card goal-card${done ? ' is-done' : ''}${off ? ' off-day' : ''}`} style={{ borderLeftColor: g.color }}>
             <div className="goal-head">
               <Link to={`/meta/${g.id}`} className="goal-title">
                 <span className="goal-name">
@@ -241,7 +255,7 @@ export default function Today() {
                   {g.require_photo && <Camera size={14} aria-label="Exige foto" />}
                 </span>
                 <span className="meta-badges">
-                  <span className="muted small">{typeOf(g).describe(g)}</span>
+                  <span className="muted small">{describeGoal(g)}</span>
                   <Streak value={r.streak.current} unit={typeOf(g).period === 'week' ? 'semanas' : 'dias'} />
                   {levelInfo(g) && (
                     <span className={`badge level${levelReady(g, map) ? ' ready' : ''}`} title={levelReady(g, map) ? 'Pronto para subir de nível' : undefined}>
@@ -300,6 +314,7 @@ export default function Today() {
               />
             )}
           </section>
+          </div>
         )
       })}
 

@@ -4,6 +4,7 @@ import { CircleCheckBig, Images, UserRound, UsersRound } from 'lucide-react'
 import { useAuth } from './auth'
 import { DEMO } from './lib/supabase'
 import Login from './pages/Login'
+import NewPassword from './pages/NewPassword'
 import Today from './pages/Today'
 import GoalForm from './pages/GoalForm'
 import GoalDetail from './pages/GoalDetail'
@@ -20,12 +21,13 @@ import SyncStatus from './components/SyncStatus'
 import Toasts from './components/Toasts'
 import TimerPill from './components/TimerPill'
 import Settings from './pages/Settings'
+import Organize from './pages/Organize'
 import ProfileEdit from './pages/ProfileEdit'
 
 const PENDING_INVITE = 'convite-pendente'
 
 export default function App() {
-  const { session, user } = useAuth()
+  const { session, user, recovering } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -38,6 +40,8 @@ export default function App() {
   }, [user])
 
   if (session === undefined) return <div className="center muted" aria-busy="true">Carregando…</div>
+
+  if (recovering) return <NewPassword />
 
   if (!user) {
     const m = location.pathname.match(/^\/convite\/(\w+)/)
@@ -70,6 +74,7 @@ export default function App() {
           <Route path="/perfil/editar" element={<ProfileEdit />} />
           <Route path="/perfil/:id" element={<Profile />} />
           <Route path="/configuracoes" element={<Settings />} />
+          <Route path="/organizar" element={<Organize />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Sua senha nova do Metas com Amigos</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Barlow:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 0; background: #e9edf3; }
+  .display { font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; }
+  .body { font-family: Barlow, Arial, Helvetica, sans-serif; }
+  @media (max-width: 600px) { .pad { padding-left: 24px !important; padding-right: 24px !important; } }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#e9edf3;">
+<div style="display:none;max-height:0;overflow:hidden;">Toque no botão para escolher uma senha nova. O link vale por 1 hora.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e9edf3;">
+  <tr>
+    <td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;">
+        <tr>
+          <td class="pad" style="background:#111722;padding:22px 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding-right:12px;vertical-align:middle;"><img src="https://metasaipae.vercel.app/icon-192.png" width="40" height="40" alt="" style="display:block;border-radius:11px;"></td>
+                <td style="vertical-align:middle;"><img src="https://metasaipae.vercel.app/email/titulo.png" width="143" height="26" alt="Metas com Amigos" style="display:block;color:#f8fafc;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:24px;font-weight:700;"></td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td class="pad body" style="padding:32px;color:#334155;font-family:Barlow,Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;">
+            <h1 class="display" style="margin:0 0 16px;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-size:38px;line-height:1.05;font-weight:700;color:#0f172a;">Bora criar sua senha nova</h1>
+            <p style="margin:0 0 24px;">{{ if .Data.full_name }}Oi, {{ .Data.full_name }}!{{ else }}Oi!{{ end }} Recebemos um pedido para trocar a senha da sua conta. É só tocar no botão abaixo e escolher a nova.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+              <tr>
+                <td style="border-radius:12px;background:#f97316;">
+                  <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 28px;border-radius:12px;background:#f97316;color:#0f172a;font-family:Barlow,Arial,Helvetica,sans-serif;font-size:17px;font-weight:700;text-decoration:none;">Criar nova senha</a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0 0 20px;color:#4b5869;font-size:14px;">O link vale por 1 hora. Não pediu? Pode ignorar este e-mail: sua senha continua a mesma.</p>
+            <p style="margin:0;padding-top:14px;border-top:1px solid #d5dce6;color:#4b5869;font-size:13px;">O botão não abriu? Copie e cole no navegador:<br><a href="{{ .ConfirmationURL }}" style="color:#c2410c;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+          </td>
+        </tr>
+        <tr>
+          <td class="pad" style="background:#f4f6fa;padding:16px 32px;color:#4b5869;font-family:Barlow,Arial,Helvetica,sans-serif;font-size:13px;">Metas com Amigos · metas, frequência e evolução com a galera</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

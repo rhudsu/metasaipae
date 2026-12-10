@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth'
 import BackButton from '../components/BackButton'
+import AccountCard from '../components/AccountCard'
 import { useConfirm } from '../components/Confirm'
 import { updateProfile } from '../lib/api'
 import { fail, notify, undone } from '../lib/notice'
@@ -121,6 +122,8 @@ export default function Settings() {
         <BackButton />
         <h1 className="grow">Configurações</h1>
       </header>
+
+      <AccountCard />
 
       <section className="card settings-card">
         <h2 className="card-title">Aparência</h2>

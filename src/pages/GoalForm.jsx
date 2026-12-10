@@ -13,9 +13,11 @@ import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/d
 import { fail } from '../lib/notice'
 import { usePrefs } from '../lib/prefs'
 import { readCache, writeCache } from '../lib/cache'
+import { WEEKEND, WORKDAYS, canSchedule, weekdaysLabel } from '../lib/schedule'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
 const DURATIONS = [3, 7, 14, 21, 30]
+const DAY_CHIPS = [[1, 'S', 'Segunda'], [2, 'T', 'Terça'], [3, 'Q', 'Quarta'], [4, 'Q', 'Quinta'], [5, 'S', 'Sexta'], [6, 'S', 'Sábado'], [0, 'D', 'Domingo']]
 const NO_REMINDER = { on: false, at: '08:00', repeat: false, until: '22:00', saved: false }
 const PUSH_HINT = {
   blocked: 'As notificações estão bloqueadas para este app. Libere nas configurações do aparelho.',
@@ -100,6 +102,12 @@ export default function GoalForm() {
     setCustomUnit(false)
     setGoal({ ...goal, unit: u.unit, target: id ? goal.target : u.target })
   }
+  const someDays = Array.isArray(goal.weekdays) && goal.weekdays.length > 0
+  const toggleDay = (d) => {
+    const cur = goal.weekdays || []
+    const next = cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]
+    if (next.length < 7) setGoal({ ...goal, weekdays: next })
+  }
   const set = (k) => (e) => setGoal({ ...goal, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   function pickType(t) {
@@ -145,6 +153,7 @@ export default function GoalForm() {
         target: Number(goal.target) || 1,
         unit: goal.unit || null,
         levels: canLevel(goal) ? levelPreview : null,
+        weekdays: canSchedule(goal) && goal.weekdays?.length ? [...goal.weekdays].sort() : null,
         project_id: goal.project_id || null,
       })
       keepGoal(user.id, saved)
@@ -276,6 +285,39 @@ export default function GoalForm() {
             onChange={set('target')}
           />
         </label>
+      )}
+
+      {!groupId && canSchedule(goal) && (
+        <>
+          <div className="label" id="dias-label">Quais dias?</div>
+          <div className="segmented" role="group" aria-labelledby="dias-label">
+            <button type="button" className={!someDays ? 'on' : ''} aria-pressed={!someDays} onClick={() => setGoal({ ...goal, weekdays: null })}>
+              Todo dia
+            </button>
+            <button type="button" className={someDays ? 'on' : ''} aria-pressed={someDays} onClick={() => !someDays && setGoal({ ...goal, weekdays: [...WEEKEND] })}>
+              Dias da semana
+            </button>
+          </div>
+          {someDays && (
+            <>
+              <div className="weekday-grid" role="group" aria-label="Dias da semana">
+                {DAY_CHIPS.map(([d, l, name]) => (
+                  <button type="button" key={d} className={goal.weekdays.includes(d) ? 'on' : ''} aria-pressed={goal.weekdays.includes(d)} aria-label={name} onClick={() => toggleDay(d)}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <div className="weekday-presets">
+                {[[WEEKEND, 'Fim de semana'], [WORKDAYS, 'Dias úteis']].map(([days, l]) => (
+                  <button type="button" key={l} className={weekdaysLabel({ ...goal, weekdays: days }) === weekdaysLabel(goal) ? 'on' : ''} onClick={() => setGoal({ ...goal, weekdays: [...days] })}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <div className="muted small">{weekdaysLabel(goal)}. Nos outros dias ela continua na tela Hoje, só que apagadinha e no fim da lista, e esses dias não contam na sua porcentagem.</div>
+            </>
+          )}
+        </>
       )}
 
       {!groupId && canLevel(goal) && (
