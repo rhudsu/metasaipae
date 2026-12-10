@@ -4,11 +4,12 @@ import { ArrowLeft, KeyRound, Mail } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth'
 import { authError } from '../lib/authErrors'
+import Signup from './Signup'
 
 const WAIT = 60
 
 export default function Login({ invited }) {
-  const { signInEmail, signUpEmail, signInGoogle, sendReset } = useAuth()
+  const { signInEmail, signInGoogle, sendReset } = useAuth()
   const [mode, setMode] = useState('entrar')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [loading, setLoading] = useState(false)
@@ -45,12 +46,9 @@ export default function Login({ invited }) {
     setError('')
     setInfo('')
     const email = form.email.trim()
-    const { data, error } = signup
-      ? await signUpEmail(form.name.trim(), email, form.password)
-      : await signInEmail(email, form.password)
+    const { error } = await signInEmail(email, form.password)
     setLoading(false)
     if (error) return setError(authError(error.message))
-    if (signup && !data.session) setInfo('Conta criada! Abra o link que enviamos para o seu e-mail para confirmar e depois entre.')
   }
 
   async function reset(e) {
@@ -116,6 +114,8 @@ export default function Login({ invited }) {
     )
   }
 
+  if (signup) return <Signup onBack={() => go('entrar')} />
+
   return (
     <div className="login">
       <img src="/icon-192.png" alt="" width="88" height="88" />
@@ -135,26 +135,17 @@ export default function Login({ invited }) {
       </div>
 
       <form className="form login-form" onSubmit={submit}>
-        {signup && (
-          <label>
-            Seu nome
-            <input required autoComplete="name" value={form.name} onChange={set('name')} placeholder="Como seus amigos te chamam" />
-          </label>
-        )}
         <label>
           E-mail
           <input required type="email" autoComplete="email" inputMode="email" value={form.email} onChange={set('email')} />
         </label>
         <label>
           Senha
-          <PasswordField value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete={signup ? 'new-password' : 'current-password'} />
-          {signup && <span className="muted small">Mínimo de 6 caracteres.</span>}
+          <PasswordField value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete="current-password" />
         </label>
-        {!signup && (
-          <button type="button" className="link-btn forgot-link" onClick={() => go('esqueci')}>
-            Esqueci minha senha
-          </button>
-        )}
+        <button type="button" className="link-btn forgot-link" onClick={() => go('esqueci')}>
+          Esqueci minha senha
+        </button>
         {error && (
           <div className="error" role="alert">
             {error}
@@ -162,7 +153,7 @@ export default function Login({ invited }) {
         )}
         {info && <div className="notice" role="status">{info}</div>}
         <button className="btn primary big" disabled={loading}>
-          {loading ? 'Aguarde…' : signup ? 'Criar conta' : 'Entrar'}
+          {loading ? 'Aguarde…' : 'Entrar'}
         </button>
       </form>
 
@@ -171,7 +162,7 @@ export default function Login({ invited }) {
       </div>
       <button type="button" className="btn big google-btn" onClick={google} disabled={loading}>
         <GoogleMark />
-        {signup ? 'Criar conta com Google' : 'Entrar com Google'}
+        Entrar com Google
       </button>
       <InstallApp />
       <p className="muted small legal-links">
