@@ -31,11 +31,6 @@ export default function Signup({ name, email, onBack }) {
       <button type="button" className="back-btn" aria-label="Voltar" onClick={onBack}>
         <ArrowLeft size={24} aria-hidden="true" />
       </button>
-      <div className="signup-steps" aria-label="Passo 2 de 2">
-        <span className="on" />
-        <span className="on" />
-      </div>
-      <p className="muted small signup-count">Passo 2 de 2</p>
       <h1>Prazer, {name.trim().split(' ')[0]}! Agora crie uma senha</h1>
       <p className="muted">
         Para entrar com <b className="text">{email.trim()}</b>.

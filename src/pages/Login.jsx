@@ -154,10 +154,6 @@ export default function Login({ invited }) {
       <form className="form login-form" onSubmit={submit}>
         {signup ? (
           <>
-            <div className="signup-steps" aria-label="Passo 1 de 2">
-              <span className="on" />
-              <span />
-            </div>
             <label>
               Como seus amigos te chamam?
               <input autoFocus autoComplete="name" maxLength={60} value={form.name} onChange={set('name')} placeholder="Seu nome" />
