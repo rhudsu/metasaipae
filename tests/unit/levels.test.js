@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { canLevel, levelInfo, levelReady, levelsText, parseLevels } from '../../src/lib/levels'
+import { buildLevels, canLevel, levelInfo, levelReady, levelsAfter, levelsBefore, levelsText, parseLevels } from '../../src/lib/levels'
 import { progress } from '../../src/lib/projects'
 import { addDays, toKey, today } from '../../src/lib/dates'
 
@@ -25,6 +25,16 @@ describe('níveis da meta', () => {
     expect(levelInfo(run)).toMatchObject({ index: 1, total: 4, next: 15, done: false })
     expect(levelInfo({ ...run, target: 21 })).toMatchObject({ index: 3, next: null, done: true, fraction: 1 })
     expect(levelInfo({ ...run, levels: null })).toBeNull()
+  })
+
+  it('segue a ordem da lista que a pessoa montou', () => {
+    expect(buildLevels(5, [15, 10])).toEqual([5, 15, 10])
+    expect(buildLevels(5, [5, 10], [3])).toEqual([3, 5, 10])
+    expect(buildLevels(5, [])).toBeNull()
+    const mixed = { ...run, target: 15, levels: [5, 15, 10, 21] }
+    expect(levelInfo(mixed)).toMatchObject({ index: 1, next: 10 })
+    expect(levelsAfter(mixed)).toEqual([10, 21])
+    expect(levelsBefore(mixed)).toEqual([5])
   })
 
   it('avisa quando bateu o nível em 5 dos últimos 7 dias', () => {

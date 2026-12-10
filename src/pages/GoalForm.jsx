@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { createGroupGoal, deleteGoal, deleteReminder, getGoal, getGroup, getProjects, getReminder, saveGoal, saveReminder } from '../lib/api'
-import { canLevel, levelsText, parseLevels } from '../lib/levels'
+import { buildLevels, canLevel, levelsAfter, levelsBefore } from '../lib/levels'
+import LevelsEditor from '../components/LevelsEditor'
 import { enablePush, pushState } from '../lib/push'
 import { COLOR_NAMES, COLORS, GOAL_TYPES, UNITS } from '../lib/goalTypes'
 import { addDays, fromKey, shortDate, startOfWeek, toKey, today } from '../lib/dates'
@@ -95,8 +96,9 @@ export default function GoalForm() {
 
   const type = GOAL_TYPES[goal.type]
   const hasLevels = levelsOn ?? !!goal.levels?.length
-  const draftLevels = levelsDraft ?? levelsText(goal)
-  const levelPreview = hasLevels ? parseLevels(draftLevels, goal.target, goal.levels || []) : null
+  const draftLevels = levelsDraft ?? levelsAfter(goal)
+  const pastLevels = levelsBefore(goal).filter((n) => n !== Number(goal.target) && !draftLevels.includes(n))
+  const levelPreview = hasLevels ? buildLevels(goal.target, draftLevels, pastLevels) : null
   const custom = customUnit || (!!goal.unit && !UNITS.some((u) => u.unit === goal.unit))
   const pickUnit = (u) => {
     setCustomUnit(false)
@@ -329,23 +331,7 @@ export default function GoalForm() {
             </span>
             <input type="checkbox" checked={hasLevels} onChange={(e) => setLevelsOn(e.target.checked)} />
           </label>
-          {hasLevels && (
-            <>
-              <label>
-                Próximos níveis{goal.unit ? ` (${goal.unit})` : ''}
-                <input inputMode="decimal" value={draftLevels} onChange={(e) => setLevelsDraft(e.target.value)} placeholder={`${Number(goal.target) * 2 || 10}, ${Number(goal.target) * 3 || 15}`} />
-              </label>
-              {levelPreview && (
-                <ol className="level-trail" aria-label="Níveis">
-                  {levelPreview.map((n, i) => (
-                    <li key={n} className={n === Number(goal.target) ? 'on' : n < Number(goal.target) ? 'past' : ''}>
-                      {n}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </>
-          )}
+          {hasLevels && <LevelsEditor start={goal.target} unit={type?.period === 'week' ? 'x/sem' : goal.unit} past={pastLevels} value={draftLevels} onChange={setLevelsDraft} />}
         </div>
       )}
 

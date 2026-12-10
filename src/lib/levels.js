@@ -14,15 +14,37 @@ export function parseLevels(text, target, past = []) {
   return all.length > 1 ? all.slice(0, 12) : null
 }
 
-export const levelsText = (goal) => (goal.levels || []).filter((n) => n > Number(goal.target)).join(', ')
+export const levelsText = (goal) => levelsAfter(goal).join(', ')
+
+const currentIndex = (levels, target) => {
+  const i = levels.indexOf(target)
+  return i >= 0 ? i : Math.max(0, levels.filter((n) => n <= target).length - 1)
+}
+
+export function levelsAfter(goal) {
+  const levels = (goal.levels || []).map(Number)
+  if (levels.length < 2) return []
+  return levels.slice(currentIndex(levels, Number(goal.target)) + 1)
+}
+
+export function levelsBefore(goal) {
+  const levels = (goal.levels || []).map(Number)
+  if (levels.length < 2) return []
+  return levels.slice(0, currentIndex(levels, Number(goal.target))).filter((n) => n !== Number(goal.target))
+}
+
+export function buildLevels(target, next = [], past = []) {
+  const t = Number(target) || 1
+  const all = [...new Set([...past.map(Number), t, ...next.map(Number)].filter((n) => n > 0))]
+  return all.length > 1 ? all.slice(0, 12) : null
+}
 
 export function levelInfo(goal) {
-  const levels = (goal.levels || []).map(Number).sort((a, b) => a - b)
+  const levels = (goal.levels || []).map(Number)
   if (levels.length < 2) return null
   const target = Number(goal.target)
-  let index = levels.filter((n) => n <= target).length - 1
-  if (index < 0) index = 0
-  const next = levels.find((n) => n > target) ?? null
+  const index = currentIndex(levels, target)
+  const next = levels[index + 1] ?? null
   return { levels, index, total: levels.length, current: target, next, fraction: index / (levels.length - 1), done: next == null }
 }
 

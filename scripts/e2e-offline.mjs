@@ -48,6 +48,13 @@ await page.reload()
 await page.waitForSelector('h1')
 for (const h of ['#/feed', '#/grupos', '#/pessoas', '#/perfil/me', '#/']) await go(h)
 
+async function addLevels(list) {
+  for (const n of list) {
+    await page.locator('label:has-text("Próximo nível") input').fill(n)
+    await page.click('button:has-text("Adicionar nível")')
+  }
+}
+
 await step('foto que não carrega vira bloco cinza, sem texto', async () => {
   await go('#/feed')
   const img = page.locator('.post-img').first()
@@ -381,7 +388,11 @@ await step('projeto reúne metas com níveis; criar, ligar e subir de nível', a
   await page.click('button.type-option:has-text("Contagem")')
   await page.locator('label:has-text("Quantidade por dia") input').fill('1')
   await page.locator('.switch', { hasText: 'Subir de nível aos poucos' }).locator('input').click()
-  await page.locator('label:has-text("Próximos níveis") input').fill('2, 3')
+  await addLevels(['3', '2'])
+  await page.locator('.level-row .drag-handle').nth(1).focus()
+  await page.keyboard.press('ArrowUp')
+  const order = (await page.locator('.level-row .grow').allInnerTexts()).map((t) => parseFloat(t))
+  expect(order.join('|') === '1|2|3', `reordenar nível pelo teclado: ${order.join('|')}`)
   await page.click('button.primary.big')
   await page.waitForFunction(() => location.hash === '#/projeto/pr1', null, { timeout: 4000 })
   await page.locator('.project-goal', { hasText: 'Nadar' }).locator('text=Nível 1/3').waitFor({ timeout: 3000 })
@@ -474,12 +485,14 @@ await step('novo projeto começa pelas metas com níveis e etapas opcionais', as
   await page.click('button:has-text("Criar meta")')
   await page.locator('label:has-text("Nome da meta") input').fill('Pedalar')
   await page.locator('label:has-text("Começa com") input').fill('10')
-  await page.locator('label:has-text("Próximos níveis") input').fill('20, 30')
+  await addLevels(['20', '30'])
   await page.click('button:has-text("Adicionar meta")')
   await page.locator('.draft-goal', { hasText: 'Pedalar' }).waitFor()
   await page.click('button[aria-label="Editar Pedalar"]')
   expect((await page.locator('label:has-text("Começa com") input').inputValue()) === '10', 'editar não trouxe os valores')
-  await page.locator('label:has-text("Próximos níveis") input').fill('20, 30, 40')
+  await addLevels(['40'])
+  await page.click('button[aria-label="Tirar nível 40 km"]')
+  await addLevels(['40'])
   await page.click('button:has-text("Salvar meta")')
   await page.locator('.draft-goal', { hasText: '10 › 20 › 30 › 40' }).waitFor({ timeout: 2000 })
   expect((await page.locator('.draft-goal', { hasText: 'Pedalar' }).count()) === 1, 'meta editada ficou duplicada')

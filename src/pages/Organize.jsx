@@ -6,6 +6,7 @@ import { getGoals, saveGoalOrder } from '../lib/api'
 import { readCache, writeCache } from '../lib/cache'
 import { describeGoal, sortGoals } from '../lib/schedule'
 import { undone } from '../lib/notice'
+import { useReorder } from '../lib/useReorder'
 import BackButton from '../components/BackButton'
 import Skeleton from '../components/Skeleton'
 
@@ -17,10 +18,8 @@ export default function Organize() {
     const cached = readCache(cacheKey)
     return cached ? sortGoals(cached) : null
   })
-  const [dragId, setDragId] = useState(null)
   const [error, setError] = useState('')
   const latest = useRef(list)
-  const rows = useRef({})
   const touched = useRef(false)
   latest.current = list
 
@@ -30,49 +29,12 @@ export default function Organize() {
       .catch((e) => !latest.current && setError(e.message))
   }, [user.id])
 
-  if (!list) return <Skeleton error={error} />
-
-  function move(from, to) {
-    const items = latest.current
-    if (to < 0 || to >= items.length || from === to) return
-    const next = [...items]
-    const [item] = next.splice(from, 1)
-    next.splice(to, 0, item)
+  const { dragKey, rowRef, handleProps } = useReorder(list || [], (g) => g.id, (next) => {
     touched.current = true
-    latest.current = next
     setList(next)
-  }
+  })
 
-  function onDown(e, id) {
-    e.preventDefault()
-    setDragId(id)
-    const onMove = (ev) => {
-      const items = latest.current
-      const i = items.findIndex((g) => g.id === id)
-      const rect = (j) => rows.current[items[j]?.id]?.getBoundingClientRect()
-      const above = rect(i - 1)
-      const below = rect(i + 1)
-      if (above && ev.clientY < above.top + above.height / 2) move(i, i - 1)
-      else if (below && ev.clientY > below.top + below.height / 2) move(i, i + 1)
-    }
-    const stop = () => {
-      setDragId(null)
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', stop)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', stop)
-    window.addEventListener('pointercancel', stop)
-  }
-
-  function onKey(e, id) {
-    const i = latest.current.findIndex((g) => g.id === id)
-    if (e.key === 'ArrowUp') move(i, i - 1)
-    else if (e.key === 'ArrowDown') move(i, i + 1)
-    else return
-    e.preventDefault()
-  }
+  if (!list) return <Skeleton error={error} />
 
   function done() {
     const before = readCache(cacheKey)
@@ -101,13 +63,12 @@ export default function Organize() {
       </header>
       <ol className="organize-list">
         {list.map((g, i) => (
-          <li key={g.id} ref={(el) => (rows.current[g.id] = el)} className={`card organize-row${dragId === g.id ? ' lifted' : ''}`} style={{ borderLeftColor: g.color }}>
+          <li key={g.id} ref={rowRef(g.id)} className={`card organize-row${dragKey === g.id ? ' lifted' : ''}`} style={{ borderLeftColor: g.color }}>
             <button
               type="button"
               className="drag-handle"
               aria-label={`Mover ${g.title}. Posição ${i + 1} de ${list.length}. Use as setas para cima e para baixo.`}
-              onPointerDown={(e) => onDown(e, g.id)}
-              onKeyDown={(e) => onKey(e, g.id)}
+              {...handleProps(g.id)}
             >
               <GripVertical size={20} aria-hidden="true" />
             </button>

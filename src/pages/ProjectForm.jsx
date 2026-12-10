@@ -4,7 +4,8 @@ import { ChevronDown, Link2, Pencil, Plus, X } from 'lucide-react'
 import { deleteProject, getGoals, getProject, saveGoal, saveProject } from '../lib/api'
 import { useAuth } from '../auth'
 import { readCache, writeCache } from '../lib/cache'
-import { parseLevels } from '../lib/levels'
+import { buildLevels } from '../lib/levels'
+import LevelsEditor from '../components/LevelsEditor'
 import { describeGoal } from '../lib/schedule'
 import BottomSheet from '../components/BottomSheet'
 import { COLOR_NAMES, COLORS } from '../lib/goalTypes'
@@ -26,7 +27,7 @@ const DUES = [
 
 const EMPTY = { title: '', description: '', color: '#F97316', due_on: null, is_hidden: false }
 const QUICK_UNITS = ['km', 'minutos', 'vezes', 'páginas']
-const NEW_GOAL = { title: '', target: 5, unit: 'km', next: '' }
+const NEW_GOAL = { title: '', target: 5, unit: 'km', next: [] }
 
 export default function ProjectForm() {
   const { id } = useParams()
@@ -63,7 +64,7 @@ export default function ProjectForm() {
 
   if (!project) return <Skeleton error={error} />
 
-  const draftLevels = goalDraft ? parseLevels(goalDraft.next, Number(goalDraft.target)) : null
+  const draftLevels = goalDraft ? buildLevels(goalDraft.target, goalDraft.next) : null
   function addGoal() {
     if (!goalDraft.title.trim() || !(Number(goalDraft.target) > 0)) return
     const { index, ...rest } = goalDraft
@@ -229,19 +230,10 @@ export default function ProjectForm() {
                   ))}
                 </div>
               </div>
-              <label>
-                Próximos níveis <small className="muted">opcional</small>
-                <input inputMode="decimal" value={goalDraft.next} onChange={(e) => setGoalDraft({ ...goalDraft, next: e.target.value })} placeholder={`${Number(goalDraft.target) * 2 || 10}, ${Number(goalDraft.target) * 3 || 15}`} />
-              </label>
-              {draftLevels && (
-                <ol className="level-trail" aria-label="Níveis">
-                  {draftLevels.map((n) => (
-                    <li key={n} className={n === Number(goalDraft.target) ? 'on' : ''}>
-                      {n}
-                    </li>
-                  ))}
-                </ol>
-              )}
+              <div className="label">
+                Níveis <small className="muted">opcional</small>
+              </div>
+              <LevelsEditor start={goalDraft.target} unit={goalDraft.unit} value={goalDraft.next} onChange={(next) => setGoalDraft({ ...goalDraft, next })} />
               <div className="row">
                 <button type="button" className="btn grow" onClick={() => setGoalDraft(null)}>
                   Cancelar
