@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { useOutbox } from '../lib/useOutbox'
+import { useLive } from '../lib/live'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { getCheckins, getGoals, getProjects, setCheckin } from '../lib/api'
@@ -65,6 +66,7 @@ export default function Today() {
     })
 
   useOutbox(() => load().catch(() => {}))
+  useLive(user.id, () => load().catch(() => {}))
 
   useEffect(() => {
     load().catch(quiet(setError, !!goals))

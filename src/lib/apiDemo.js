@@ -170,6 +170,15 @@ function save() {
   } catch {}
 }
 
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return
+    try {
+      db = JSON.parse(e.newValue)
+      window.dispatchEvent(new Event('metas-live'))
+    } catch {}
+  })
+
 const offline = () => navigator.onLine === false
 const pause = () => new Promise((r) => setTimeout(r, globalThis.__demoLatency ?? 60))
 const netFail = () => Object.assign(new TypeError('Failed to fetch'), { network: true })

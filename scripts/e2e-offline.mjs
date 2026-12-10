@@ -567,6 +567,23 @@ await step('atalho Marcar hoje abre o painel e marca a meta', async () => {
   expect(!(await page.evaluate(() => location.hash.includes('marcar'))), 'endereço continuou com marcar')
 })
 
+await step('marcar a meta num aparelho atualiza a tela Hoje aberta no outro', async () => {
+  const other = await ctx.newPage()
+  await other.goto(site.url)
+  const card = other.locator('.goal-card', { hasText: 'Meditar' }).locator('button.check-btn').first()
+  await card.waitFor({ timeout: 5000 })
+  const before = await card.getAttribute('aria-pressed')
+  await go('#/?marcar=1')
+  await page.waitForSelector('[role=dialog][aria-label="Marcar hoje"]')
+  await page.locator('.mark-row', { hasText: 'Meditar' }).locator('button.check-btn').click()
+  await page.click('[role=dialog] button:has-text("Pronto")')
+  await other.waitForFunction((was) => {
+    const c = [...document.querySelectorAll('.goal-card')].find((e) => e.textContent.includes('Meditar'))
+    return c && c.querySelector('button.check-btn')?.getAttribute('aria-pressed') !== was
+  }, before, { timeout: 5000 })
+  await other.close()
+})
+
 await step('novo projeto é feito só de metas com níveis, sem etapas', async () => {
   await go('#/projeto/novo')
   await page.locator('label:has-text("Nome") input').first().fill('Meia maratona')

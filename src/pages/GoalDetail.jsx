@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { describeGoal } from '../lib/schedule'
 import { quiet, usePersisted } from '../lib/usePersisted'
 import { useOutbox } from '../lib/useOutbox'
+import { useLive } from '../lib/live'
 import { Link, useParams } from 'react-router-dom'
 import { Bar, BarChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAuth } from '../auth'
@@ -59,6 +60,7 @@ export default function GoalDetail() {
     })
 
   useOutbox(() => load().catch(() => {}))
+  useLive(user.id, () => load().catch(() => {}))
 
   useEffect(() => {
     load().catch(quiet(setError, !!goal))

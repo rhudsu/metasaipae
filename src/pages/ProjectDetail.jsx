@@ -16,6 +16,7 @@ import Skeleton from '../components/Skeleton'
 import { useConfirm } from '../components/Confirm'
 import { notify, undone } from '../lib/notice'
 import SwipeRow from '../components/SwipeRow'
+import { useLive } from '../lib/live'
 import { usePrefs } from '../lib/prefs'
 
 const STATUS = [
@@ -41,6 +42,8 @@ export default function ProjectDetail() {
   useEffect(() => {
     getProject(id).then(setProject).catch(quiet(setError, !!project))
   }, [id])
+
+  useLive(user.id, () => getProject(id).then(setProject).catch(() => {}))
 
   function openLinking() {
     setMine((readCache(`today-goals:${user.id}`) || []).filter((g) => !g.group_goals))
