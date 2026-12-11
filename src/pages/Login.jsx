@@ -96,7 +96,7 @@ export default function Login({ invited }) {
             {error && <div className="error" role="alert">{error}</div>}
             <div className="recover-actions">
               <button type="button" className="btn big" disabled={wait > 0 || loading} onClick={reset}>
-                {wait > 0 ? `Reenviar em 0:${String(wait).padStart(2, '0')}` : loading ? 'Enviando…' : 'Reenviar link'}
+                {wait > 0 ? `Reenviar em ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : loading ? 'Enviando…' : 'Reenviar link'}
               </button>
               <button type="button" className="btn primary big" onClick={() => go('entrar')}>
                 Voltar para entrar

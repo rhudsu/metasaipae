@@ -1308,7 +1308,7 @@ input[type='password']::-ms-reveal { display: none; }
 .recover-icon { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; background: rgb(var(--primary-rgb) / 0.14); color: var(--primary-text); }
 .recover-icon.sent { border-radius: 50%; background: rgb(var(--success-rgb) / 0.14); color: var(--success-text); }
 .recover-hint { padding: var(--space-3) var(--space-4); }
-.recover-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: auto; }
+.recover-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
 .pass-rules { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 0; padding: 0; list-style: none; }
 .pass-rules li { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--text-muted); }
 .pass-rules li.ok { color: var(--success-text); }
