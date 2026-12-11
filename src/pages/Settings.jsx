@@ -41,7 +41,7 @@ const PUSH_TEXT = {
 }
 
 export default function Settings() {
-  const { user, profile, patchProfile, signOut } = useAuth()
+  const { user, profile, patchProfile, signOut, saveAppearance } = useAuth()
   const confirm = useConfirm()
   const [prefs, setPrefs] = useState(prefsOf(profile))
   const [info, setInfo] = useState(null)
@@ -55,7 +55,12 @@ export default function Settings() {
   useEffect(() => {
     refresh()
   }, [])
-  useEffect(() => setPrefs(prefsOf(profile)), [profile])
+  useEffect(() => {
+    setPrefs(prefsOf(profile))
+    setT(getTheme())
+    setA(getAccent())
+    setTR(getTodayRight())
+  }, [profile])
 
   async function toggle(key) {
     const prev = prefs
@@ -129,7 +134,7 @@ export default function Settings() {
         <h2 className="card-title">Aparência</h2>
         <div className="theme-grid" role="radiogroup" aria-label="Tema">
           {THEMES.map((t) => (
-            <button key={t.key} type="button" role="radio" aria-checked={theme === t.key} className={`theme-opt${theme === t.key ? ' on' : ''}`} onClick={() => { setTheme(t.key); setT(t.key) }}>
+            <button key={t.key} type="button" role="radio" aria-checked={theme === t.key} className={`theme-opt${theme === t.key ? ' on' : ''}`} onClick={() => { setTheme(t.key); setT(t.key); saveAppearance() }}>
               <span className="theme-swatch" style={{ background: t.bg }}>
                 <i style={{ background: t.fg }} />
               </span>
@@ -142,7 +147,7 @@ export default function Settings() {
             <span className="muted small">Cor principal</span>
             <div className="accent-row" role="radiogroup" aria-label="Cor principal">
               {ACCENTS.map((a) => (
-                <button key={a.key} type="button" role="radio" aria-checked={accent === a.key} aria-label={a.label} title={a.label} className={`accent-dot${accent === a.key ? ' on' : ''}`} style={{ background: a.color }} onClick={() => { setAccent(a.key); setA(a.key) }} />
+                <button key={a.key} type="button" role="radio" aria-checked={accent === a.key} aria-label={a.label} title={a.label} className={`accent-dot${accent === a.key ? ' on' : ''}`} style={{ background: a.color }} onClick={() => { setAccent(a.key); setA(a.key); saveAppearance() }} />
               ))}
             </div>
           </>
@@ -152,7 +157,7 @@ export default function Settings() {
             Hoje no lado direito
             <small className="muted">Na tela inicial, os dias ficam em ordem de calendário: Outro à esquerda e Hoje no fim, à direita.</small>
           </span>
-          <input type="checkbox" checked={todayRight} onChange={(e) => { setTodayRight(e.target.checked); setTR(e.target.checked) }} />
+          <input type="checkbox" checked={todayRight} onChange={(e) => { setTodayRight(e.target.checked); setTR(e.target.checked); saveAppearance() }} />
         </label>
       </section>
 

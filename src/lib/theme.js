@@ -40,20 +40,44 @@ export function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BG[t])
 }
 
+const AT = 'metas-appearance-at'
+const touch = () => localStorage.setItem(AT, String(Date.now()))
+const localAt = () => Number(localStorage.getItem(AT)) || 0
+
 export function setTheme(t) {
   localStorage.setItem('metas-theme', t)
+  touch()
   applyTheme()
 }
 
 export function setAccent(a) {
   localStorage.setItem('metas-accent', a)
+  touch()
   applyTheme()
+}
+
+export const currentAppearance = () => ({ theme: getTheme(), accent: getAccent(), today_right: getTodayRight(), at: localAt() })
+
+export const appearanceNewer = (remote) => localAt() > (Number(remote?.at) || 0)
+
+export function adoptAppearance(remote) {
+  if (!remote || !(Number(remote.at) > localAt())) return false
+  if (THEMES.some((t) => t.key === remote.theme)) localStorage.setItem('metas-theme', remote.theme)
+  if (ACCENTS.some((a) => a.key === remote.accent)) localStorage.setItem('metas-accent', remote.accent)
+  if (typeof remote.today_right === 'boolean') localStorage.setItem('metas-today-right', remote.today_right ? '1' : '0')
+  localStorage.setItem(AT, String(remote.at))
+  applyTheme()
+  return true
 }
 
 if (typeof window !== 'undefined') {
   applyTheme()
   media?.addEventListener?.('change', () => getTheme() === 'system' && applyTheme())
+  window.addEventListener('storage', (e) => ['metas-theme', 'metas-accent'].includes(e.key) && applyTheme())
 }
 
 export const getTodayRight = () => localStorage.getItem('metas-today-right') === '1'
-export const setTodayRight = (on) => localStorage.setItem('metas-today-right', on ? '1' : '0')
+export function setTodayRight(on) {
+  localStorage.setItem('metas-today-right', on ? '1' : '0')
+  touch()
+}

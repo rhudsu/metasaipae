@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react'
-import { DEMO, supabase } from './lib/supabase'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { DEMO, supabase, wroteRecently } from './lib/supabase'
+import { adoptAppearance, appearanceNewer, currentAppearance } from './lib/theme'
+import { announceSync } from './lib/live'
 import { DEMO_KEY, getProfile, updateProfile as updateDemoProfile } from './lib/apiDemo'
 import { clearCache, readCache, writeCache } from './lib/cache'
 
@@ -30,21 +32,63 @@ export function AuthProvider({ children }) {
 
   const userId = session?.user?.id
 
+  const latest = useRef(null)
+  latest.current = profile
+
+  function adopt(data) {
+    const changed = adoptAppearance(data.prefs?.appearance)
+    setProfile(data)
+    writeCache(`me:${userId}`, data)
+    if (appearanceNewer(data.prefs?.appearance)) saveAppearance(data)
+    return changed
+  }
+
+  async function saveAppearance(base = latest.current) {
+    if (!userId || !base) return
+    const prefs = { ...(base.prefs || {}), appearance: currentAppearance() }
+    setProfile((p) => {
+      const next = { ...(p || base), prefs }
+      writeCache(`me:${userId}`, next)
+      return next
+    })
+    try {
+      if (DEMO) await updateDemoProfile(userId, { prefs })
+      else await supabase.from('profiles').update({ prefs }).eq('id', userId)
+    } catch {}
+  }
+
   async function reloadProfile() {
     if (!userId) return setProfile(null)
     const cached = readCache(`me:${userId}`)
     if (cached) setProfile(cached)
     try {
       const data = DEMO ? await getProfile(userId) : (await supabase.from('profiles').select('*').eq('id', userId).single()).data
-      if (data) {
-        setProfile(data)
-        writeCache(`me:${userId}`, data)
-      }
+      if (data) return adopt(data)
     } catch {}
+    return false
   }
 
   useEffect(() => {
     reloadProfile()
+    if (!userId) return
+    const remote = () => {
+      const show = !wroteRecently()
+      reloadProfile().then((changed) => changed && show && announceSync())
+    }
+    const onVisible = () => document.visibilityState === 'visible' && reloadProfile()
+    window.addEventListener('metas-live', remote)
+    document.addEventListener('visibilitychange', onVisible)
+    const channel = DEMO
+      ? null
+      : supabase
+          .channel(`perfil-${userId}-${Math.random().toString(36).slice(2)}`)
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, remote)
+          .subscribe()
+    return () => {
+      window.removeEventListener('metas-live', remote)
+      document.removeEventListener('visibilitychange', onVisible)
+      if (channel) supabase.removeChannel(channel)
+    }
   }, [userId])
 
   const user = session?.user ?? null
@@ -65,6 +109,7 @@ export function AuthProvider({ children }) {
     },
     profile,
     reloadProfile,
+    saveAppearance: () => saveAppearance(),
     patchProfile: (fields) =>
       setProfile((p) => {
         const next = { ...p, ...fields }

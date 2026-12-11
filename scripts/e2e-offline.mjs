@@ -581,6 +581,27 @@ await step('marcar a meta num aparelho atualiza a tela Hoje aberta no outro', as
     const c = [...document.querySelectorAll('.goal-card')].find((e) => e.textContent.includes('Meditar'))
     return c && c.querySelector('button.check-btn')?.getAttribute('aria-pressed') !== was
   }, before, { timeout: 5000 })
+  await other.locator('.sync-bar.ok', { hasText: 'outro aparelho' }).waitFor({ timeout: 3000 })
+  expect((await page.locator('.sync-bar', { hasText: 'outro aparelho' }).count()) === 0, 'aparelho que marcou também mostrou o aviso')
+  await other.close()
+})
+
+await step('trocar a aparência num aparelho muda no outro', async () => {
+  const other = await ctx.newPage()
+  await other.goto(site.url)
+  await other.waitForSelector('h1')
+  await go('#/configuracoes')
+  await page.click('button.theme-opt:has-text("Claro")')
+  await page.locator('.switch', { hasText: 'Hoje no lado direito' }).locator('input').check()
+  await other.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 5000 })
+  await other.waitForFunction(() => localStorage.getItem('metas-today-right') === '1', null, { timeout: 5000 })
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).profiles.find((p) => p.id === 'me')?.prefs?.appearance, KEY)
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).profiles.find((p) => p.id === 'me')?.prefs?.appearance?.today_right === true, KEY, { timeout: 3000 }).catch(() => {})
+  const a = await saved()
+  expect(a?.theme === 'light' && a?.today_right === true, `aparência não ficou na conta: ${JSON.stringify(a)}`)
+  await page.click('button.theme-opt:has-text("Escuro")')
+  await page.locator('.switch', { hasText: 'Hoje no lado direito' }).locator('input').uncheck()
+  await other.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && localStorage.getItem('metas-today-right') === '0', null, { timeout: 5000 })
   await other.close()
 })
 

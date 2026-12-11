@@ -5,7 +5,22 @@ import { flush, subscribe } from '../lib/outbox'
 export default function SyncStatus() {
   const [s, setS] = useState({ pending: 0, flushing: false, online: true })
   const [justSynced, setJustSynced] = useState(false)
+  const [fromOther, setFromOther] = useState(false)
   const prev = useRef(0)
+
+  useEffect(() => {
+    let t
+    const on = () => {
+      setFromOther(true)
+      clearTimeout(t)
+      t = setTimeout(() => setFromOther(false), 2500)
+    }
+    window.addEventListener('metas-synced', on)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('metas-synced', on)
+    }
+  }, [])
 
   useEffect(
     () =>
@@ -36,10 +51,10 @@ export default function SyncStatus() {
         {s.flushing ? `Sincronizando ${items}…` : `${items} para sincronizar · tocar para tentar`}
       </button>
     )
-  if (justSynced)
+  if (justSynced || fromOther)
     return (
       <div className="sync-bar ok" role="status">
-        <CheckCircle2 size={16} aria-hidden="true" /> Tudo sincronizado
+        <CheckCircle2 size={16} aria-hidden="true" /> {justSynced ? 'Tudo sincronizado' : 'Sincronizado com outro aparelho'}
       </div>
     )
   return null

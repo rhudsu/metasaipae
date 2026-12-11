@@ -74,3 +74,22 @@ describe('tema', () => {
     applyTheme()
   })
 })
+
+describe('aparência na conta', () => {
+  it('a mudança mais nova vence, venha do aparelho ou da conta', async () => {
+    const { adoptAppearance, appearanceNewer, currentAppearance, getTheme, getTodayRight, setTodayRight } = await import('../../src/lib/theme')
+    expect(appearanceNewer(undefined)).toBe(false)
+    setTheme('light')
+    setTodayRight(true)
+    const mine = currentAppearance()
+    expect(mine).toMatchObject({ theme: 'light', today_right: true })
+    expect(appearanceNewer({ ...mine, at: mine.at - 1 })).toBe(true)
+    expect(adoptAppearance({ theme: 'dark', accent: 'blue', today_right: false, at: mine.at - 1 })).toBe(false)
+    expect(getTheme()).toBe('light')
+    expect(adoptAppearance({ theme: 'alice', accent: 'pink', today_right: false, at: mine.at + 1000 })).toBe(true)
+    expect([getTheme(), getTodayRight(), document.documentElement.dataset.theme]).toEqual(['alice', false, 'alice'])
+    expect(appearanceNewer({ at: mine.at + 1000 })).toBe(false)
+    expect(adoptAppearance({ theme: 'custom', at: mine.at + 2000 })).toBe(true)
+    expect(getTheme()).toBe('alice')
+  })
+})
