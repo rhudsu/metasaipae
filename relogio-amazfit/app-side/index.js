@@ -64,6 +64,12 @@ async function sync({ ops = [], day }) {
     }
     const today = await rpc('watch_today', { p_token: token(), p_day: day })
     if (today && today.name) settingsLib.setItem('name', today.name)
+    if (today && Array.isArray(today.goals)) {
+      const list = JSON.stringify(today.goals.map((g) => ({ id: g.id, title: g.title, color: g.color })))
+      if (settingsLib.getItem('goals') !== list) settingsLib.setItem('goals', list)
+      const hidden = readJson('hidden', [])
+      today.goals = today.goals.filter((g) => !hidden.includes(g.id))
+    }
     saveStatus({ lastSync: Date.now() })
     return { done, errors, today }
   } catch (e) {
@@ -102,6 +108,18 @@ async function disconnect() {
   if (t) await rpc('watch_disconnect', { p_token: t }).catch(() => {})
 }
 
+function readJson(key, fallback) {
+  try {
+    const v = settingsLib.getItem(key)
+    return v ? JSON.parse(v) : fallback
+  } catch (e) {
+    return fallback
+  }
+}
+
+// Ajustes do relógio escolhidos no app Zepp (tela de ajustes grava "prefs").
+const prefs = () => readJson('prefs', {})
+
 // Linha a partir da qual o toque funciona no relógio (ajuste no app Zepp): 279 por padrão, 0 = tela inteira.
 const touchTop = () => {
   const v = settingsLib.getItem('touchTop')
@@ -109,7 +127,7 @@ const touchTop = () => {
 }
 
 const handlers = {
-  SYNC: (params) => sync(params).then((r) => ({ ...r, touchTop: touchTop() })),
+  SYNC: (params) => sync(params).then((r) => ({ ...r, touchTop: touchTop(), prefs: prefs() })),
   PAIR_START: pairStart,
   PAIR_CHECK: pairCheck,
   DISCONNECT: disconnect
@@ -132,6 +150,7 @@ AppSideService(
     // A tela de ajustes (no app Zepp) pede para desconectar gravando "action".
     onSettingsChange({ key, newValue }) {
       if (key === 'touchTop') this.call({ method: 'SCREEN', touchTop: touchTop() })
+      if (key === 'prefs' || key === 'hidden') this.call({ method: 'PREFS', prefs: prefs() })
       if (key === 'action' && newValue === 'disconnect') {
         settingsLib.removeItem('action')
         disconnect().then(() => this.call({ method: 'DISCONNECTED' }))

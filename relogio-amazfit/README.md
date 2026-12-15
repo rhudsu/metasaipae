@@ -8,13 +8,15 @@ Relógio (Bip 6)  ⇄ Bluetooth ⇄  App Zepp no celular  ⇄ internet ⇄  Supa
 ```
 
 - **No relógio** (`page/`): tela "Hoje" com **uma meta por vez** (carrossel). A parte de cima só mostra informação; os toques ficam na **zona de baixo** (a partir de y 279), porque em alguns Bip 6 a parte de cima da tela não responde:
-  - zona de baixo: esquerda = meta anterior, meio = ação principal, direita = próxima; arrastar para os lados também troca;
-  - botão físico: clique = ação principal, clique duplo = próxima, toque longo = opções da meta;
-  - ação principal por tipo: Marcar/Desmarcar, Fiquei limpo, Furei (pede confirmação), +valor do meio (ex.: +300 ml), Iniciar/Parar cronômetro;
+  - zona de baixo: esquerda = meta anterior, meio = ação principal, direita = próxima; arrastar para os lados também troca (uma meta por arrastada);
+  - metas de quantidade: o valor escolhido fica no meio e os outros dois nos lados; tocar num lado escolhe aquele valor (fica guardado), tocar no meio soma; para trocar de meta, arraste;
+  - cronômetro: o tempo roda grande no meio do cartão. Rodando, é preciso **segurar** para pausar (a pílula vai enchendo). Pausado, um toque continua e segurar para e salva os minutos;
+  - botão físico: clique = ação principal, clique duplo = próxima, toque longo = opções da meta (com cronômetro ligado, o toque longo pausa ou para);
+  - ação principal por tipo: Marcar/Desmarcar, Fiquei limpo, Furei (pede confirmação), +valor escolhido (ex.: +300 ml), Iniciar/Pausar/Continuar;
   - opções (toque longo): outros valores, cronômetro, "Zerar o dia" (pede confirmação), Atualizar e Voltar, também uma por vez.
   - Nos ajustes do app Zepp dá para dizer que a tela inteira funciona; aí o toque vale na tela toda.
 - **No celular** (`app-side/`): roda dentro do app Zepp. Guarda o token do relógio e chama as funções `watch_*` do Supabase.
-- **Ajustes** (`setting/`): página dentro do app Zepp com o estado da conexão e o botão "Desconectar".
+- **Ajustes** (`setting/`): página dentro do app Zepp com o estado da conexão, o botão "Desconectar", quais metas aparecem no relógio, mostrar a próxima meta, vibrar, abrir na primeira meta que falta, esconder metas fora do dia, tempo de segurar (0,6/0,9/1,5 s) e onde a tela aceita toque.
 - **Sem conexão:** o que for marcado no relógio aparece na hora e fica numa fila (`utils/store.js`). A fila é enviada quando o celular estiver por perto.
 - **Tempo real:** o que é marcado no relógio aparece no PWA pelo canal de tempo real que já existe. O relógio busca os dados de novo ao abrir o app ou ao tocar em "Atualizar".
 

@@ -61,10 +61,10 @@ export function isDone(goal) {
   return num(v) >= Number(goal.target || 1)
 }
 
-export function ratio(goal) {
+export function ratio(goal, extra = 0) {
   const kind = kindOf(goal)
   if (kind === 'toggle' || kind === 'slip') return isDone(goal) ? 1 : 0
-  return Math.max(0, Math.min(1, num(goal.value) / Number(goal.target || 1)))
+  return Math.max(0, Math.min(1, (num(goal.value) + extra) / Number(goal.target || 1)))
 }
 
 export function formatNumber(n) {
@@ -124,10 +124,31 @@ export const step = (i, n, d) => (n ? (((i + d) % n) + n) % n : 0)
 
 const blockedByPhoto = (goal) => !!goal.require_photo && kindOf(goal) !== 'slip' && !isDone(goal)
 
+// Cronômetro: { start, acc }. start é a hora em que voltou a rodar (null = pausado), acc o que já tinha rodado.
+export const timerMs = (t, now = Date.now()) => (t ? Number(t.acc || 0) + (t.start ? Math.max(0, now - t.start) : 0) : 0)
+export const timerMode = (t) => (!t ? null : t.start ? 'running' : 'paused')
+
+export function formatClock(ms) {
+  const s = Math.floor(Math.max(0, ms) / 1000)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`
+}
+
+// Valor escolhido de uma meta de quantidade (fica no meio) e os vizinhos que aparecem nos lados.
+export function amountPick(goal, pick) {
+  const adds = quickAdds(goal)
+  const n = adds.length
+  const i = pick != null && pick >= 0 && pick < n ? pick : Math.min(1, n - 1)
+  return { i, value: adds[i], left: n > 1 ? step(i, n, -1) : null, right: n > 1 ? step(i, n, 1) : null, adds }
+}
+
 // Ação do meio da zona de toque (e do clique do botão físico), conforme o tipo da meta.
-// type: set (grava value), add (soma value), timer (inicia/para), photo (só pelo celular).
-export function mainAction(goal, running = false) {
+// type: set (grava value), add (soma value), timer (inicia ou para e salva), pause, resume, photo (só pelo celular).
+// holdOnly: só vale segurando. hold: o que segurar faz quando o toque faz outra coisa.
+export function mainAction(goal, timer = null, pick = null) {
   const kind = kindOf(goal)
+  const mode = timer === true ? 'running' : timer || null
   if (blockedByPhoto(goal)) return { type: 'photo', label: 'Pelo celular' }
   if (kind === 'toggle') {
     if (isDone(goal)) return { type: 'set', value: 0, label: 'Desmarcar' }
@@ -137,10 +158,13 @@ export function mainAction(goal, running = false) {
     if (isDone(goal)) return { type: 'set', value: -1, label: 'Furei', confirm: 'Toque de novo: furei' }
     return { type: 'set', value: 1, label: 'Desfazer' }
   }
-  if (kind === 'time') return { type: 'timer', label: running ? 'Parar' : 'Iniciar' }
-  const adds = quickAdds(goal)
-  const n = adds[Math.min(1, adds.length - 1)]
-  return { type: 'add', value: n, label: `+${formatNumber(n)}` }
+  if (kind === 'time') {
+    if (mode === 'running') return { type: 'pause', label: 'Pausar', holdOnly: true, tip: 'Segure para pausar' }
+    if (mode === 'paused') return { type: 'resume', label: 'Continuar', hold: { type: 'timer', label: 'Parar' }, tip: 'Segure para parar e salvar' }
+    return { type: 'timer', label: 'Iniciar' }
+  }
+  const p = amountPick(goal, pick)
+  return { type: 'add', value: p.value, label: `+${formatNumber(p.value)}` }
 }
 
 // Lista do toque longo: uma opção por vez, no mesmo carrossel.
@@ -171,8 +195,7 @@ export function valueText(goal, runningMs = 0) {
   const kind = kindOf(goal)
   if (kind === 'amount') return `${formatNumber(goal.value)} / ${formatNumber(goal.target)} ${unitOf(goal)}`.trim()
   if (kind === 'time') {
-    const base = `${formatMinutes(num(goal.value) + runningMs / 60000)} / ${formatMinutes(goal.target)}`
-    return runningMs > 0 ? `${base} · rodando` : base
+    return `${formatMinutes(num(goal.value) + runningMs / 60000)} / ${formatMinutes(goal.target)}`
   }
   return statusText(goal)
 }

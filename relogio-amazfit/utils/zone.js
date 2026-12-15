@@ -20,6 +20,7 @@ import { Vibrator, VIBRATOR_SCENE_SHORT_LIGHT } from '@zos/sensor'
 import { setScrollLock } from '@zos/page'
 import { localStorage } from '@zos/storage'
 import { CENTER, COLORS, H, M, W, px } from './ui'
+import { prefs } from './store'
 
 // Onde a zona de ação é desenhada. O toque responde a partir de ~y 255; 279 dá margem.
 export const SAFE_TOP = px(279)
@@ -59,6 +60,7 @@ export function lockScroll() {
 
 let vibrator = null
 export function buzz() {
+  if (!prefs().vibrate) return
   try {
     if (!vibrator) vibrator = new Vibrator()
     vibrator.setMode(VIBRATOR_SCENE_SHORT_LIGHT)
@@ -66,9 +68,22 @@ export function buzz() {
   } catch (e) {}
 }
 
+const shade = (c) => (((c >> 16) & 255) * 0.55) << 16 | (((c >> 8) & 255) * 0.55) << 8 | ((c & 255) * 0.55)
+let holdTimer = null
+const stopHoldTimer = () => {
+  if (holdTimer) clearInterval(holdTimer)
+  holdTimer = null
+}
+
 // Desenha a zona (‹ pílula ›) e cria a área de toque por cima.
-// esquerda 30% = anterior, meio = ação principal, direita 30% = próxima; arrastar 40 px também troca.
-export function createZone(ui, { label, color = COLORS.primary, textColor = 0x000000, hint = '', onPrev, onNext, onMain, arrows = true }) {
+// esquerda 30% = onLeft (padrão: anterior), meio = onMain, direita 30% = onRight (padrão: próxima).
+// Arrastar 40 px troca (onPrev/onNext). onHold: segurar o meio enche a pílula e dispara ao completar.
+// left/right: texto dos lados no lugar de ‹ ›.
+export function createZone(ui, opts) {
+  const { label, color = COLORS.primary, textColor = 0x000000, hint = '', onPrev, onNext, onMain, onHold, holdMs = 900, arrows = true } = opts
+  const onLeft = opts.onLeft || onPrev
+  const onRight = opts.onRight || onNext
+  stopHoldTimer()
   const y0 = SAFE_TOP
   ui.rect({ x: M, y: y0, w: W - M * 2, h: px(2), radius: 0, color: 0x2c2c2e })
 
@@ -77,11 +92,23 @@ export function createZone(ui, { label, color = COLORS.primary, textColor = 0x00
   const pxl = Math.round((W - pw) / 2)
   const py = y0 + px(22)
   ui.rect({ x: pxl, y: py, w: pw, h: ph, radius: Math.round(ph / 2), color })
+  let fill = null
+  if (onHold) {
+    fill = ui.rect({ x: pxl, y: py, w: ph, h: ph, radius: Math.round(ph / 2), color: shade(color) })
+    fill.setProperty(hmUI.prop.VISIBLE, false)
+  }
   ui.text({ x: pxl, y: py, w: pw, h: ph, align_h: CENTER, text_size: px(label.length > 9 ? 24 : 30), color: textColor, text: label })
 
   if (arrows) {
-    ui.text({ x: 0, y: py, w: Math.round(W * 0.28), h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: '‹' })
-    ui.text({ x: Math.round(W * 0.72), y: py, w: Math.round(W * 0.28), h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: '›' })
+    const sw = Math.round(W * 0.28)
+    const side = (x, text) => {
+      if (!text) return ui.text({ x, y: py, w: sw, h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: x ? '›' : '‹' })
+      const bw = sw - px(16)
+      ui.rect({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), radius: Math.round((ph - px(20)) / 2), color: COLORS.card })
+      ui.text({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), align_h: CENTER, text_size: px(text.length > 5 ? 22 : 26), color: COLORS.text, text })
+    }
+    side(0, opts.left)
+    side(Math.round(W * 0.72), opts.right)
   }
   if (hint) ui.text({ x: M, y: py + ph + px(10), w: W - M * 2, h: px(30), align_h: CENTER, text_size: px(20), color: COLORS.muted, text: hint })
 
@@ -89,14 +116,34 @@ export function createZone(ui, { label, color = COLORS.primary, textColor = 0x00
   const area = ui.add(hmUI.widget.CANVAS, { x: 0, y: top, w: W, h: H - top })
 
   let down = null
-  const side = (x) => (x < W * 0.3 ? onPrev : x > W * 0.7 ? onNext : onMain)
+  const region = (x) => (!arrows ? 'main' : x < W * 0.3 ? 'left' : x > W * 0.7 ? 'right' : 'main')
+  const tapFn = (r) => (r === 'left' ? onLeft : r === 'right' ? onRight : onMain)
+  const cancelHold = () => {
+    stopHoldTimer()
+    if (fill) fill.setProperty(hmUI.prop.VISIBLE, false)
+  }
 
   area.addEventListener(hmUI.event.CLICK_DOWN, (e) => {
-    down = { x: e.x, y: e.y, t: Date.now(), done: false }
+    const d = { x: e.x, y: e.y, t: Date.now(), done: false }
+    down = d
+    if (!onHold || region(e.x) !== 'main') return
+    fill.setProperty(hmUI.prop.MORE, { x: pxl, y: py, w: ph, h: ph })
+    fill.setProperty(hmUI.prop.VISIBLE, true)
+    holdTimer = setInterval(() => {
+      const k = Math.min(1, (Date.now() - d.t) / holdMs)
+      fill.setProperty(hmUI.prop.MORE, { x: pxl, y: py, w: Math.round(ph + (pw - ph) * k), h: ph })
+      if (k < 1) return
+      stopHoldTimer()
+      d.done = true
+      buzz()
+      fire(onHold)
+    }, 40)
   })
   area.addEventListener(hmUI.event.MOVE, (e) => {
-    if (!down || down.done || !arrows) return
+    if (!down || down.done) return
     const dx = e.x - down.x
+    if (Math.abs(dx) > TAP_MOVE || Math.abs(e.y - down.y) > TAP_MOVE) cancelHold()
+    if (!arrows) return
     if (Math.abs(dx) >= SWIPE) {
       down.done = true
       fire(dx < 0 ? onNext : onPrev)
@@ -106,11 +153,12 @@ export function createZone(ui, { label, color = COLORS.primary, textColor = 0x00
     const d = down
     down = null
     if (!d || d.done) return
+    cancelHold()
     const dx = (e && e.x != null ? e.x : d.x) - d.x
     const dy = (e && e.y != null ? e.y : d.y) - d.y
     if (Math.abs(dx) >= SWIPE && arrows) return fire(dx < 0 ? onNext : onPrev)
     if (Math.abs(dx) > TAP_MOVE || Math.abs(dy) > TAP_MOVE || Date.now() - d.t > TAP_MS) return
-    fire(arrows ? side(d.x) : onMain)
+    fire(tapFn(region(d.x)))
   })
   return area
 }

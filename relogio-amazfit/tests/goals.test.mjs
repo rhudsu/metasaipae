@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyOp, dayKey, formatCode, formatMinutes, formatNumber, goalOptions, isDone, kindOf, mainAction, quickAdds, ratio, scheduledToday, statusText, step, todayList, valueText, weekdayOf } from '../utils/goals.js'
+import { amountPick, applyOp, formatClock, timerMode, timerMs, dayKey, formatCode, formatMinutes, formatNumber, goalOptions, isDone, kindOf, mainAction, quickAdds, ratio, scheduledToday, statusText, step, todayList, valueText, weekdayOf } from '../utils/goals.js'
 
 const time = (y, m, d, wd) => ({ getFullYear: () => y, getMonth: () => m, getDate: () => d, getDay: () => wd })
 
@@ -83,7 +83,12 @@ test('ação principal conforme o tipo', () => {
   assert.equal(mainAction({ type: 'avoid', track_slips: true, value: -1 }).label, 'Desfazer')
   assert.deepEqual(mainAction({ type: 'liquid', unit: 'ml', target: 2000, value: 0 }), { type: 'add', value: 300, label: '+300' })
   assert.equal(mainAction({ type: 'time', target: 30 }).label, 'Iniciar')
-  assert.equal(mainAction({ type: 'time', target: 30 }, true).label, 'Parar')
+  assert.equal(mainAction({ type: 'time', target: 30 }, true).label, 'Pausar')
+  assert.ok(mainAction({ type: 'time', target: 30 }, 'running').holdOnly)
+  const paused = mainAction({ type: 'time', target: 30 }, 'paused')
+  assert.equal(paused.type, 'resume')
+  assert.equal(paused.hold.type, 'timer')
+  assert.deepEqual(mainAction({ type: 'liquid', unit: 'ml', target: 2000, value: 0 }, null, 2), { type: 'add', value: 500, label: '+500' })
   assert.equal(mainAction({ type: 'daily', require_photo: true, value: null }).type, 'photo')
 })
 
@@ -101,6 +106,27 @@ test('opções do toque longo', () => {
 
 test('valor grande do cartão', () => {
   assert.equal(valueText({ type: 'liquid', unit: 'ml', target: 2000, value: 1200 }), '1.200 / 2.000 ml')
-  assert.equal(valueText({ type: 'time', target: 30, value: 10 }, 5 * 60000), '15 min / 30 min · rodando')
+  assert.equal(valueText({ type: 'time', target: 30, value: 10 }, 5 * 60000), '15 min / 30 min')
   assert.equal(valueText({ type: 'daily', value: 1 }), 'Feito hoje')
+})
+
+test('cronômetro com pausa', () => {
+  assert.equal(timerMs(null), 0)
+  assert.equal(timerMs({ start: 1000, acc: 0 }, 61000), 60000)
+  assert.equal(timerMs({ start: null, acc: 90000 }, 999999), 90000)
+  assert.equal(timerMs({ start: 1000, acc: 30000 }, 11000), 40000)
+  assert.equal(timerMode(null), null)
+  assert.equal(timerMode({ start: 5, acc: 0 }), 'running')
+  assert.equal(timerMode({ start: null, acc: 5 }), 'paused')
+  assert.equal(formatClock(0), '00:00')
+  assert.equal(formatClock(754000), '12:34')
+  assert.equal(formatClock(3725000), '1:02:05')
+})
+
+test('quantidade: valor do meio e os dois dos lados', () => {
+  const g = { type: 'liquid', unit: 'ml' }
+  assert.deepEqual(amountPick(g, null), { i: 1, value: 300, left: 0, right: 2, adds: [200, 300, 500] })
+  assert.equal(amountPick(g, 0).value, 200)
+  assert.equal(amountPick(g, 0).left, 2)
+  assert.equal(amountPick(g, 9).value, 300)
 })

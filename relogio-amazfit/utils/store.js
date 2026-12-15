@@ -2,7 +2,7 @@
 // Tudo que a pessoa toca entra na fila e aparece na hora; o celular envia quando consegue.
 import { localStorage } from '@zos/storage'
 import { Time } from '@zos/sensor'
-import { applyOp, dayKey } from './goals'
+import { applyOp, dayKey, timerMs } from './goals'
 
 const read = (key, fallback) => {
   try {
@@ -53,6 +53,7 @@ export function sync(page) {
   return page.request({ method: 'SYNC', params: { ops, day: today() } }, { timeout: 25000 }).then((res = {}) => {
     if (res.done) setQueue(getQueue().slice(res.done))
     if (res.touchTop != null) localStorage.setItem('touchTop', String(res.touchTop))
+    if (res.prefs) savePrefs(res.prefs)
     if (res.paired === false) {
       write('today', { paired: false })
       setQueue([])
@@ -63,11 +64,28 @@ export function sync(page) {
   })
 }
 
-// Cronômetro das metas de tempo: guarda só a hora de início.
-export const timerStart = (id) => read(`timer:${id}`, null)
-export const startTimer = (id) => write(`timer:${id}`, Date.now())
-export function stopTimer(id) {
-  const start = timerStart(id)
-  localStorage.removeItem(`timer:${id}`)
-  return start ? Math.max(0, Date.now() - start) : 0
+// Cronômetro das metas de tempo: { start, acc } (versões antigas guardavam só a hora de início).
+export function timerOf(id) {
+  const t = read(`timer:${id}`, null)
+  if (t == null) return null
+  return typeof t === 'number' ? { start: t, acc: 0 } : t
 }
+export const startTimer = (id) => write(`timer:${id}`, { start: Date.now(), acc: timerMs(timerOf(id)) })
+export function pauseTimer(id) {
+  const t = timerOf(id)
+  if (t && t.start) write(`timer:${id}`, { start: null, acc: timerMs(t) })
+}
+export function stopTimer(id) {
+  const ms = timerMs(timerOf(id))
+  localStorage.removeItem(`timer:${id}`)
+  return ms
+}
+
+// Valor escolhido em cada meta de quantidade (índice nos botões rápidos).
+export const getPick = (id) => read(`pick:${id}`, null)
+export const setPick = (id, i) => write(`pick:${id}`, i)
+
+// Ajustes que vêm do app Zepp no celular.
+export const PREF_DEFAULTS = { showNext: true, vibrate: true, startPending: false, hideOffDay: false, holdMs: 900 }
+export const prefs = () => ({ ...PREF_DEFAULTS, ...read('prefs', {}) })
+export const savePrefs = (p) => p && write('prefs', p)

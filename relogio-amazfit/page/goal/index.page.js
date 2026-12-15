@@ -3,7 +3,7 @@ import { back } from '@zos/router'
 import { BasePage } from '@zeppos/zml/base-page'
 import { canvas, CENTER, COLORS, M, RIGHT, W, WRAP, px } from '../../utils/ui'
 import { goalOptions, hexColor, kindOf, statusText, step } from '../../utils/goals'
-import { goalById, sync, timerStart } from '../../utils/store'
+import { goalById, sync, timerOf } from '../../utils/store'
 import { apply } from '../../utils/actions'
 import { bindKeys, buzz, createZone, lockScroll, unbindKeys } from '../../utils/zone'
 
@@ -56,7 +56,7 @@ Page(
     list() {
       const g = goalById(this.state.id)
       if (!g) return { g: null, opts: [] }
-      const opts = goalOptions(g, kindOf(g) === 'time' && !!timerStart(g.id))
+      const opts = goalOptions(g, kindOf(g) === 'time' && !!timerOf(g.id))
       return { g, opts }
     },
 

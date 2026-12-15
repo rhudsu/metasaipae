@@ -4,8 +4,8 @@ import { Time } from '@zos/sensor'
 import { prop } from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { canvas, CENTER, COLORS, M, RIGHT, W, WRAP, nameSize, px } from '../../utils/ui'
-import { hexColor, isDone, kindOf, mainAction, ratio, step, todayList, valueText, weekdayOf } from '../../utils/goals'
-import { getQueue, sync, timerStart, view } from '../../utils/store'
+import { amountPick, formatClock, formatNumber, hexColor, isDone, kindOf, mainAction, ratio, step, timerMode, timerMs, todayList, unitOf, valueText, weekdayOf } from '../../utils/goals'
+import { getPick, getQueue, prefs, savePrefs, setPick, sync, timerOf, view } from '../../utils/store'
 import { apply } from '../../utils/actions'
 import { bindKeys, buzz, createZone, lockScroll, saveTouchTop, unbindKeys } from '../../utils/zone'
 
@@ -46,6 +46,10 @@ Page(
         saveTouchTop(data.touchTop)
         this.render()
       }
+      if (data && data.method === 'PREFS') {
+        savePrefs(data.prefs)
+        this.refresh()
+      }
     },
 
     onDestroy() {
@@ -58,7 +62,7 @@ Page(
       bindKeys({
         onClick: () => this.main(),
         onDouble: () => this.move(1),
-        onLong: () => this.options(),
+        onLong: () => this.long(),
         onUp: () => this.move(-1),
         onPrev: () => this.move(-1),
         onNext: () => this.move(1)
@@ -79,13 +83,15 @@ Page(
       const data = view()
       if (!data || data.paired === false) return { data, on: [], all: [] }
       const { on, off } = todayList(data.goals, weekdayOf(new Time()))
-      return { data, on, off, all: [...on, ...off] }
+      const shownOff = prefs().hideOffDay ? [] : off
+      return { data, on, off: shownOff, all: [...on, ...shownOff] }
     },
 
     current() {
       const { all } = this.goals()
       if (!all.length) return { all, i: -1, g: null }
       let i = all.findIndex((g) => g.id === this.state.id)
+      if (i < 0 && prefs().startPending) i = all.findIndex((g) => !isDone(g))
       if (i < 0) i = 0
       return { all, i, g: all[i] }
     },
@@ -104,11 +110,49 @@ Page(
       if (g) push({ url: 'page/goal/index.page', params: JSON.stringify({ id: g.id }) })
     },
 
+    action(g) {
+      return mainAction(g, kindOf(g) === 'time' ? timerMode(timerOf(g.id)) : null, getPick(g.id))
+    },
+
+    // Metas de quantidade: os lados escolhem o valor que fica no meio.
+    pick(d) {
+      const { g } = this.current()
+      if (!g) return
+      const p = amountPick(g, getPick(g.id))
+      setPick(g.id, d < 0 ? p.left : p.right)
+      this.state.note = ''
+      this.render()
+    },
+
+    // Segurar (botão físico ou meio da zona): pausa/para o cronômetro; nas outras metas abre as opções.
+    long() {
+      const { g } = this.current()
+      if (!g) return
+      const op = this.action(g)
+      if (op.holdOnly) return this.run(g, op)
+      if (op.hold) return this.run(g, op.hold)
+      this.options()
+    },
+
+    run(g, op) {
+      this.state.pending = null
+      const res = apply(g, op)
+      if (res.buzz) buzz()
+      this.state.note = res.note || ''
+      if (res.sync) this.state.flash = Date.now()
+      this.render()
+      if (res.sync) this.refresh(true)
+    },
+
     main() {
       if (!this.paired()) return push({ url: 'page/pair/index.page' })
       const { g } = this.current()
       if (!g) return this.refresh()
-      const op = mainAction(g, !!timerStart(g.id))
+      const op = this.action(g)
+      if (op.holdOnly) {
+        this.state.note = op.tip
+        return this.render()
+      }
 
       if (op.confirm && this.state.pending !== g.id) {
         this.state.pending = g.id
@@ -122,14 +166,7 @@ Page(
         }, 3000)
         return
       }
-      this.state.pending = null
-
-      const res = apply(g, op)
-      if (res.buzz) buzz()
-      this.state.note = res.note || ''
-      if (res.sync) this.state.flash = Date.now()
-      this.render()
-      if (res.sync) this.refresh(true)
+      this.run(g, op)
     },
 
     refresh(keepNote) {
@@ -186,7 +223,9 @@ Page(
       this.state.id = g.id
       const offDay = off.includes(g)
       const color = hexColor(g.color)
-      const running = kindOf(g) === 'time' ? timerStart(g.id) : null
+      const timer = kindOf(g) === 'time' ? timerOf(g.id) : null
+      const mode = timerMode(timer)
+      const P = prefs()
 
       ui.text({ x: M, y: px(70), w: W - M * 2, h: px(30), align_h: RIGHT, text_size: px(24), color: COLORS.muted, text: `${i + 1} de ${all.length}` })
       const full = W - M * 2
@@ -197,50 +236,78 @@ Page(
       const flash = Date.now() - this.state.flash < 900
       ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: flash ? 0x14361d : COLORS.card })
       ui.rect({ x: M, y: CARD_Y, w: px(10), h: CARD_H, radius: px(5), color: offDay ? COLORS.muted : color })
-      ui.text({ x: M + px(24), y: CARD_Y + px(8), w: full - px(70), h: px(48), text_size: nameSize(g.title), color: offDay ? COLORS.muted : COLORS.text, text: g.title })
-      ui.text({
-        x: M + full - px(58),
-        y: CARD_Y + px(8),
-        w: px(48),
-        h: px(48),
-        align_h: CENTER,
-        text_size: px(36),
-        text: isDone(g) ? '✓' : '○',
-        color: isDone(g) ? (g.track_slips ? COLORS.success : color) : COLORS.muted
-      })
-      this.state.value = ui.text({
-        x: M + px(24),
-        y: CARD_Y + px(58),
-        w: full - px(34),
-        h: px(34),
-        text_size: px(26),
-        color: COLORS.muted,
-        text: (offDay ? 'Fora do dia · ' : '') + valueText(g, running ? Date.now() - running : 0)
-      })
-      const fill = Math.round((full - px(34)) * ratio(g))
-      if (g.type !== 'avoid') ui.rect({ x: M + px(24), y: CARD_Y + CARD_H - px(14), w: full - px(34), h: px(6), radius: px(3), color: 0x2c2c2e })
-      if (fill > 0 && g.type !== 'avoid') ui.rect({ x: M + px(24), y: CARD_Y + CARD_H - px(14), w: fill, h: px(6), radius: px(3), color })
+      const barW = full - px(34)
+      const barY = CARD_Y + CARD_H - px(14)
+      let clock = null
+      let bar = null
+      const extraMin = () => timerMs(timer) / 60000
 
-      if (all.length > 1) ui.text({ x: M, y: px(230), w: full, h: px(26), text_size: px(22), color: COLORS.muted, text: `Próxima: ${all[step(i, all.length, 1)].title}` })
-      const st = this.statusLine(data)
+      if (mode) {
+        ui.text({ x: M + px(24), y: CARD_Y + px(6), w: full - px(160), h: px(32), text_size: px(24), color: COLORS.text, text: g.title })
+        this.state.value = ui.text({ x: M + full - px(150), y: CARD_Y + px(6), w: px(140), h: px(32), align_h: RIGHT, text_size: px(20), color: COLORS.muted, text: valueText(g, timerMs(timer)) })
+        clock = ui.text({ x: M + px(10), y: CARD_Y + px(36), w: full - px(10), h: px(58), align_h: CENTER, text_size: px(54), color: mode === 'running' ? color : COLORS.muted, text: formatClock(timerMs(timer)) })
+      } else {
+        ui.text({ x: M + px(24), y: CARD_Y + px(8), w: full - px(70), h: px(48), text_size: nameSize(g.title), color: offDay ? COLORS.muted : COLORS.text, text: g.title })
+        ui.text({
+          x: M + full - px(58),
+          y: CARD_Y + px(8),
+          w: px(48),
+          h: px(48),
+          align_h: CENTER,
+          text_size: px(36),
+          text: isDone(g) ? '✓' : '○',
+          color: isDone(g) ? (g.track_slips ? COLORS.success : color) : COLORS.muted
+        })
+        this.state.value = ui.text({
+          x: M + px(24),
+          y: CARD_Y + px(58),
+          w: full - px(34),
+          h: px(34),
+          text_size: px(26),
+          color: COLORS.muted,
+          text: (offDay ? 'Fora do dia · ' : '') + valueText(g)
+        })
+      }
+      if (g.type !== 'avoid') {
+        ui.rect({ x: M + px(24), y: barY, w: barW, h: px(6), radius: px(3), color: 0x2c2c2e })
+        bar = ui.rect({ x: M + px(24), y: barY, w: Math.max(px(6), Math.round(barW * ratio(g, extraMin()))), h: px(6), radius: px(3), color })
+        if (!ratio(g, extraMin())) bar.setProperty(prop.VISIBLE, false)
+      }
+
+      if (P.showNext && all.length > 1) ui.text({ x: M, y: px(230), w: full, h: px(26), text_size: px(22), color: COLORS.muted, text: `Próxima: ${all[step(i, all.length, 1)].title}` })
+      const st = mode === 'paused' && !this.state.note ? { text: 'Pausado · toque para continuar', color: COLORS.primary } : this.statusLine(data)
       ui.text({ x: M, y: px(254), w: full, h: px(24), text_size: px(22), color: st.color, text: st.text })
 
-      const op = mainAction(g, !!running)
+      const op = this.action(g)
       const confirming = this.state.pending === g.id
+      const amount = op.type === 'add' && kindOf(g) === 'amount' ? amountPick(g, getPick(g.id)) : null
+      const sides = amount && amount.left != null
       createZone(ui, {
-        label: confirming ? 'Confirmar?' : op.label,
+        label: confirming ? 'Confirmar?' : amount && `${op.label} ${unitOf(g)}`.length <= 10 ? `${op.label} ${unitOf(g)}`.trim() : op.label,
         color: confirming ? COLORS.danger : op.type === 'photo' ? COLORS.card : color,
         textColor: op.type === 'photo' ? COLORS.muted : 0x000000,
-        hint: 'segure o botão: opções',
+        hint: op.tip ? op.tip.toLowerCase() : sides ? 'lados: trocar o valor' : 'segure o botão: opções',
+        left: sides ? `+${formatNumber(amount.adds[amount.left])}` : null,
+        right: sides ? `+${formatNumber(amount.adds[amount.right])}` : null,
+        onLeft: sides ? () => this.pick(-1) : null,
+        onRight: sides ? () => this.pick(1) : null,
+        onHold: op.holdOnly || op.hold ? () => this.long() : null,
+        holdMs: P.holdMs,
         onPrev: () => this.move(-1),
         onNext: () => this.move(1),
         onMain: () => this.main()
       })
 
-      if (running) {
+      if (mode === 'running') {
         this.state.ticker = setInterval(() => {
-          this.state.value && this.state.value.setProperty(prop.TEXT, (offDay ? 'Fora do dia · ' : '') + valueText(g, Date.now() - running))
-        }, 15000)
+          clock && clock.setProperty(prop.TEXT, formatClock(timerMs(timer)))
+          this.state.value && this.state.value.setProperty(prop.TEXT, valueText(g, timerMs(timer)))
+          const r = ratio(g, extraMin())
+          if (bar && r) {
+            bar.setProperty(prop.MORE, { x: M + px(24), y: barY, w: Math.max(px(6), Math.round(barW * r)), h: px(6) })
+            bar.setProperty(prop.VISIBLE, true)
+          }
+        }, 1000)
       }
       if (flash) setTimeout(() => this.render(), 900)
     },
