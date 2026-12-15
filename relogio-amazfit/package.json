@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "zeus dev",
     "build": "zeus build",
+    "bridge": "zeus bridge",
     "preview": "zeus preview",
     "test": "node --test tests/goals.test.mjs"
   },

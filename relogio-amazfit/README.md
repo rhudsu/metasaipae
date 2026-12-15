@@ -35,12 +35,22 @@ npm i -g @zeppos/zeus-cli
 cd relogio-amazfit
 npm install
 zeus login          # conta Zepp (a mesma do app Zepp)
-zeus preview        # escolha "Amazfit Bip 6"; aparece um QR code
 ```
 
-No celular, ative o modo desenvolvedor no app Zepp: **Perfil → Configurações → Sobre**, e toque 7 vezes no ícone do Zepp. Depois vá em **Perfil → Configurações → Modo desenvolvedor → Escanear** e leia o QR code. O app **Metas** é instalado no relógio.
+No celular, ative o modo desenvolvedor no app Zepp: **Perfil → Configurações → Sobre**, e toque 7 vezes no ícone do Zepp. Depois, em **Perfil → Configurações → Modo desenvolvedor**, toque no **+** no canto de cima e ligue o **Bridge**.
+
+No computador, dentro de `relogio-amazfit`:
+
+```bash
+zeus bridge         # entra no modo Bridge
+connect             # liga ao app Zepp do celular (mesma conta Zepp)
+install             # compila e instala o Metas no relógio
+```
+
+Para atualizar depois de uma mudança, basta rodar `install` de novo no mesmo terminal. `uninstall` tira o app do relógio.
 
 Outros comandos:
+- `zeus preview` gera um QR code para instalar pelo **Escanear** do modo desenvolvedor, sem o Bridge.
 - `zeus build` gera o pacote `.zab` em `dist/`.
 - `zeus dev` abre o simulador, que precisa do Zepp OS Simulator instalado.
 - `npm test` roda os testes das regras das metas.
