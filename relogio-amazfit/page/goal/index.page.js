@@ -3,7 +3,7 @@ import { back } from '@zos/router'
 import { BasePage } from '@zeppos/zml/base-page'
 import { canvas, CENTER, COLORS, M, RIGHT, W, WRAP, px } from '../../utils/ui'
 import { goalOptions, hexColor, kindOf, statusText, step } from '../../utils/goals'
-import { goalById, sync, timerOf } from '../../utils/store'
+import { goalById, timerOf } from '../../utils/store'
 import { apply } from '../../utils/actions'
 import { bindKeys, buzz, createZone, lockScroll, unbindKeys } from '../../utils/zone'
 
@@ -90,13 +90,9 @@ Page(
       }
       this.state.pending = false
 
-      if (op.type === 'sync') {
-        sync(this).catch(() => {})
-        return back()
-      }
+      if (op.type === 'sync') return back()
       const res = apply(g, op)
       if (res.buzz) buzz()
-      if (res.sync) sync(this).catch(() => {})
       if (!res.sync && res.note && op.type !== 'timer') {
         this.state.note = res.note
         return this.render()
