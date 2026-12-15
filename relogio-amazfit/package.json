@@ -10,7 +10,7 @@
     "test": "node --test tests/goals.test.mjs"
   },
   "dependencies": {
-    "@zeppos/zml": "^0.0.50"
+    "@zeppos/zml": "0.0.43"
   },
   "devDependencies": {
     "@zeppos/device-types": "^4.0.0"
