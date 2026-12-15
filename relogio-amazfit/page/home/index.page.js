@@ -7,6 +7,7 @@ import { canvas, CENTER, COLORS, M, RIGHT, W, WRAP, nameSize, px } from '../../u
 import { amountPick, formatClock, formatNumber, hexColor, isDone, kindOf, mainAction, ratio, step, timerMode, timerMs, todayList, unitOf, valueText, weekdayOf } from '../../utils/goals'
 import { getPick, getQueue, prefs, savePrefs, setPick, sync, timerOf, view } from '../../utils/store'
 import { apply } from '../../utils/actions'
+import { createAura } from '../../utils/aura'
 import { bindKeys, buzz, createZone, lockScroll, saveTouchTop, unbindKeys } from '../../utils/zone'
 
 const CARD_Y = px(116)
@@ -14,9 +15,10 @@ const CARD_H = px(110)
 
 Page(
   BasePage({
-    state: { ui: null, id: null, syncing: false, offline: false, note: '', pending: null, flash: 0, ticker: null, value: null },
+    state: { ui: null, aura: null, id: null, syncing: false, offline: false, note: '', pending: null, flash: 0, ticker: null, value: null },
 
     onInit() {
+      this.state.aura = createAura()
       this.state.ui = canvas()
       lockScroll()
     },
@@ -56,6 +58,7 @@ Page(
       this.stopTicker()
       unbindKeys()
       this.state.ui && this.state.ui.clear()
+      this.state.aura && this.state.aura.destroy()
     },
 
     bind() {
@@ -172,15 +175,20 @@ Page(
     refresh(keepNote) {
       if (this.state.syncing) return
       this.state.syncing = true
+      const aura = this.state.aura
+      aura.sync()
       if (!keepNote) this.render()
       sync(this)
         .then((res) => {
           this.state.offline = !!res.offline
           this.state.note = res.errors && res.errors.length ? res.errors[0] : ''
+          if (res.offline || this.state.note) aura.error()
+          else aura.ok()
         })
         .catch(() => {
           this.state.offline = true
           this.state.note = ''
+          aura.error()
         })
         .finally(() => {
           this.state.syncing = false
@@ -191,14 +199,8 @@ Page(
     statusLine(data) {
       if (this.state.note) return { text: this.state.note, color: this.state.pending ? COLORS.danger : COLORS.primary }
       const pending = getQueue().length
-      const text = this.state.syncing
-        ? 'Sincronizando…'
-        : this.state.offline
-          ? `Sem conexão com o celular${pending ? ` · ${pending} para enviar` : ''}`
-          : data && data.stale
-            ? 'Novo dia: sincronizando…'
-            : 'Sincronizado'
-      return { text, color: COLORS.muted }
+      const text = this.state.offline && !this.state.syncing ? `Sem conexão com o celular${pending ? ` · ${pending} para enviar` : ''}` : ''
+      return { text, color: COLORS.danger }
     },
 
     render() {
@@ -234,8 +236,8 @@ Page(
       ui.rect({ x: M + Math.round(((full - seg) * i) / Math.max(1, all.length - 1)), y: px(104), w: seg, h: px(6), radius: px(3), color: COLORS.text })
 
       const flash = Date.now() - this.state.flash < 900
-      ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: flash ? 0x14361d : COLORS.card })
-      ui.rect({ x: M, y: CARD_Y, w: px(10), h: CARD_H, radius: px(5), color: offDay ? COLORS.muted : color })
+      ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: offDay ? COLORS.muted : color })
+      ui.rect({ x: M + px(4), y: CARD_Y, w: full - px(4), h: CARD_H, color: flash ? 0x14361d : COLORS.card })
       const barW = full - px(34)
       const barY = CARD_Y + CARD_H - px(14)
       let clock = null

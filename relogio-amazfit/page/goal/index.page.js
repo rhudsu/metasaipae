@@ -125,8 +125,8 @@ Page(
       const seg = Math.max(px(12), Math.round(full / opts.length))
       ui.rect({ x: M + Math.round(((full - seg) * i) / Math.max(1, opts.length - 1)), y: px(104), w: seg, h: px(6), radius: px(3), color: COLORS.text })
 
-      ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: COLORS.card })
-      ui.rect({ x: M, y: CARD_Y, w: px(10), h: CARD_H, radius: px(5), color })
+      ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color })
+      ui.rect({ x: M + px(4), y: CARD_Y, w: full - px(4), h: CARD_H, color: COLORS.card })
       ui.text({
         x: M + px(16),
         y: CARD_Y,

@@ -7,12 +7,14 @@ import { canvas, CENTER, COLORS, H, M, W, WRAP, px } from '../../utils/ui'
 import { formatCode } from '../../utils/goals'
 import { sync } from '../../utils/store'
 import { bindKeys, lockScroll, unbindKeys } from '../../utils/zone'
+import { createAura } from '../../utils/aura'
 
 Page(
   BasePage({
-    state: { ui: null, code: null, status: 'loading', message: '', poll: null },
+    state: { ui: null, aura: null, code: null, status: 'loading', message: '', poll: null },
 
     onInit() {
+      this.state.aura = createAura()
       this.state.ui = canvas()
       lockScroll()
       try {
@@ -47,6 +49,7 @@ Page(
       unbindKeys()
       this.stopPoll()
       this.state.ui && this.state.ui.clear()
+      this.state.aura && this.state.aura.destroy()
     },
 
     stopPoll() {
@@ -57,9 +60,11 @@ Page(
     start() {
       this.stopPoll()
       this.state.status = 'loading'
+      this.state.aura.sync()
       this.render()
       this.request({ method: 'PAIR_START' }, { timeout: 20000 })
         .then((res) => {
+          this.state.aura.stop()
           this.state.code = res.code
           this.state.status = 'waiting'
           this.render()
@@ -67,6 +72,7 @@ Page(
         })
         .catch((e) => {
           this.state.status = 'error'
+          this.state.aura.error()
           this.state.message = (e && e.message) || 'Sem conexão com o celular'
           this.render()
         })
@@ -77,6 +83,7 @@ Page(
         .then((res) => {
           if (res.status === 'ok') {
             this.stopPoll()
+            this.state.aura.ok()
             showToast({ content: `Conectado${res.name ? ': ' + res.name : ''}` })
             sync(this)
               .catch(() => {})
