@@ -858,6 +858,7 @@ begin
   return json_build_object(
     'name', (select name from profiles where id = u),
     'day', d,
+    'prefs', coalesce((select prefs -> 'watch' from profiles where id = u), '{}'::jsonb),
     'goals', coalesce((
       select json_agg(x order by x.position nulls last, x.created_at)
       from (

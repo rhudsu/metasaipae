@@ -86,6 +86,6 @@ export const getPick = (id) => read(`pick:${id}`, null)
 export const setPick = (id, i) => write(`pick:${id}`, i)
 
 // Ajustes que vêm do app Zepp no celular.
-export const PREF_DEFAULTS = { showNext: true, vibrate: true, startPending: false, hideOffDay: false, holdMs: 900 }
+export const PREF_DEFAULTS = { showNext: true, vibrate: true, startPending: false, hideOffDay: false, holdMs: 900, aura: 'always' }
 export const prefs = () => ({ ...PREF_DEFAULTS, ...read('prefs', {}) })
 export const savePrefs = (p) => p && write('prefs', p)

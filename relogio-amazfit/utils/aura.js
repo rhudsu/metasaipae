@@ -2,6 +2,7 @@
 // brilho verde que some quando dá certo e vermelho pulsando quando dá errado.
 import * as hmUI from '@zos/ui'
 import { H, W, px } from './ui'
+import { prefs } from './store'
 
 const WHITE = 0xffffff
 const GREEN = 0x39d353
@@ -58,9 +59,10 @@ export function createAura() {
   const flash = (t) => (t < 200 ? t / 200 : 1 - (t - 200) / 700)
 
   return {
-    sync: () => run(WHITE, pulse),
-    ok: () => run(GREEN, flash, 900),
-    error: () => run(RED, pulse, ERROR_MS),
+    // prefs().aura: 'always' (padrão), 'error' (só o vermelho) ou 'never'. Muda no app em Configurações → Relógio.
+    sync: () => (prefs().aura === 'always' ? run(WHITE, pulse) : stop()),
+    ok: () => (prefs().aura === 'always' ? run(GREEN, flash, 900) : stop()),
+    error: () => (prefs().aura !== 'never' ? run(RED, pulse, ERROR_MS) : stop()),
     stop,
     destroy() {
       stop()

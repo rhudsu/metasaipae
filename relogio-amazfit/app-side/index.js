@@ -64,10 +64,9 @@ async function sync({ ops = [], day }) {
     }
     const today = await rpc('watch_today', { p_token: token(), p_day: day })
     if (today && today.name) settingsLib.setItem('name', today.name)
+    if (today && today.prefs) settingsLib.setItem('prefs', JSON.stringify(today.prefs))
     if (today && Array.isArray(today.goals)) {
-      const list = JSON.stringify(today.goals.map((g) => ({ id: g.id, title: g.title, color: g.color })))
-      if (settingsLib.getItem('goals') !== list) settingsLib.setItem('goals', list)
-      const hidden = readJson('hidden', [])
+      const hidden = (today.prefs && today.prefs.hidden) || []
       today.goals = today.goals.filter((g) => !hidden.includes(g.id))
     }
     saveStatus({ lastSync: Date.now() })
@@ -117,7 +116,7 @@ function readJson(key, fallback) {
   }
 }
 
-// Ajustes do relógio escolhidos no app Zepp (tela de ajustes grava "prefs").
+// Preferências de exibição: vêm do app Metas (Configurações → Relógio) pelo watch_today; guardadas para quando faltar internet.
 const prefs = () => readJson('prefs', {})
 
 // Linha a partir da qual o toque funciona no relógio (ajuste no app Zepp): 279 por padrão, 0 = tela inteira.
@@ -150,7 +149,6 @@ AppSideService(
     // A tela de ajustes (no app Zepp) pede para desconectar gravando "action".
     onSettingsChange({ key, newValue }) {
       if (key === 'touchTop') this.call({ method: 'SCREEN', touchTop: touchTop() })
-      if (key === 'prefs' || key === 'hidden') this.call({ method: 'PREFS', prefs: prefs() })
       if (key === 'action' && newValue === 'disconnect') {
         settingsLib.removeItem('action')
         disconnect().then(() => this.call({ method: 'DISCONNECTED' }))

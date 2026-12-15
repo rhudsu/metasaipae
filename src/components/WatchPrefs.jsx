@@ -1,0 +1,103 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../auth'
+import { getGoals, updateProfile } from '../lib/api'
+import { prefsOf, watchPrefsOf } from '../lib/prefs'
+import { undone } from '../lib/notice'
+
+const FLAGS = [
+  { key: 'showNext', label: 'Mostrar a próxima meta', hint: 'A linha "Próxima: …" embaixo do cartão.' },
+  { key: 'vibrate', label: 'Vibrar ao tocar' },
+  { key: 'startPending', label: 'Abrir na primeira meta que falta', hint: 'Desligado, abre na última meta que você viu.' },
+  { key: 'hideOffDay', label: 'Esconder metas fora do dia', hint: 'Metas de outros dias da semana somem em vez de ir para o fim.' },
+]
+const AURA = [
+  { value: 'always', label: 'Sempre' },
+  { value: 'error', label: 'Só no erro' },
+  { value: 'never', label: 'Nunca' },
+]
+const HOLD = [
+  { value: 600, label: 'Curto' },
+  { value: 900, label: 'Normal' },
+  { value: 1500, label: 'Longo' },
+]
+
+// Preferências de exibição do relógio. Valem na próxima vez que o relógio sincronizar.
+export default function WatchPrefs({ userId }) {
+  const { profile, patchProfile } = useAuth()
+  const [watch, setWatch] = useState(watchPrefsOf(profile))
+  const [goals, setGoals] = useState([])
+
+  useEffect(() => {
+    setWatch(watchPrefsOf(profile))
+  }, [profile])
+  useEffect(() => {
+    getGoals(userId)
+      .then((list) => setGoals((list || []).slice().sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9))))
+      .catch(() => {})
+  }, [userId])
+
+  async function save(change) {
+    const prev = watch
+    const next = { ...watch, ...change }
+    setWatch(next)
+    const prefs = { ...prefsOf(profile), watch: next }
+    try {
+      await updateProfile(userId, { prefs })
+      patchProfile({ prefs })
+    } catch (e) {
+      setWatch(prev)
+      undone(e)
+    }
+  }
+
+  const toggleGoal = (id) => save({ hidden: watch.hidden.includes(id) ? watch.hidden.filter((x) => x !== id) : [...watch.hidden, id] })
+  const choice = (list, key) => (
+    <div className="segmented" role="radiogroup">
+      {list.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={watch[key] === o.value} className={watch[key] === o.value ? 'on' : ''} onClick={() => save({ [key]: o.value })}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <div className="watch-prefs">
+      <h3>No relógio</h3>
+      <small className="muted">Muda na próxima vez que o relógio sincronizar (ao abrir o app Metas nele).</small>
+
+      <h4>Borda ao sincronizar</h4>
+      <small className="muted">A borda da tela pisca em branco enquanto sincroniza, verde quando dá certo e vermelho no erro.</small>
+      {choice(AURA, 'aura')}
+
+      {FLAGS.map((f) => (
+        <label key={f.key} className="switch">
+          <span>
+            {f.label}
+            {f.hint && <small className="muted">{f.hint}</small>}
+          </span>
+          <input type="checkbox" checked={!!watch[f.key]} onChange={() => save({ [f.key]: !watch[f.key] })} />
+        </label>
+      ))}
+
+      <h4>Segurar para pausar ou parar o cronômetro</h4>
+      {choice(HOLD, 'holdMs')}
+
+      {goals.length > 0 && (
+        <>
+          <h4>Metas no relógio</h4>
+          <small className="muted">Desligue as que não quer ver no relógio. Elas continuam aqui no app.</small>
+          {goals.map((g) => (
+            <label key={g.id} className="switch">
+              <span className="watch-goal">
+                <i style={{ background: g.color || 'var(--primary)' }} aria-hidden="true" />
+                {g.title}
+              </span>
+              <input type="checkbox" checked={!watch.hidden.includes(g.id)} onChange={() => toggleGoal(g.id)} />
+            </label>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}

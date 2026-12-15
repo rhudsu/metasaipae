@@ -1385,3 +1385,10 @@ input[type='password']::-ms-reveal { display: none; }
 .composer-count.low { color: var(--danger); }
 .composer-count + .post-btn { margin-left: var(--space-2); }
 .pick-note { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); }
+
+.watch-prefs { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.watch-prefs h3 { margin: 0; font-size: 1.05rem; }
+.watch-prefs h4 { margin: var(--space-3) 0 0; font-size: 0.95rem; }
+.watch-prefs .segmented { margin: var(--space-1) 0 0; }
+.watch-goal { flex-direction: row !important; align-items: center; gap: var(--space-2) !important; }
+.watch-goal i { width: 10px; height: 10px; border-radius: 50%; flex: none; }

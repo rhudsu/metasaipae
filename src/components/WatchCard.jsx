@@ -4,6 +4,7 @@ import { confirmWatch, disconnectWatch, getWatches } from '../lib/api'
 import { timeAgo } from '../lib/dates'
 import { fail, notify } from '../lib/notice'
 import { useConfirm } from './Confirm'
+import WatchPrefs from './WatchPrefs'
 
 const lastUse = (w) => {
   if (!w.last_used_at) return 'Ainda não sincronizou'
@@ -83,6 +84,7 @@ export default function WatchCard({ userId }) {
           </button>
         </div>
       ))}
+      <WatchPrefs userId={userId} />
     </section>
   )
 }
