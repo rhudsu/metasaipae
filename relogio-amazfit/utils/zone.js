@@ -42,6 +42,8 @@ const TAP_MOVE = px(18)
 const TAP_MS = 700
 const SWIPE = px(40)
 const GAP_MS = 350
+const SCRUB_MS = 400
+const SCRUB_STEP = px(55)
 
 // Uma arrastada pode chegar duas vezes (pela área de toque e pelo gesto do sistema): só a primeira vale.
 let lastFire = 0
@@ -71,7 +73,10 @@ export function buzz() {
 const shade = (c) => (((c >> 16) & 255) * 0.55) << 16 | (((c >> 8) & 255) * 0.55) << 8 | ((c & 255) * 0.55)
 let holdTimer = null
 const stopHoldTimer = () => {
-  if (holdTimer) clearInterval(holdTimer)
+  if (holdTimer) {
+    clearInterval(holdTimer)
+    clearTimeout(holdTimer)
+  }
   holdTimer = null
 }
 
@@ -97,18 +102,41 @@ export function createZone(ui, opts) {
     fill = ui.rect({ x: pxl, y: py, w: ph, h: ph, radius: Math.round(ph / 2), color: shade(color) })
     fill.setProperty(hmUI.prop.VISIBLE, false)
   }
-  ui.text({ x: pxl, y: py, w: pw, h: ph, align_h: CENTER, text_size: px(label.length > 9 ? 24 : 30), color: textColor, text: label })
+  const labelSize = (t) => px(t.length > 9 ? 24 : 30)
+  const labelW = ui.text({ x: pxl, y: py, w: pw, h: ph, align_h: CENTER, text_size: labelSize(label), color: textColor, text: label })
 
+  const sw = Math.round(W * 0.28)
+  const bw = sw - px(16)
+  const chip = (x, text) => [
+    ui.rect({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), radius: Math.round((ph - px(20)) / 2), color: COLORS.card }),
+    ui.text({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), align_h: CENTER, text_size: px(text.length > 5 ? 22 : 26), color: COLORS.text, text })
+  ]
+  const arrowWs = []
   if (arrows) {
-    const sw = Math.round(W * 0.28)
     const side = (x, text) => {
-      if (!text) return ui.text({ x, y: py, w: sw, h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: x ? '›' : '‹' })
-      const bw = sw - px(16)
-      ui.rect({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), radius: Math.round((ph - px(20)) / 2), color: COLORS.card })
-      ui.text({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), align_h: CENTER, text_size: px(text.length > 5 ? 22 : 26), color: COLORS.text, text })
+      if (!text) return arrowWs.push(ui.text({ x, y: py, w: sw, h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: x ? '›' : '‹' }))
+      chip(x, text)
     }
     side(0, opts.left)
     side(Math.round(W * 0.72), opts.right)
+  }
+
+  // scrub: segurar o meio mostra os outros valores nos lados; arrastar com o dedo apertado troca, soltar escolhe.
+  const scrub = opts.scrub
+  let chips = null
+  const show = (ws, on) => ws.forEach((w) => w.setProperty(hmUI.prop.VISIBLE, on))
+  const paintScrub = (i) => {
+    const n = scrub.labels.length
+    labelW.setProperty(hmUI.prop.MORE, { text: scrub.labels[i], text_size: labelSize(scrub.labels[i]) })
+    chips.left[1].setProperty(hmUI.prop.TEXT, i > 0 ? scrub.short[i - 1] : '')
+    chips.right[1].setProperty(hmUI.prop.TEXT, i < n - 1 ? scrub.short[i + 1] : '')
+    show(chips.left, i > 0)
+    show(chips.right, i < n - 1)
+  }
+  if (scrub) {
+    chips = { left: chip(0, ''), right: chip(Math.round(W * 0.72), '') }
+    show(chips.left, false)
+    show(chips.right, false)
   }
   if (hint) ui.text({ x: M, y: py + ph + px(10), w: W - M * 2, h: px(30), align_h: CENTER, text_size: px(20), color: COLORS.muted, text: hint })
 
@@ -124,8 +152,19 @@ export function createZone(ui, opts) {
   }
 
   area.addEventListener(hmUI.event.CLICK_DOWN, (e) => {
-    const d = { x: e.x, y: e.y, t: Date.now(), done: false }
+    const d = { x: e.x, y: e.y, lx: e.x, t: Date.now(), done: false }
     down = d
+    if (scrub && region(e.x) === 'main') {
+      holdTimer = setTimeout(() => {
+        holdTimer = null
+        if (down !== d || d.done) return
+        d.scrub = { start: scrub.index, i: scrub.index, x0: d.lx }
+        show(arrowWs, false)
+        paintScrub(scrub.index)
+        buzz()
+      }, SCRUB_MS)
+      return
+    }
     if (!onHold || region(e.x) !== 'main') return
     fill.setProperty(hmUI.prop.MORE, { x: pxl, y: py, w: ph, h: ph })
     fill.setProperty(hmUI.prop.VISIBLE, true)
@@ -141,6 +180,17 @@ export function createZone(ui, opts) {
   })
   area.addEventListener(hmUI.event.MOVE, (e) => {
     if (!down || down.done) return
+    down.lx = e.x
+    const sc = down.scrub
+    if (sc) {
+      const i = Math.max(0, Math.min(scrub.labels.length - 1, sc.start + Math.round((e.x - sc.x0) / SCRUB_STEP)))
+      if (i !== sc.i) {
+        sc.i = i
+        paintScrub(i)
+        buzz()
+      }
+      return
+    }
     const dx = e.x - down.x
     if (Math.abs(dx) > TAP_MOVE || Math.abs(e.y - down.y) > TAP_MOVE) cancelHold()
     if (!arrows) return
@@ -152,6 +202,12 @@ export function createZone(ui, opts) {
   area.addEventListener(hmUI.event.CLICK_UP, (e) => {
     const d = down
     down = null
+    if (d && d.scrub) {
+      show(chips.left, false)
+      show(chips.right, false)
+      show(arrowWs, true)
+      return scrub.onPick(d.scrub.i)
+    }
     if (!d || d.done) return
     cancelHold()
     const dx = (e && e.x != null ? e.x : d.x) - d.x

@@ -117,16 +117,6 @@ Page(
       return mainAction(g, kindOf(g) === 'time' ? timerMode(timerOf(g.id)) : null, getPick(g.id))
     },
 
-    // Metas de quantidade: os lados escolhem o valor que fica no meio.
-    pick(d) {
-      const { g } = this.current()
-      if (!g) return
-      const p = amountPick(g, getPick(g.id))
-      setPick(g.id, d < 0 ? p.left : p.right)
-      this.state.note = ''
-      this.render()
-    },
-
     // Segurar (botão físico ou meio da zona): pausa/para o cronômetro; nas outras metas abre as opções.
     long() {
       const { g } = this.current()
@@ -283,16 +273,27 @@ Page(
       const op = this.action(g)
       const confirming = this.state.pending === g.id
       const amount = op.type === 'add' && kindOf(g) === 'amount' ? amountPick(g, getPick(g.id)) : null
-      const sides = amount && amount.left != null
+      const withUnit = (v) => {
+        const t = `+${formatNumber(v)} ${unitOf(g)}`.trim()
+        return t.length <= 10 ? t : `+${formatNumber(v)}`
+      }
       createZone(ui, {
-        label: confirming ? 'Confirmar?' : amount && `${op.label} ${unitOf(g)}`.length <= 10 ? `${op.label} ${unitOf(g)}`.trim() : op.label,
+        label: confirming ? 'Confirmar?' : amount ? withUnit(amount.value) : op.label,
         color: confirming ? COLORS.danger : op.type === 'photo' ? COLORS.card : color,
         textColor: op.type === 'photo' ? COLORS.muted : 0x000000,
-        hint: op.tip ? op.tip.toLowerCase() : sides ? 'lados: trocar o valor' : 'segure o botão: opções',
-        left: sides ? `+${formatNumber(amount.adds[amount.left])}` : null,
-        right: sides ? `+${formatNumber(amount.adds[amount.right])}` : null,
-        onLeft: sides ? () => this.pick(-1) : null,
-        onRight: sides ? () => this.pick(1) : null,
+        hint: op.tip ? op.tip.toLowerCase() : amount && amount.adds.length > 1 ? 'segure e arraste: outro valor' : 'segure o botão: opções',
+        scrub:
+          amount && amount.adds.length > 1
+            ? {
+                labels: amount.adds.map(withUnit),
+                short: amount.adds.map((v) => `+${formatNumber(v)}`),
+                index: amount.i,
+                onPick: (i) => {
+                  setPick(g.id, i)
+                  this.render()
+                }
+              }
+            : null,
         onHold: op.holdOnly || op.hold ? () => this.long() : null,
         holdMs: P.holdMs,
         onPrev: () => this.move(-1),
