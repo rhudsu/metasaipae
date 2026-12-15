@@ -1,0 +1,41 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1085321,
+    "appName": "Teste de Toque",
+    "appType": "app",
+    "version": {
+      "code": 1,
+      "name": "1.0.0"
+    },
+    "icon": "icon.png",
+    "vender": "local",
+    "description": "Mapeia toques para diagnosticar a tela sensível ao toque"
+  },
+  "permissions": ["data:os.device.info"],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.0",
+      "target": "4.0",
+      "minVersion": "3.0"
+    }
+  },
+  "targets": {
+    "default": {
+      "module": {
+        "page": {
+          "pages": ["page/index", "page/grid", "page/targets", "page/ghost"]
+        }
+      },
+      "platforms": [
+        { "st": "r", "dw": 480 },
+        { "st": "s", "dw": 390 }
+      ]
+    }
+  },
+  "i18n": {
+    "en-US": { "appName": "Touch Test" },
+    "pt-BR": { "appName": "Teste de Toque" }
+  },
+  "defaultLanguage": "en-US"
+}
