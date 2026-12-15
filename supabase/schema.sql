@@ -324,7 +324,7 @@ $$;
 alter table public.group_goals add column if not exists starts_on date;
 alter table public.group_goals add column if not exists ends_on date;
 alter table public.group_goals add column if not exists require_photo boolean not null default false;
-alter table public.group_goals add column if not exists description text check (char_length(description) <= 500);
+alter table public.group_goals add column if not exists description text constraint group_goals_description_check check (char_length(description) <= 250);
 alter table public.goals add column if not exists require_photo boolean not null default false;
 alter table public.checkins add column if not exists photo_url text;
 

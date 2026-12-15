@@ -17,7 +17,7 @@ import { readCache, writeCache } from '../lib/cache'
 import { WEEKEND, WORKDAYS, canSchedule, weekdaysLabel } from '../lib/schedule'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
-const DESCRIPTION_MAX = 500
+const DESCRIPTION_MAX = 250
 const DURATIONS = [3, 7, 14, 21, 30]
 const DAY_CHIPS = [[1, 'S', 'Segunda'], [2, 'T', 'Terça'], [3, 'Q', 'Quarta'], [4, 'Q', 'Quinta'], [5, 'S', 'Sexta'], [6, 'S', 'Sábado'], [0, 'D', 'Domingo']]
 const NO_REMINDER = { on: false, at: '08:00', repeat: false, until: '22:00', saved: false }
