@@ -98,11 +98,18 @@ function normalizeList(list, known, catalog, offByDefault) {
       order.push(x.key)
       hidden.push(x.key)
     } else {
-      // Item novo visível: entra logo depois do último visível, não no meio dos escondidos.
+      // Item novo visível: entra antes do primeiro visível que vem depois dele no
+      // catálogo (ex.: "Metas de hoje" vai para o topo). Sem nenhum, entra logo
+      // depois do último visível, não no meio dos escondidos.
       const hiddenSet = {}
       hidden.forEach((k) => { hiddenSet[k] = true })
-      let pos = 0
-      order.forEach((k, i) => { if (!hiddenSet[k]) pos = i + 1 })
+      const after = {}
+      catalog.slice(catalog.indexOf(x) + 1).forEach((y) => { after[y.key] = true })
+      let pos = order.findIndex((k) => !hiddenSet[k] && after[k])
+      if (pos < 0) {
+        pos = 0
+        order.forEach((k, i) => { if (!hiddenSet[k]) pos = i + 1 })
+      }
       order.splice(pos, 0, x.key)
     }
   })
