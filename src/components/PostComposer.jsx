@@ -8,7 +8,7 @@ import { challengeOf } from '../lib/rules'
 import { keepPhoto, updatePost } from '../lib/api'
 import { optimistic } from '../lib/notice'
 
-export const POST_MAX = 1000
+export const POST_MAX = 300
 
 export async function editPostIn(setList, list, userId, post, { body, file, image }) {
   const image_url = file ? await keepPhoto(file) : image

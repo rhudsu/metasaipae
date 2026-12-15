@@ -1399,3 +1399,4 @@ input[type='password']::-ms-reveal { display: none; }
 .watch-prefs .segmented { margin: var(--space-1) 0 0; }
 .watch-goal { flex-direction: row !important; align-items: center; gap: var(--space-2) !important; }
 .watch-goal i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.challenge-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }

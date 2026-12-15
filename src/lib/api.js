@@ -35,7 +35,7 @@ export async function getGoals(userId) {
   const rows = check(
     await supabase
       .from('goals')
-      .select('*, group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))')
+      .select('*, group_goals(id, group_id, starts_on, ends_on, description, groups(name, allow_backfill, allow_yesterday))')
       .eq('user_id', userId)
       .eq('archived', false)
       .order('created_at')
@@ -46,7 +46,7 @@ export async function getGoals(userId) {
 export async function getGoal(id) {
   const { data, error } = await supabase
     .from('goals')
-    .select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, groups(name, allow_backfill, allow_yesterday))')
+    .select('*, profiles(name, avatar_url), group_goals(id, group_id, starts_on, ends_on, description, groups(name, allow_backfill, allow_yesterday))')
     .eq('id', id)
     .maybeSingle()
   check({ error })
@@ -349,7 +349,7 @@ export async function getPendingGroupGoals(userId) {
 
 export async function createGroupGoal({ groupId, userId, goal }) {
   const gg = check(
-    await supabase.from('group_goals').insert({ ...pick(goal), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null }).select().single()
+    await supabase.from('group_goals').insert({ ...pick(goal), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, description: goal.description?.trim() || null }).select().single()
   )
   const mine = await acceptGroupGoal(gg, userId)
   return { ...gg, mine }

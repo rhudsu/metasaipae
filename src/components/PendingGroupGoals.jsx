@@ -36,6 +36,7 @@ export default function PendingGroupGoals({ userId, onAccepted }) {
         {gg.profiles?.name} {ch ? 'lançou um desafio' : 'propôs'} no grupo {gg.groups?.name}
       </div>
       <div className="goal-name">{gg.title}</div>
+      {gg.description && <p className="challenge-desc">{gg.description}</p>}
       <div className="meta-badges">
         <span className="muted small">{typeOf(gg).describe(gg)}</span>
         {ch && <span className={`badge challenge ${ch.status}`}>{ch.total} dias · {challengeLabel(ch)}</span>}

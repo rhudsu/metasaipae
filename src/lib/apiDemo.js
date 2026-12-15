@@ -139,7 +139,7 @@ function seed() {
     groupGoals: [
       { id: 'gg1', group_id: 'grp1', created_by: 'ana', title: 'Sem açúcar', type: 'daily', target: 1, unit: null, color: '#e3b341', created_at: start },
       { id: 'gg2', group_id: 'grp1', created_by: 'beto', title: 'Dormir 8h', type: 'weekly', target: 5, unit: null, color: '#58a6ff', created_at: addDays(today(), -10).toISOString() },
-      { id: 'gg3', group_id: 'grp1', created_by: 'ana', title: '10 dias de treino', type: 'daily', target: 1, unit: null, color: '#F97316', require_photo: true, starts_on: s3, ends_on: e3, created_at: c3 },
+      { id: 'gg3', group_id: 'grp1', created_by: 'ana', title: '10 dias de treino', description: 'Qualquer treino de pelo menos 30 minutos vale: academia, corrida, bike ou funcional. Foto do treino obrigatória.', type: 'daily', target: 1, unit: null, color: '#F97316', require_photo: true, starts_on: s3, ends_on: e3, created_at: c3 },
       { id: 'gg4', group_id: 'grp1', created_by: 'carla', title: 'Semana sem delivery', type: 'daily', target: 1, unit: null, color: '#22C55E', starts_on: s4, ends_on: e4, created_at: c4 },
     ],
     declines: [],
@@ -216,7 +216,7 @@ function withGroup(g) {
   const gg = g.group_goal_id && db.groupGoals.find((x) => x.id === g.group_goal_id)
   if (!gg) return { ...g, group_goals: null }
   const grp = db.groups.find((x) => x.id === gg.group_id)
-  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill, allow_yesterday: grp?.allow_yesterday } } }
+  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, description: gg.description || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill, allow_yesterday: grp?.allow_yesterday } } }
 }
 
 export const getGoals = (userId) =>
@@ -562,7 +562,7 @@ export function getPendingGroupGoals(userId) {
 export async function createGroupGoal({ groupId, userId, goal }) {
   if (offline()) throw netFail()
   await pause()
-  const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, created_at: new Date().toISOString() }
+  const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, description: goal.description?.trim() || null, created_at: new Date().toISOString() }
   db.groupGoals.push(gg)
   const mine = await acceptGroupGoal(gg, userId)
   return wait({ ...gg, mine })
