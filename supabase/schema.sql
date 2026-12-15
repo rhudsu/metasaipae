@@ -62,7 +62,8 @@ create table public.posts (
   goal_id uuid references public.goals(id) on delete set null,
   text text,
   image_url text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  edited_at timestamptz
 );
 
 create index on public.checkins (user_id, day);
@@ -167,6 +168,7 @@ create policy "criar evolucoes" on public.goal_changes for insert with check (us
 create policy "ver posts" on public.posts for select using (shares_group(user_id) and (goal_id is null or can_see_goal(goal_id)));
 create policy "criar posts" on public.posts for insert with check (user_id = auth.uid());
 create policy "apagar posts" on public.posts for delete using (user_id = auth.uid());
+create policy "editar posts" on public.posts for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 insert into storage.buckets (id, name, public) values ('posts', 'posts', true)
 on conflict (id) do nothing;

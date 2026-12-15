@@ -50,6 +50,7 @@ const ARGS = {
   saveGoalOrder: [[ID, ID]],
   getFeed: [{ userId: ID }],
   createPost: [{ userId: ID, goalId: ID, text: 'oi', file: null, imageUrl: 'https://x/y.jpg' }],
+  updatePost: [{ id: ID, userId: ID, text: 'oi', imageUrl: 'https://x/y.jpg' }],
   createGroupGoal: [{ groupId: ID, userId: ID, goal }],
   acceptGroupGoal: [{ id: ID, group_id: ID, title: 'x', type: 'daily', target: 1 }, ID],
   saveProject: [{ id: null, title: 'P', description: '', color: '#f00', due_on: null, is_hidden: false }, ['etapa']],

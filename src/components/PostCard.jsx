@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CloudOff, MessageCircle, MoreHorizontal, Send, Trash2 } from 'lucide-react'
+import { CloudOff, MessageCircle, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react'
 import BottomSheet from './BottomSheet'
 import { useAuth } from '../auth'
 import { useConfirm } from './Confirm'
@@ -14,10 +14,11 @@ import { optimistic, undone } from '../lib/notice'
 import MentionField, { useMentions } from './MentionField'
 import RichText from './RichText'
 import { encodeMentions, plainText } from '../lib/mentions'
+import PostComposer, { draftFromPost } from './PostComposer'
 
 const EMOJIS = ['🔥', '💪', '👏', '😂', '❤️']
 
-export default function PostCard({ post, checkins, canDelete, onDelete }) {
+export default function PostCard({ post, checkins, canDelete, onDelete, onEdit }) {
   const { user, profile } = useAuth()
   const confirm = useConfirm()
   const [reactions, setReactions] = useState(post.post_reactions || [])
@@ -30,6 +31,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
   const [menu, setMenu] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [text, setText] = useState('')
   const mentions = useMentions()
   const canComment = post.user_id === user.id || post.profiles?.prefs?.allow_comments !== false
@@ -81,7 +83,10 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
         ) : post.sending ? (
           <span className="muted small">Enviando…</span>
         ) : (
-          <span className="muted small">{timeAgo(post.created_at)}</span>
+          <span className="muted small">
+            {timeAgo(post.created_at)}
+            {post.edited_at && ' · editado'}
+          </span>
         )}
         {canDelete && !post.sending && (
           <button className="icon-btn post-menu" aria-label="Opções do post" onClick={() => setMenu(true)}>
@@ -168,6 +173,11 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           </div>
         ) : (
           <div className="sheet-actions">
+            {onEdit && (
+              <button className="sheet-action" onClick={() => { setMenu(false); setEditing(true) }}>
+                <Pencil size={20} aria-hidden="true" /> Editar post
+              </button>
+            )}
             <button className="sheet-action danger" onClick={() => setConfirmDel(true)}>
               <Trash2 size={20} aria-hidden="true" /> Apagar post
             </button>
@@ -177,6 +187,19 @@ export default function PostCard({ post, checkins, canDelete, onDelete }) {
           </div>
         )}
       </BottomSheet>
+      {onEdit && (
+        <BottomSheet open={editing} onClose={() => setEditing(false)} title="Editar post">
+          <PostComposer
+            profile={profile}
+            initial={draftFromPost(post)}
+            submitLabel="Salvar"
+            onSubmit={(changes) => {
+              setEditing(false)
+              if (changes.body !== (post.text || '') || changes.file || changes.image !== (post.image_url || null)) onEdit(post, changes)
+            }}
+          />
+        </BottomSheet>
+      )}
     </article>
   )
 }

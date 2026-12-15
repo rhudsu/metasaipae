@@ -504,6 +504,13 @@ export const setReaction = queueable('setReaction', async (postId, userId, emoji
   save()
 })
 
+export const updatePost = queueable('updatePost', async ({ id, text, imageUrl }) => {
+  if (offline()) throw netFail()
+  await pause()
+  db.posts = db.posts.map((p) => (p.id === id ? { ...p, text, image_url: imageUrl, edited_at: new Date().toISOString() } : p))
+  save()
+})
+
 export const deletePost = queueable('deletePost', async (id) => {
   if (offline()) throw netFail()
   await pause()

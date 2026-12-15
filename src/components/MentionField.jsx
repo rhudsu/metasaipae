@@ -4,8 +4,8 @@ import { getTaggable } from '../lib/api'
 import { insertMention, matchPeople, mentionQuery } from '../lib/mentions'
 import Avatar from './Avatar'
 
-export function useMentions() {
-  const [picked, setPicked] = useState([])
+export function useMentions(initial = []) {
+  const [picked, setPicked] = useState(initial)
   return { picked, add: (p) => setPicked((l) => [...l.filter((x) => x.id !== p.id), p]), reset: () => setPicked([]) }
 }
 

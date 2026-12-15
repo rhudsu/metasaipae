@@ -15,6 +15,7 @@ import PostCard from '../components/PostCard'
 import Skeleton from '../components/Skeleton'
 import { optimistic } from '../lib/notice'
 import { overlayFeed } from '../lib/pending'
+import { editPostIn } from '../components/PostComposer'
 import { useOutbox } from '../lib/useOutbox'
 import Img from '../components/Img'
 import Medals from '../components/Medals'
@@ -53,6 +54,10 @@ export default function Profile() {
     const d = r.iFollow ? 1 : -1
     setData({ ...data, rel: r, counts: counts && { ...counts, followers: Number(counts.followers) + d } })
     if (r.iFollow && r.followsMe) getGoals(id).then((g) => setData((x) => ({ ...x, goals: g }))).catch(() => {})
+  }
+
+  function edit(post, changes) {
+    return editPostIn((list) => setData((d) => ({ ...d, posts: list })), posts, user.id, post, changes)
   }
 
   function remove(postId) {
@@ -164,7 +169,7 @@ export default function Profile() {
       <h3 className="section-title">Posts</h3>
       {shownPosts.length === 0 && <div className="card empty muted">Nenhum post.</div>}
       {shownPosts.map((p) => (
-        <PostCard key={p.id} post={p} checkins={checkins} canDelete={isMe} onDelete={remove} />
+        <PostCard key={p.id} post={p} checkins={checkins} canDelete={isMe} onDelete={remove} onEdit={edit} />
       ))}
       </>
       )}
