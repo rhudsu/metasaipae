@@ -486,3 +486,16 @@ export function getTaggable(userId) {
     })
   return taggable
 }
+
+// Relógio Amazfit (Zepp OS): o relógio mostra um código e a pessoa confirma aqui.
+export async function confirmWatch(code) {
+  return check(await supabase.rpc('watch_pair_confirm', { p_code: code }))
+}
+
+export async function getWatches(userId) {
+  return check(await supabase.from('watch_tokens').select('id, device_name, created_at, last_used_at').eq('user_id', userId).order('created_at'))
+}
+
+export async function disconnectWatch(id) {
+  check(await supabase.from('watch_tokens').delete().eq('id', id))
+}

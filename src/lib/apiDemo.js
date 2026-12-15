@@ -705,3 +705,21 @@ export const deleteReminder = queueable('deleteReminder', async (goalId) => {
 
 export const getTaggable = (userId) =>
   wait(db.profiles.filter((p) => p.id !== userId && (canSee(p.id) || follows(userId, p.id) || follows(p.id, userId))).map(({ id, name, avatar_url }) => ({ id, name, avatar_url })))
+
+export async function confirmWatch(code) {
+  if (offline()) throw netFail()
+  await pause()
+  if (!/^\d{6}$/.test(String(code).replace(/\D/g, ''))) throw new Error('Código inválido ou expirado. Gere outro no relógio.')
+  db.watches = [...(db.watches || []), { id: `w${Date.now()}`, device_name: 'Amazfit Bip 6', created_at: new Date().toISOString(), last_used_at: null }]
+  save()
+  return { device_name: 'Amazfit Bip 6' }
+}
+
+export const getWatches = () => wait(db.watches || [])
+
+export async function disconnectWatch(id) {
+  if (offline()) throw netFail()
+  await pause()
+  db.watches = (db.watches || []).filter((w) => w.id !== id)
+  save()
+}

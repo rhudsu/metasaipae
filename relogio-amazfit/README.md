@@ -1,0 +1,66 @@
+# Metas no Amazfit Bip 6
+
+App de relógio (Zepp OS) para ver e marcar as metas do dia no **Amazfit Bip 6**, sincronizado com o Metas com Amigos.
+
+```
+Relógio (Bip 6)  ⇄ Bluetooth ⇄  App Zepp no celular  ⇄ internet ⇄  Supabase  ⇄  PWA
+ page/*                          app-side/index.js                  rpc watch_*
+```
+
+- **No relógio** (`page/`): lista "Hoje" com o progresso de cada meta, e uma tela por meta com os controles de cada tipo: marcar feito, botões `+` de quantidade, cronômetro, "Furei" com confirmação e "Zerar o dia".
+- **No celular** (`app-side/`): roda dentro do app Zepp. Guarda o token do relógio e chama as funções `watch_*` do Supabase.
+- **Ajustes** (`setting/`): página dentro do app Zepp com o estado da conexão e o botão "Desconectar".
+- **Sem conexão:** o que for marcado no relógio aparece na hora e fica numa fila (`utils/store.js`). A fila é enviada quando o celular estiver por perto.
+- **Tempo real:** o que é marcado no relógio aparece no PWA pelo canal de tempo real que já existe. O relógio busca os dados de novo ao abrir o app ou ao tocar em "Atualizar".
+
+## 1. Banco (uma vez)
+
+No Supabase, abra o **SQL Editor**, cole o arquivo `supabase/migrations/018_relogio.sql` e clique em **Run**. O script pode ser rodado de novo sem problema.
+
+Ele cria:
+- `watch_pairings`: códigos de 6 dígitos que valem 10 minutos.
+- `watch_tokens`: um token por relógio. O banco guarda só o hash; quem tem o token é o app Zepp.
+- As funções `watch_pair_start`, `watch_pair_confirm`, `watch_pair_claim`, `watch_today`, `watch_checkin` e `watch_disconnect`.
+
+O relógio segue as mesmas regras do app: `can_log_day`, metas que exigem foto e só as metas da própria pessoa.
+
+## 2. App web
+
+Publique o branch com o card **Configurações → Relógio**. É lá que a pessoa digita o código mostrado no relógio e pode desconectar relógios.
+
+## 3. Instalar no relógio (modo desenvolvedor)
+
+```bash
+npm i -g @zeppos/zeus-cli
+cd relogio-amazfit
+npm install
+zeus login          # conta Zepp (a mesma do app Zepp)
+zeus preview        # escolha "Amazfit Bip 6"; aparece um QR code
+```
+
+No celular, ative o modo desenvolvedor no app Zepp: **Perfil → Configurações → Sobre**, e toque 7 vezes no ícone do Zepp. Depois vá em **Perfil → Configurações → Modo desenvolvedor → Escanear** e leia o QR code. O app **Metas** é instalado no relógio.
+
+Outros comandos:
+- `zeus build` gera o pacote `.zab` em `dist/`.
+- `zeus dev` abre o simulador, que precisa do Zepp OS Simulator instalado.
+- `npm test` roda os testes das regras das metas.
+
+## 4. Conectar
+
+1. No relógio, abra **Metas** e toque em **Conectar**. Aparece um código, por exemplo `482 913`.
+2. No celular, abra o Metas com Amigos e vá em **Configurações → Relógio**. Digite o código e toque em **Conectar**.
+3. Em até 3 segundos o relógio mostra "Conectado" e lista as metas de hoje.
+
+## Publicar na loja Zepp
+
+O `appId` em `app.json` (`1000001`) é provisório e serve para o modo desenvolvedor. Para publicar:
+1. Crie o app em https://console.zepp.com.
+2. Troque o `appId` pelo número gerado.
+3. Rode `zeus build` e envie o `.zab`.
+
+## Limites conhecidos
+
+- **App Zepp:** precisa estar instalado e com permissão de rodar em segundo plano no celular. É ele que tem internet; o relógio sozinho não tem.
+- **Metas com foto obrigatória:** são marcadas só pelo celular.
+- **Botões `+`:** se a resposta do servidor se perder depois de ele já ter gravado, o envio pode repetir e somar duas vezes. É raro e dá para corrigir com "Zerar o dia".
+- **Lembretes:** continuam chegando como notificação do celular, que o Bip 6 já espelha.

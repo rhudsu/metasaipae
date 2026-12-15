@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../auth'
 import BackButton from '../components/BackButton'
 import AccountCard from '../components/AccountCard'
+import WatchCard from '../components/WatchCard'
 import { useConfirm } from '../components/Confirm'
 import { updateProfile } from '../lib/api'
 import { fail, notify, undone } from '../lib/notice'
@@ -236,6 +237,8 @@ export default function Settings() {
           )}
         </div>
       </section>
+
+      <WatchCard userId={user.id} />
 
       <section className="card settings-card">
         <h2 className="card-title">Privacidade</h2>

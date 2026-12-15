@@ -63,3 +63,7 @@ Todos os tipos ficam em `src/lib/goalTypes.js`. Cada tipo diz:
 - `evolve` / `reduce`: como a meta sobe ou desce quando o app propõe evolução.
 
 Basta adicionar uma nova entrada nesse objeto; formulário, heatmap, gráficos e análise já usam essas regras.
+
+## Relógio Amazfit Bip 6
+
+O app do relógio fica em [`relogio-amazfit/`](relogio-amazfit/README.md). Ele precisa da migração `supabase/migrations/018_relogio.sql` e do card **Configurações → Relógio** do app web.

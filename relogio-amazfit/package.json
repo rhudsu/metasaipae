@@ -1,0 +1,18 @@
+{
+  "name": "metas-relogio-amazfit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Metas com Amigos no Amazfit Bip 6 (Zepp OS)",
+  "scripts": {
+    "dev": "zeus dev",
+    "build": "zeus build",
+    "preview": "zeus preview",
+    "test": "node --test tests/goals.test.mjs"
+  },
+  "dependencies": {
+    "@zeppos/zml": "^0.0.50"
+  },
+  "devDependencies": {
+    "@zeppos/device-types": "^4.0.0"
+  }
+}

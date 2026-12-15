@@ -1357,3 +1357,6 @@ input[type='password']::-ms-reveal { display: none; }
 .toast.ok svg { color: var(--success, #22c55e); }
 @media (prefers-reduced-motion: reduce) { .swipe-top { transition: none; } }
 .swipe-top a { -webkit-user-drag: none; }
+.watch-pair { display: flex; gap: var(--space-2); }
+.watch-pair input { flex: 1; min-width: 0; font-size: 1.2rem; letter-spacing: 0.2em; text-align: center; }
+.watch-name { display: inline-flex; align-items: center; gap: 6px; }

@@ -1,0 +1,67 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { applyOp, dayKey, formatCode, formatMinutes, formatNumber, isDone, kindOf, quickAdds, ratio, scheduledToday, statusText, todayList, weekdayOf } from '../utils/goals.js'
+
+const time = (y, m, d, wd) => ({ getFullYear: () => y, getMonth: () => m, getDate: () => d, getDay: () => wd })
+
+test('data local no formato do banco e dia da semana 0 = domingo', () => {
+  assert.equal(dayKey(time(2026, 1, 5, 1)), '2026-01-05')
+  assert.equal(weekdayOf(time(2026, 12, 13, 7)), 0)
+  assert.equal(weekdayOf(time(2026, 12, 14, 1)), 1)
+})
+
+test('tipo de controle de cada meta', () => {
+  assert.equal(kindOf({ type: 'daily' }), 'toggle')
+  assert.equal(kindOf({ type: 'weekly' }), 'toggle')
+  assert.equal(kindOf({ type: 'avoid' }), 'toggle')
+  assert.equal(kindOf({ type: 'avoid', track_slips: true }), 'slip')
+  assert.equal(kindOf({ type: 'liquid' }), 'amount')
+  assert.equal(kindOf({ type: 'count' }), 'amount')
+  assert.equal(kindOf({ type: 'time' }), 'time')
+})
+
+test('feito: sim/não, quantidade e "só marca se furar"', () => {
+  assert.equal(isDone({ type: 'daily', value: 1 }), true)
+  assert.equal(isDone({ type: 'daily', value: null }), false)
+  assert.equal(isDone({ type: 'count', target: 10, value: 9 }), false)
+  assert.equal(isDone({ type: 'count', target: 10, value: 10 }), true)
+  assert.equal(isDone({ type: 'avoid', track_slips: true, value: null }), true)
+  assert.equal(isDone({ type: 'avoid', track_slips: true, value: -1 }), false)
+  assert.equal(ratio({ type: 'liquid', target: 2000, value: 500 }), 0.25)
+  assert.equal(ratio({ type: 'liquid', target: 2000, value: 5000 }), 1)
+})
+
+test('botões de somar seguem a unidade', () => {
+  assert.deepEqual(quickAdds({ type: 'liquid', unit: 'ml' }), [200, 300, 500])
+  assert.deepEqual(quickAdds({ type: 'count', unit: 'km' }), [1, 2, 5])
+  assert.deepEqual(quickAdds({ type: 'count', unit: 'flexões' }), [1, 5, 10])
+  assert.deepEqual(quickAdds({ type: 'time' }), [5, 15, 30])
+  assert.deepEqual(quickAdds({ type: 'daily' }), [])
+})
+
+test('dias da semana: meta só de sábado e domingo', () => {
+  const g = { type: 'daily', weekdays: [0, 6] }
+  assert.equal(scheduledToday(g, 6), true)
+  assert.equal(scheduledToday(g, 3), false)
+  assert.equal(scheduledToday({ type: 'avoid', weekdays: [1] }, 3), true)
+  const { on, off } = todayList([g, { type: 'daily' }], 3)
+  assert.equal(on.length, 1)
+  assert.equal(off.length, 1)
+})
+
+test('aplicar marcação local', () => {
+  assert.equal(applyOp({ value: 300 }, { value: 200, add: true }).value, 500)
+  assert.equal(applyOp({ value: null }, { value: 200, add: true }).value, 200)
+  assert.equal(applyOp({ value: 1 }, { value: -1, add: false }).value, -1)
+  assert.equal(applyOp({ value: 1 }, { value: 0, add: false }).value, 0)
+})
+
+test('textos', () => {
+  assert.equal(formatNumber(2500), '2.500')
+  assert.equal(formatNumber(1.5), '1,5')
+  assert.equal(formatMinutes(90), '1h30')
+  assert.equal(formatCode('482913'), '482 913')
+  assert.equal(statusText({ type: 'weekly', target: 4, week_done: 2, value: 1 }), '2/4 na semana · feito hoje')
+  assert.equal(statusText({ type: 'liquid', target: 2000, unit: 'ml', value: 1200 }), '1.200 de 2.000 ml')
+  assert.equal(statusText({ type: 'time', target: 30, value: 45 }), '45 min de 30 min')
+})

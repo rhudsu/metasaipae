@@ -1,0 +1,72 @@
+// Dados guardados no relógio: a última foto do dia (cache) e o que foi marcado sem conexão (fila).
+// Tudo que a pessoa toca entra na fila e aparece na hora; o celular envia quando consegue.
+import { localStorage } from '@zos/storage'
+import { Time } from '@zos/sensor'
+import { applyOp, dayKey } from './goals'
+
+const read = (key, fallback) => {
+  try {
+    const v = localStorage.getItem(key)
+    return v ? JSON.parse(v) : fallback
+  } catch (e) {
+    return fallback
+  }
+}
+const write = (key, value) => localStorage.setItem(key, JSON.stringify(value))
+
+export const today = () => dayKey(new Time())
+
+export const getQueue = () => read('queue', [])
+const setQueue = (q) => write('queue', q)
+
+const withQueue = (data) => {
+  let goals = data.goals || []
+  for (const op of getQueue()) if (op.day === data.day) goals = goals.map((g) => (g.id === op.goal ? applyOp(g, op) : g))
+  return { ...data, goals }
+}
+
+// O que a tela mostra agora. Se virou o dia desde a última sincronização, zera os valores.
+export function view() {
+  const c = read('today', null)
+  if (!c || !c.goals) return c
+  const d = today()
+  if (c.day === d) return withQueue(c)
+  return withQueue({ ...c, day: d, stale: true, goals: c.goals.map((g) => ({ ...g, value: null })) })
+}
+
+export const goalById = (id) => (view()?.goals || []).find((g) => g.id === id) || null
+
+export function mark(goalId, value, add = false) {
+  const op = { goal: goalId, day: today(), value, add: !!add }
+  setQueue([...getQueue(), op])
+  return op
+}
+
+export function forget() {
+  localStorage.removeItem('today')
+  localStorage.removeItem('queue')
+}
+
+// page: a página (BasePage), que sabe falar com o app Zepp no celular.
+export function sync(page) {
+  const ops = getQueue()
+  return page.request({ method: 'SYNC', params: { ops, day: today() } }, { timeout: 25000 }).then((res = {}) => {
+    if (res.done) setQueue(getQueue().slice(res.done))
+    if (res.paired === false) {
+      write('today', { paired: false })
+      setQueue([])
+    } else if (res.today) {
+      write('today', { paired: true, ...res.today, syncedAt: Date.now() })
+    }
+    return res
+  })
+}
+
+// Cronômetro das metas de tempo: guarda só a hora de início.
+export const timerStart = (id) => read(`timer:${id}`, null)
+export const startTimer = (id) => write(`timer:${id}`, Date.now())
+export function stopTimer(id) {
+  const start = timerStart(id)
+  localStorage.removeItem(`timer:${id}`)
+  return start ? Math.max(0, Date.now() - start) : 0
+}
