@@ -102,8 +102,14 @@ async function disconnect() {
   if (t) await rpc('watch_disconnect', { p_token: t }).catch(() => {})
 }
 
+// Linha a partir da qual o toque funciona no relógio (ajuste no app Zepp): 279 por padrão, 0 = tela inteira.
+const touchTop = () => {
+  const v = settingsLib.getItem('touchTop')
+  return v === '0' ? 0 : 279
+}
+
 const handlers = {
-  SYNC: sync,
+  SYNC: (params) => sync(params).then((r) => ({ ...r, touchTop: touchTop() })),
   PAIR_START: pairStart,
   PAIR_CHECK: pairCheck,
   DISCONNECT: disconnect
@@ -125,6 +131,7 @@ AppSideService(
 
     // A tela de ajustes (no app Zepp) pede para desconectar gravando "action".
     onSettingsChange({ key, newValue }) {
+      if (key === 'touchTop') this.call({ method: 'SCREEN', touchTop: touchTop() })
       if (key === 'action' && newValue === 'disconnect') {
         settingsLib.removeItem('action')
         disconnect().then(() => this.call({ method: 'DISCONNECTED' }))

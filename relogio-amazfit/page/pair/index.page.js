@@ -6,6 +6,7 @@ import { BasePage } from '@zeppos/zml/base-page'
 import { canvas, CENTER, COLORS, H, M, W, WRAP, px } from '../../utils/ui'
 import { formatCode } from '../../utils/goals'
 import { sync } from '../../utils/store'
+import { bindKeys, lockScroll, unbindKeys } from '../../utils/zone'
 
 Page(
   BasePage({
@@ -13,16 +14,37 @@ Page(
 
     onInit() {
       this.state.ui = canvas()
+      lockScroll()
       try {
         setPageBrightTime({ brightTime: 120000 }) // tela acesa enquanto a pessoa digita o código
       } catch (e) {}
     },
 
     build() {
+      this.bind()
       this.start()
     },
 
+    onResume() {
+      this.bind()
+    },
+
+    onPause() {
+      unbindKeys()
+    },
+
+    // Botão físico: clique gera outro código quando o anterior expirou ou deu erro; toque longo volta.
+    bind() {
+      bindKeys({
+        onClick: () => {
+          if (this.state.status === 'expired' || this.state.status === 'error') this.start()
+        },
+        onLong: () => back()
+      })
+    },
+
     onDestroy() {
+      unbindKeys()
       this.stopPoll()
       this.state.ui && this.state.ui.clear()
     },

@@ -24,6 +24,7 @@ export function canvas() {
     return w
   }
   return {
+    add,
     clear() {
       while (list.length) hmUI.deleteWidget(list.pop())
     },
@@ -58,7 +59,14 @@ export function canvas() {
   }
 }
 
+// Nome da meta grande, diminuindo para nomes longos.
+export function nameSize(text) {
+  const n = String(text || '').length
+  return px(n <= 12 ? 40 : n <= 18 ? 34 : 28)
+}
+
 export const CENTER = hmUI.align.CENTER_H
+export const RIGHT = hmUI.align.RIGHT
 export const WRAP = hmUI.text_style.WRAP
 
 export { px }

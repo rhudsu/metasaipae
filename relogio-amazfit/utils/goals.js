@@ -118,3 +118,61 @@ export function formatCode(code) {
   const c = String(code || '')
   return c.length === 6 ? `${c.slice(0, 3)} ${c.slice(3)}` : c
 }
+
+// Carrossel: anda d posições, dando a volta nas pontas.
+export const step = (i, n, d) => (n ? (((i + d) % n) + n) % n : 0)
+
+const blockedByPhoto = (goal) => !!goal.require_photo && kindOf(goal) !== 'slip' && !isDone(goal)
+
+// Ação do meio da zona de toque (e do clique do botão físico), conforme o tipo da meta.
+// type: set (grava value), add (soma value), timer (inicia/para), photo (só pelo celular).
+export function mainAction(goal, running = false) {
+  const kind = kindOf(goal)
+  if (blockedByPhoto(goal)) return { type: 'photo', label: 'Pelo celular' }
+  if (kind === 'toggle') {
+    if (isDone(goal)) return { type: 'set', value: 0, label: 'Desmarcar' }
+    return { type: 'set', value: 1, label: goal.type === 'avoid' ? 'Fiquei limpo' : 'Marcar' }
+  }
+  if (kind === 'slip') {
+    if (isDone(goal)) return { type: 'set', value: -1, label: 'Furei', confirm: 'Toque de novo: furei' }
+    return { type: 'set', value: 1, label: 'Desfazer' }
+  }
+  if (kind === 'time') return { type: 'timer', label: running ? 'Parar' : 'Iniciar' }
+  const adds = quickAdds(goal)
+  const n = adds[Math.min(1, adds.length - 1)]
+  return { type: 'add', value: n, label: `+${formatNumber(n)}` }
+}
+
+// Lista do toque longo: uma opção por vez, no mesmo carrossel.
+export function goalOptions(goal, running = false) {
+  const kind = kindOf(goal)
+  const opts = []
+  if (!blockedByPhoto(goal)) {
+    if (kind === 'amount') for (const q of quickAdds(goal)) opts.push({ type: 'add', value: q, label: `+${formatNumber(q)} ${unitOf(goal)}`.trim() })
+    if (kind === 'time') {
+      for (const q of TIME_ADDS) opts.push({ type: 'add', value: q, label: `+${q} min` })
+      opts.push({ type: 'timer', label: running ? 'Parar cronômetro' : 'Iniciar cronômetro' })
+    }
+    if (kind === 'toggle' || kind === 'slip') {
+      const m = mainAction(goal, running)
+      opts.push(kind === 'slip' && m.value === 1 ? { ...m, label: 'Desfazer: fiquei limpo' } : m)
+    }
+    if ((kind === 'amount' || kind === 'time') && num(goal.value) > 0) {
+      opts.push({ type: 'set', value: 0, label: 'Zerar o dia', confirm: 'Toque de novo para zerar' })
+    }
+  }
+  opts.push({ type: 'sync', label: 'Atualizar' })
+  opts.push({ type: 'back', label: 'Voltar' })
+  return opts
+}
+
+// Valor grande do cartão.
+export function valueText(goal, runningMs = 0) {
+  const kind = kindOf(goal)
+  if (kind === 'amount') return `${formatNumber(goal.value)} / ${formatNumber(goal.target)} ${unitOf(goal)}`.trim()
+  if (kind === 'time') {
+    const base = `${formatMinutes(num(goal.value) + runningMs / 60000)} / ${formatMinutes(goal.target)}`
+    return runningMs > 0 ? `${base} · rodando` : base
+  }
+  return statusText(goal)
+}

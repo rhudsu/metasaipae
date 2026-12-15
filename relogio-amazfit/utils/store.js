@@ -52,6 +52,7 @@ export function sync(page) {
   const ops = getQueue()
   return page.request({ method: 'SYNC', params: { ops, day: today() } }, { timeout: 25000 }).then((res = {}) => {
     if (res.done) setQueue(getQueue().slice(res.done))
+    if (res.touchTop != null) localStorage.setItem('touchTop', String(res.touchTop))
     if (res.paired === false) {
       write('today', { paired: false })
       setQueue([])

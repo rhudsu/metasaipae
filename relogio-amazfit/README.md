@@ -7,7 +7,12 @@ Relógio (Bip 6)  ⇄ Bluetooth ⇄  App Zepp no celular  ⇄ internet ⇄  Supa
  page/*                          app-side/index.js                  rpc watch_*
 ```
 
-- **No relógio** (`page/`): lista "Hoje" com o progresso de cada meta, e uma tela por meta com os controles de cada tipo: marcar feito, botões `+` de quantidade, cronômetro, "Furei" com confirmação e "Zerar o dia".
+- **No relógio** (`page/`): tela "Hoje" com **uma meta por vez** (carrossel). A parte de cima só mostra informação; os toques ficam na **zona de baixo** (a partir de y 279), porque em alguns Bip 6 a parte de cima da tela não responde:
+  - zona de baixo: esquerda = meta anterior, meio = ação principal, direita = próxima; arrastar para os lados também troca;
+  - botão físico: clique = ação principal, clique duplo = próxima, toque longo = opções da meta;
+  - ação principal por tipo: Marcar/Desmarcar, Fiquei limpo, Furei (pede confirmação), +valor do meio (ex.: +300 ml), Iniciar/Parar cronômetro;
+  - opções (toque longo): outros valores, cronômetro, "Zerar o dia" (pede confirmação), Atualizar e Voltar, também uma por vez.
+  - Nos ajustes do app Zepp dá para dizer que a tela inteira funciona; aí o toque vale na tela toda.
 - **No celular** (`app-side/`): roda dentro do app Zepp. Guarda o token do relógio e chama as funções `watch_*` do Supabase.
 - **Ajustes** (`setting/`): página dentro do app Zepp com o estado da conexão e o botão "Desconectar".
 - **Sem conexão:** o que for marcado no relógio aparece na hora e fica numa fila (`utils/store.js`). A fila é enviada quando o celular estiver por perto.

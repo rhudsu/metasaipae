@@ -40,9 +40,24 @@ AppSettingsPage({
           Text({ paragraph: true, style: P }, '3. Digite o código de 6 números que aparece no relógio.')
         ]
 
+    const full = settingsStorage.getItem('touchTop') === '0'
+    const choice = (label, value, on) =>
+      Button({
+        label: (on ? '● ' : '○ ') + label,
+        style: { fontSize: '14px', borderRadius: '24px', margin: '0 0 8px', background: on ? '#F97316' : '#EEEEEE', color: on ? 'white' : '#333' },
+        onClick: () => settingsStorage.setItem('touchTop', value)
+      })
+    const screen = [
+      Text({ paragraph: true, style: { ...P, fontSize: '16px', fontWeight: 'bold', marginTop: '24px' } }, 'Tela do relógio'),
+      Text({ paragraph: true, style: P }, 'Os botões do app ficam sempre na parte de baixo da tela. Escolha onde o toque funciona no seu relógio:'),
+      choice('Só a parte de baixo (padrão)', '279', !full),
+      choice('A tela inteira', '0', full)
+    ]
+
     return View({ style: { padding: '16px 20px' } }, [
       Text({ paragraph: true, style: { fontSize: '20px', fontWeight: 'bold', margin: '0 0 16px' } }, 'Metas com Amigos'),
       ...body,
+      ...screen,
       Text(
         { paragraph: true, style: { ...P, color: '#888', marginTop: '24px', fontSize: '12px' } },
         'O relógio conversa com o app Zepp por Bluetooth, e o app Zepp com o Metas pela internet. Deixe o app Zepp aberto em segundo plano para sincronizar.'
