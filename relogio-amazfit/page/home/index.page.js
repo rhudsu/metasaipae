@@ -5,7 +5,8 @@ import { prop } from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { canvas, CENTER, COLORS, M, RIGHT, W, WRAP, nameSize, px } from '../../utils/ui'
 import { amountPick, formatClock, formatNumber, hexColor, isDone, kindOf, mainAction, ratio, step, timerMode, timerMs, todayList, unitOf, valueText, weekdayOf } from '../../utils/goals'
-import { getPick, getQueue, prefs, savePrefs, setPick, sync, timerOf, view } from '../../utils/store'
+import { feedList, getPick, getQueue, prefs, savePrefs, seenPosts, setPick, sync, timerOf, view } from '../../utils/store'
+import { newCount } from '../../utils/feed'
 import { apply } from '../../utils/actions'
 import { createAura } from '../../utils/aura'
 import { bindKeys, buzz, createZone, lockScroll, saveTouchTop, unbindKeys } from '../../utils/zone'
@@ -13,6 +14,8 @@ import { bindKeys, buzz, createZone, lockScroll, saveTouchTop, unbindKeys } from
 const CARD_Y = px(116)
 const CARD_H = px(110)
 const ACCENT = px(3)
+// Cartão "Amigos" no fim do carrossel: abre os posts dos amigos (desliga no app, em Configurações → Relógio).
+const FEED = { id: '__feed', feed: true, title: 'Amigos' }
 
 Page(
   BasePage({
@@ -88,14 +91,15 @@ Page(
       if (!data || data.paired === false) return { data, on: [], all: [] }
       const { on, off } = todayList(data.goals, weekdayOf(new Time()))
       const shownOff = prefs().hideOffDay ? [] : off
-      return { data, on, off: shownOff, all: [...on, ...shownOff] }
+      const goals = [...on, ...shownOff]
+      return { data, on, off: shownOff, goals, all: prefs().feed === false ? goals : [...goals, FEED] }
     },
 
     current() {
       const { all } = this.goals()
       if (!all.length) return { all, i: -1, g: null }
       let i = all.findIndex((g) => g.id === this.state.id)
-      if (i < 0 && prefs().startPending) i = all.findIndex((g) => !isDone(g))
+      if (i < 0 && prefs().startPending) i = all.findIndex((g) => !g.feed && !isDone(g))
       if (i < 0) i = 0
       return { all, i, g: all[i] }
     },
@@ -109,8 +113,13 @@ Page(
       this.render()
     },
 
+    openFeed() {
+      push({ url: 'page/feed/index.page' })
+    },
+
     options() {
       const { g } = this.current()
+      if (g && g.feed) return this.openFeed()
       if (g) push({ url: 'page/goal/index.page', params: JSON.stringify({ id: g.id }) })
     },
 
@@ -122,6 +131,7 @@ Page(
     long() {
       const { g } = this.current()
       if (!g) return
+      if (g.feed) return this.openFeed()
       const op = this.action(g)
       if (op.holdOnly) return this.run(g, op)
       if (op.hold) return this.run(g, op.hold)
@@ -142,6 +152,7 @@ Page(
       if (!this.paired()) return push({ url: 'page/pair/index.page' })
       const { g } = this.current()
       if (!g) return this.refresh()
+      if (g.feed) return this.openFeed()
       const op = this.action(g)
       if (op.holdOnly) {
         this.state.note = op.tip
@@ -198,13 +209,13 @@ Page(
       const ui = this.state.ui
       this.stopTicker()
       ui.clear()
-      const { data, on, off, all } = this.goals()
+      const { data, on, off, goals, all } = this.goals()
       if (!data || data.paired === false) return this.renderPair()
 
       const done = on.filter(isDone).length
       ui.text({ x: M, y: px(70), w: W - M * 2, h: px(30), text_size: px(24), color: COLORS.muted, text: on.length ? `Hoje · ${done} de ${on.length} feitas` : 'Hoje' })
 
-      if (!all.length) {
+      if (!goals.length && !all.length) {
         ui.text({ x: M, y: CARD_Y, w: W - M * 2, h: CARD_H, align_h: CENTER, text_style: WRAP, text_size: px(28), text: 'Nenhuma meta para hoje' })
         const st = this.statusLine(data)
         ui.text({ x: M, y: px(250), w: W - M * 2, h: px(28), align_h: CENTER, text_size: px(22), color: st.color, text: st.text })
@@ -214,17 +225,16 @@ Page(
 
       const { i, g } = this.current()
       this.state.id = g.id
+      if (g.feed) return this.renderFeed(i, all, goals)
       const offDay = off.includes(g)
       const color = hexColor(g.color)
       const timer = kindOf(g) === 'time' ? timerOf(g.id) : null
       const mode = timerMode(timer)
       const P = prefs()
 
-      ui.text({ x: M, y: px(70), w: W - M * 2, h: px(30), align_h: RIGHT, text_size: px(24), color: COLORS.muted, text: `${i + 1} de ${all.length}` })
+      ui.text({ x: M, y: px(70), w: W - M * 2, h: px(30), align_h: RIGHT, text_size: px(24), color: COLORS.muted, text: `${i + 1} de ${goals.length}` })
       const full = W - M * 2
-      ui.rect({ x: M, y: px(104), w: full, h: px(6), radius: px(3), color: COLORS.card })
-      const seg = Math.max(px(12), Math.round(full / all.length))
-      ui.rect({ x: M + Math.round(((full - seg) * i) / Math.max(1, all.length - 1)), y: px(104), w: seg, h: px(6), radius: px(3), color: COLORS.text })
+      this.dots(i, all.length)
 
       const flash = Date.now() - this.state.flash < 900
       ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: offDay ? COLORS.muted : color })
@@ -318,6 +328,39 @@ Page(
         }, 1000)
       }
       if (flash) setTimeout(() => this.render(), 900)
+    },
+
+    dots(i, n) {
+      const ui = this.state.ui
+      const full = W - M * 2
+      ui.rect({ x: M, y: px(104), w: full, h: px(6), radius: px(3), color: COLORS.card })
+      const seg = Math.max(px(12), Math.round(full / n))
+      ui.rect({ x: M + Math.round(((full - seg) * i) / Math.max(1, n - 1)), y: px(104), w: seg, h: px(6), radius: px(3), color: COLORS.text })
+    },
+
+    renderFeed(i, all, goals) {
+      const ui = this.state.ui
+      const full = W - M * 2
+      const posts = feedList()
+      const fresh = newCount(posts, seenPosts())
+      ui.text({ x: M, y: px(70), w: full, h: px(30), align_h: RIGHT, text_size: px(24), color: COLORS.muted, text: 'Amigos' })
+      this.dots(i, all.length)
+      ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: COLORS.primary })
+      ui.rect({ x: M + ACCENT, y: CARD_Y, w: full - ACCENT, h: CARD_H, radius: px(16) - ACCENT, color: COLORS.card })
+      ui.text({ x: M + px(24), y: CARD_Y + px(8), w: full - px(34), h: px(48), text_size: px(36), text: 'Posts dos amigos' })
+      const sub = !posts ? 'Toque em Abrir para ver' : fresh ? `${fresh} ${fresh === 1 ? 'post novo' : 'posts novos'}` : posts.length ? 'Nada novo' : 'Nenhum post nesta semana'
+      ui.text({ x: M + px(24), y: CARD_Y + px(58), w: full - px(34), h: px(34), text_size: px(26), color: fresh ? COLORS.primary : COLORS.muted, text: sub })
+      if (prefs().showNext && goals.length) ui.text({ x: M, y: px(230), w: full, h: px(26), text_size: px(22), color: COLORS.muted, text: `Próxima: ${all[step(i, all.length, 1)].title}` })
+      const st = this.statusLine()
+      ui.text({ x: M, y: px(254), w: full, h: px(24), text_size: px(22), color: st.color, text: st.text })
+      createZone(ui, {
+        label: 'Abrir',
+        color: COLORS.primary,
+        hint: 'ver posts e reagir',
+        onPrev: () => this.move(-1),
+        onNext: () => this.move(1),
+        onMain: () => this.openFeed()
+      })
     },
 
     renderPair() {

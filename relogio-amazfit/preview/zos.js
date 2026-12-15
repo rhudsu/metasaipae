@@ -3,7 +3,7 @@
 const S = () => window.__sim
 const hex = (c) => (typeof c === 'string' ? c : '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0'))
 
-export const widget = { TEXT: 'TEXT', FILL_RECT: 'FILL_RECT', STROKE_RECT: 'STROKE_RECT', BUTTON: 'BUTTON', CANVAS: 'CANVAS' }
+export const widget = { TEXT: 'TEXT', FILL_RECT: 'FILL_RECT', STROKE_RECT: 'STROKE_RECT', BUTTON: 'BUTTON', CANVAS: 'CANVAS', IMG: 'IMG' }
 export const align = { LEFT: 0, CENTER_H: 1, RIGHT: 2, CENTER_V: 3, TOP: 4 }
 export const text_style = { ELLIPSIS: 0, WRAP: 1, NONE: 2 }
 export const event = { CLICK_DOWN: 'down', CLICK_UP: 'up', MOVE: 'move' }
@@ -27,6 +27,10 @@ function paint(w) {
     el.firstChild.className = o.text_style === 1 ? 'wrap' : 'one'
     el.firstChild.textContent = o.text ?? ''
   }
+  if (w.type === 'IMG') {
+    el.firstChild.src = (S().assets || {})[o.src] || ''
+    Object.assign(el.firstChild.style, { width: '100%', height: '100%', display: 'block' })
+  }
   if (w.type === 'BUTTON') {
     Object.assign(el.style, {
       background: hex(w.pressed ? o.press_color ?? o.normal_color : o.normal_color),
@@ -43,6 +47,7 @@ export function createWidget(type, opts) {
   const el = document.createElement('div')
   el.className = 'w w-' + type
   if (type === 'TEXT') el.appendChild(document.createElement('span'))
+  if (type === 'IMG') el.appendChild(document.createElement('img'))
   const w = {
     type,
     opts: { ...opts },

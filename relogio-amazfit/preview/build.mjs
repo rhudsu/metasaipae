@@ -1,14 +1,15 @@
 // Monta a prévia interativa do relógio: um HTML só, com o código das páginas rodando no navegador.
 // Uso: node preview/build.mjs [saída.html]   (padrão: preview/dist/index.html)
 // Sem dependências: cada módulo vira uma função (import/export trocados por require/exports).
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
 const out = process.argv[2] ? resolve(process.argv[2]) : join(here, 'dist', 'index.html')
-const PAGES = ['page/home/index.page', 'page/goal/index.page', 'page/pair/index.page']
+const PAGES = ['page/home/index.page', 'page/goal/index.page', 'page/pair/index.page', 'page/feed/index.page']
+const ASSETS = join(root, 'assets', 'default.s')
 
 const modules = new Map()
 const idOf = (spec, from) => {
@@ -53,7 +54,17 @@ function load(id) {
 }
 PAGES.forEach(load)
 
+const assets = {}
+const walk = (dir, rel = '') => {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) walk(join(dir, e.name), rel + e.name + '/')
+    else if (e.name.endsWith('.png')) assets[rel + e.name] = 'data:image/png;base64,' + readFileSync(join(dir, e.name)).toString('base64')
+  }
+}
+walk(ASSETS)
+
 let bundle = 'const __defs = {}, __cache = {}\n'
+bundle += `window.__sim.assets = ${JSON.stringify(assets)}\n`
 bundle += 'const require = (id) => { if (!__cache[id]) { const exports = {}; __cache[id] = exports; __defs[id](exports) } return __cache[id] }\n'
 for (const [id, src] of modules) bundle += `__defs[${JSON.stringify(id)}] = (exports) => {\n${src}\n}\n`
 for (const p of PAGES) bundle += `window.__sim.loading = ${JSON.stringify(p)}; require(${JSON.stringify(p)})\n`

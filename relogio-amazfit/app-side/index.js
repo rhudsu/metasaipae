@@ -48,9 +48,35 @@ function logout() {
   saveStatus({ paired: false })
 }
 
-async function sync({ ops = [], day }) {
-  if (!token()) return { paired: false, done: ops.length }
+// Reações viajam por Bluetooth como nomes simples; o banco guarda o emoji.
+const EMOJI = { fogo: '🔥', forca: '💪', palmas: '👏', risos: '😂', amei: '❤️' }
+const KEY_OF = Object.fromEntries(Object.entries(EMOJI).map(([k, v]) => [v, k]))
+
+// count.n: quantas já foram (o relógio tira essas da fila mesmo se a internet cair no meio).
+async function sendReacts(reacts, count) {
+  for (const r of reacts) {
+    try {
+      await rpc('watch_react', { p_token: token(), p_post: r.post, p_emoji: r.key ? EMOJI[r.key] || null : null })
+    } catch (e) {
+      if (e instanceof NetError || disconnected(e)) throw e
+    }
+    count.n++
+  }
+}
+
+async function feed() {
+  const list = (await rpc('watch_feed', { p_token: token(), p_limit: 20 })) || []
+  return list.map((p) => {
+    const reactions = {}
+    for (const [emoji, n] of Object.entries(p.reactions || {})) if (KEY_OF[emoji]) reactions[KEY_OF[emoji]] = n
+    return { ...p, reactions, mine: (p.mine || []).map((e) => KEY_OF[e]).filter(Boolean) }
+  })
+}
+
+async function sync({ ops = [], day, reacts = [] }) {
+  if (!token()) return { paired: false, done: ops.length, reacted: reacts.length }
   let done = 0
+  const reacted = { n: 0 }
   const errors = []
   try {
     for (const op of ops) {
@@ -62,6 +88,7 @@ async function sync({ ops = [], day }) {
       }
       done++
     }
+    await sendReacts(reacts, reacted)
     const today = await rpc('watch_today', { p_token: token(), p_day: day })
     if (today && today.name) settingsLib.setItem('name', today.name)
     if (today && today.prefs) settingsLib.setItem('prefs', JSON.stringify(today.prefs))
@@ -69,14 +96,32 @@ async function sync({ ops = [], day }) {
       const hidden = (today.prefs && today.prefs.hidden) || []
       today.goals = today.goals.filter((g) => !hidden.includes(g.id))
     }
+    // Posts dos amigos só se a pessoa não desligou no app (Configurações → Relógio). Se falhar, as metas valem igual.
+    const posts = today && today.prefs && today.prefs.feed === false ? null : await feed().catch(() => undefined)
     saveStatus({ lastSync: Date.now() })
-    return { done, errors, today }
+    return { done, errors, today, reacted: reacted.n, feed: posts }
   } catch (e) {
     if (disconnected(e)) {
       logout()
-      return { paired: false, done: ops.length }
+      return { paired: false, done: ops.length, reacted: reacts.length }
     }
-    return { done, errors, offline: true, message: e.message }
+    return { done, errors, reacted: reacted.n, offline: true, message: e.message }
+  }
+}
+
+// Tela de posts: manda as reações guardadas e traz os posts de novo.
+async function feedRequest({ reacts = [] }) {
+  if (!token()) return { paired: false, reacted: reacts.length }
+  const reacted = { n: 0 }
+  try {
+    await sendReacts(reacts, reacted)
+    return { reacted: reacted.n, feed: await feed() }
+  } catch (e) {
+    if (disconnected(e)) {
+      logout()
+      return { paired: false, reacted: reacts.length }
+    }
+    return { reacted: reacted.n, offline: true, message: e.message }
   }
 }
 
@@ -127,6 +172,7 @@ const touchTop = () => {
 
 const handlers = {
   SYNC: (params) => sync(params).then((r) => ({ ...r, touchTop: touchTop(), prefs: prefs() })),
+  FEED: feedRequest,
   PAIR_START: pairStart,
   PAIR_CHECK: pairCheck,
   DISCONNECT: disconnect

@@ -76,6 +76,7 @@ aside button.on{background:var(--acc);color:#fff}
 <div><b>Quantidade (água, km)</b>Só o valor escolhido aparece no meio. Segure o meio: os outros surgem nos lados. Sem soltar, arraste para o lado e solte no que quiser. Toque no meio para somar.</div>
 <div><b>Cronômetro</b>Toque em Iniciar. O tempo corre no botão do meio. Segure até encher: solte para pausar, ou continue segurando até encher de vermelho para parar e salvar.</div>
 <div><b>Borda da tela</b>Pisca branco enquanto sincroniza, verde quando dá certo e vermelho no erro. Teste com "Celular sem internet".</div>
+<div><b>Posts dos amigos</b>Depois da última meta vem o cartão Amigos. Toque em Abrir: um post por tela. Toque em Reagir, escolha nos lados e toque no meio para enviar.</div>
 <div><b>Botão físico</b>O botão grande ao lado: clique = meio, clique duplo = próxima meta, segurar = opções (ou pausar o cronômetro).</div>
 </div>
 </section>
@@ -111,9 +112,15 @@ const SEED = () => [
   { id: 'correr', title: 'Correr', type: 'count', unit: 'km', target: 5, value: 2, color: '#F97316' },
   { id: 'academia', title: 'Academia com foto', type: 'daily', target: 1, value: null, color: '#06B6D4', require_photo: true }
 ]
-const PREFS = [['showNext', 'Mostrar a próxima meta', true], ['vibrate', 'Vibrar ao tocar', true], ['startPending', 'Abrir na primeira meta que falta', false], ['hideOffDay', 'Esconder metas fora do dia', false]]
-const DEFAULT_PREFS = () => ({ showNext: true, vibrate: true, startPending: false, hideOffDay: false, holdMs: 900, aura: 'always' })
-const phone = { goals: SEED(), hidden: [], prefs: DEFAULT_PREFS(), offline: false, paired: true, pending: false }
+const ago = (min) => new Date(Date.now() - min * 60000).toISOString()
+const POSTS = () => [
+  { id: 'p1', name: 'Ana Souza', goal: 'Beber água', color: '#3B82F6', text: 'Bati os 2 litros antes do almoço! Garrafa nova ajudou demais.', created_at: ago(12), media: false, reactions: { fogo: 3, amei: 1 }, mine: [] },
+  { id: 'p2', name: 'Beto Lima', goal: 'Correr', color: '#F97316', text: '5 km no parque hoje cedo, melhor tempo do mês.', created_at: ago(95), media: true, reactions: { forca: 4, palmas: 2 }, mine: ['forca'] },
+  { id: 'p3', name: 'Carla Dias', goal: null, color: null, text: 'Semana fechada com todas as metas. Bora pra próxima!', created_at: ago(60 * 26), media: false, reactions: {}, mine: [] }
+]
+const PREFS = [['showNext', 'Mostrar a próxima meta', true], ['vibrate', 'Vibrar ao tocar', true], ['startPending', 'Abrir na primeira meta que falta', false], ['hideOffDay', 'Esconder metas fora do dia', false], ['feed', 'Posts dos amigos', true]]
+const DEFAULT_PREFS = () => ({ showNext: true, vibrate: true, startPending: false, hideOffDay: false, holdMs: 900, aura: 'always', feed: true })
+const phone = { posts: POSTS(), goals: SEED(), hidden: [], prefs: DEFAULT_PREFS(), offline: false, paired: true, pending: false }
 const sim = window.__sim = {
   store: new Map(), pages: {}, stack: [], keyFn: null, gestureFn: null, loading: '',
   active: null,
@@ -150,9 +157,27 @@ const sim = window.__sim = {
   request(req) {
     return new Promise((ok, fail) => setTimeout(() => {
       const p = req.params || {}
+      const reacted = (p.reacts || []).length
+      const sendReacts = () => {
+        for (const r of p.reacts || []) {
+          const post = phone.posts.find((x) => x.id === r.post)
+          if (!post) continue
+          for (const k of post.mine) { post.reactions[k] = (post.reactions[k] || 1) - 1; if (post.reactions[k] <= 0) delete post.reactions[k] }
+          post.mine = r.key ? [r.key] : []
+          if (r.key) post.reactions[r.key] = (post.reactions[r.key] || 0) + 1
+        }
+      }
+      const feed = () => (phone.prefs.feed === false ? null : JSON.parse(JSON.stringify(phone.posts)))
+      if (req.method === 'FEED') {
+        if (!phone.paired) return ok({ paired: false, reacted })
+        if (phone.offline) return ok({ reacted: 0, offline: true, message: 'Sem internet no celular' })
+        sendReacts()
+        return ok({ reacted, feed: feed() })
+      }
       if (req.method === 'SYNC') {
         if (!phone.paired) return ok({ paired: false, done: (p.ops || []).length, touchTop: 279, prefs: phone.prefs })
-        if (phone.offline) return ok({ done: 0, offline: true, message: 'Sem internet no celular', touchTop: 279, prefs: phone.prefs })
+        if (phone.offline) return ok({ done: 0, reacted: 0, offline: true, message: 'Sem internet no celular', touchTop: 279, prefs: phone.prefs })
+        sendReacts()
         const errors = []
         for (const op of p.ops || []) {
           const g = phone.goals.find((x) => x.id === op.goal)
@@ -161,12 +186,12 @@ const sim = window.__sim = {
           g.value = op.add ? Math.max(0, (Number(g.value) || 0) + Number(op.value)) : Number(op.value)
         }
         const goals = phone.goals.filter((g) => !phone.hidden.includes(g.id)).map((g) => ({ ...g }))
-        return ok({ done: (p.ops || []).length, errors, today: { name: 'Você', day: DAY, goals }, touchTop: 279, prefs: phone.prefs })
+        return ok({ done: (p.ops || []).length, errors, reacted, feed: feed(), today: { name: 'Você', day: DAY, goals }, touchTop: 279, prefs: phone.prefs })
       }
       if (req.method === 'PAIR_START') { if (phone.offline) return fail({ message: 'Sem internet no celular' }); phone.pending = true; renderPanel(); return ok({ code: '482913', expiresIn: 600 }) }
       if (req.method === 'PAIR_CHECK') return ok(phone.paired ? { status: 'ok', name: 'Você' } : { status: 'waiting' })
       ok({})
-    }, req.method === 'SYNC' ? 1100 : 500))
+    }, req.method === 'SYNC' || req.method === 'FEED' ? 1100 : 500))
   },
   key(k, ev) { sim.keyFn && sim.keyFn(k, ev) }
 }
@@ -224,7 +249,7 @@ $('pairBtn').onclick = () => {
 $('reset').onclick = () => {
   for (const s of sim.stack.reverse()) { s.dead = true; sim.run(s, () => s.page.onDestroy && s.page.onDestroy()); s.layer.remove() }
   sim.stack = []; sim.store.clear()
-  Object.assign(phone, { goals: SEED(), hidden: [], offline: false, paired: true, pending: false, prefs: DEFAULT_PREFS() })
+  Object.assign(phone, { posts: POSTS(), goals: SEED(), hidden: [], offline: false, paired: true, pending: false, prefs: DEFAULT_PREFS() })
   renderPanel(); start()
 }
 function start() {

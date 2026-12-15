@@ -97,7 +97,7 @@ const stopHoldTimer = () => {
 // Desenha a zona (‹ pílula ›) e cria a área de toque por cima.
 // esquerda 30% = onLeft (padrão: anterior), meio = onMain, direita 30% = onRight (padrão: próxima).
 // Arrastar 40 px troca (onPrev/onNext). onHold: segurar o meio enche a pílula e dispara ao completar.
-// left/right: texto dos lados no lugar de ‹ ›.
+// left/right: texto dos lados no lugar de ‹ ›; leftIcon/rightIcon: imagem. noLeft/noRight: lado vazio.
 export function createZone(ui, opts) {
   const { label, color = COLORS.primary, textColor = 0x000000, hint = '', onPrev, onNext, onMain, onHold, holdMs = 900, arrows = true } = opts
   // onHold2: segurar em dois tempos. Enche uma vez (vibra, "solte: pausa"); soltar aí = onHold.
@@ -121,26 +121,34 @@ export function createZone(ui, opts) {
     fill.setProperty(hmUI.prop.VISIBLE, false)
   }
   const labelSize = (t) => px(t.length > 9 ? 24 : 30)
-  const labelW = ui.text({ x: pxl, y: py, w: pw, h: ph, align_h: CENTER, text_size: labelSize(label), color: textColor, text: label })
+  // icon: imagem na pílula (sozinha no meio, ou à esquerda do texto).
+  const icon = opts.icon
+  if (icon) ui.img({ x: label ? pxl + px(24) : pxl + Math.round((pw - 56) / 2), y: py + Math.round((ph - (label ? 30 : 56)) / 2), w: label ? 30 : 56, h: label ? 30 : 56, src: label ? icon.small : icon.big })
+  const lx = icon && label ? pxl + px(58) : pxl
+  const labelW = ui.text({ x: lx, y: py, w: pw - (lx - pxl) - (icon && label ? px(14) : 0), h: ph, align_h: CENTER, text_size: labelSize(label), color: textColor, text: label })
   let baseLabel = label
   let armedLabel = null
   const paintLabel = (t) => labelW.setProperty(hmUI.prop.MORE, { text: t, text_size: labelSize(t) })
 
   const sw = Math.round(W * 0.28)
   const bw = sw - px(16)
-  const chip = (x, text) => [
+  const chip = (x, text, src) => [
     ui.rect({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), radius: Math.round((ph - px(20)) / 2), color: COLORS.card }),
-    ui.text({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), align_h: CENTER, text_size: px(text.length > 5 ? 22 : 26), color: COLORS.text, text })
+    src
+      ? ui.img({ x: x + px(8) + Math.round((bw - 44) / 2), y: py + Math.round((ph - 44) / 2), w: 44, h: 44, src })
+      : ui.text({ x: x + px(8), y: py + px(10), w: bw, h: ph - px(20), align_h: CENTER, text_size: px(text.length > 5 ? 22 : 26), color: COLORS.text, text })
   ]
   const arrowWs = []
   if (arrows) {
-    const side = (x, text) => {
+    const side = (x, text, src) => {
+      if (src) return arrowWs.push(...chip(x, '', src))
+      if (!text && (x ? opts.noRight : opts.noLeft)) return
       if (!text) return arrowWs.push(ui.text({ x, y: py, w: sw, h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: x ? '›' : '‹' }))
       // Os chips fixos dos lados somem enquanto se arrasta escolhendo valor (scrub), como as setas.
       arrowWs.push(...chip(x, text))
     }
-    side(0, opts.left)
-    side(Math.round(W * 0.72), opts.right)
+    side(0, opts.left, opts.leftIcon)
+    side(Math.round(W * 0.72), opts.right, opts.rightIcon)
   }
 
   // scrub: segurar o meio mostra os outros valores nos lados; arrastar com o dedo apertado troca, soltar escolhe.

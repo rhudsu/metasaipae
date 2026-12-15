@@ -23,6 +23,7 @@ export const WATCH_DEFAULTS = {
   hideOffDay: false,
   holdMs: 900,
   aura: 'always',
+  feed: true,
   hidden: [],
 }
 

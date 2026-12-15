@@ -10,6 +10,7 @@ const FLAGS = [
   { key: 'vibrate', label: 'Vibrar ao tocar' },
   { key: 'startPending', label: 'Abrir na primeira meta que falta', hint: 'Desligado, abre na última meta que você viu.' },
   { key: 'hideOffDay', label: 'Esconder metas fora do dia', hint: 'Metas de outros dias da semana somem em vez de ir para o fim.' },
+  { key: 'feed', label: 'Posts dos amigos', hint: 'Um cartão depois da última meta para ver os posts e reagir.' },
 ]
 const AURA = [
   { value: 'always', label: 'Sempre que sincroniza' },

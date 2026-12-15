@@ -8,7 +8,7 @@
     "build": "zeus build",
     "bridge": "zeus bridge",
     "preview": "zeus preview",
-    "test": "node --test tests/goals.test.mjs"
+    "test": "node --test tests/goals.test.mjs tests/feed.test.mjs"
   },
   "dependencies": {
     "@zeppos/zml": "0.0.43"

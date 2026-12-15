@@ -38,6 +38,9 @@ export function canvas() {
         ...opts
       })
     },
+    img(opts) {
+      return add(hmUI.widget.IMG, opts)
+    },
     rect(opts) {
       return add(hmUI.widget.FILL_RECT, { color: COLORS.card, radius: px(16), ...opts })
     },
