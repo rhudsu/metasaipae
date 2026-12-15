@@ -53,10 +53,7 @@ Outros comandos:
 
 ## Publicar na loja Zepp
 
-O `appId` em `app.json` (`1000001`) é provisório e serve para o modo desenvolvedor. Para publicar:
-1. Crie o app em https://console.zepp.com.
-2. Troque o `appId` pelo número gerado.
-3. Rode `zeus build` e envie o `.zab`.
+O `appId` em `app.json` (`1141681`) foi gerado em https://console.zepp.com. Um número que não foi registrado lá faz o relógio recusar a instalação com "failed to unzip". Para publicar, rode `zeus build` e envie o `.zab` pelo console.
 
 ## Limites conhecidos
 
