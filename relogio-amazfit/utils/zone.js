@@ -42,6 +42,15 @@ const TAP_MS = 700
 const SWIPE = px(40)
 const GAP_MS = 350
 
+// Uma arrastada pode chegar duas vezes (pela área de toque e pelo gesto do sistema): só a primeira vale.
+let lastFire = 0
+const fire = (fn) => {
+  const now = Date.now()
+  if (!fn || now - lastFire < GAP_MS) return
+  lastFire = now
+  fn()
+}
+
 export function lockScroll() {
   try {
     setScrollLock({ lock: true })
@@ -80,13 +89,6 @@ export function createZone(ui, { label, color = COLORS.primary, textColor = 0x00
   const area = ui.add(hmUI.widget.CANVAS, { x: 0, y: top, w: W, h: H - top })
 
   let down = null
-  let last = 0
-  const fire = (fn) => {
-    const now = Date.now()
-    if (!fn || now - last < GAP_MS) return
-    last = now
-    fn()
-  }
   const side = (x) => (x < W * 0.3 ? onPrev : x > W * 0.7 ? onNext : onMain)
 
   area.addEventListener(hmUI.event.CLICK_DOWN, (e) => {
@@ -135,8 +137,8 @@ export function bindKeys({ onClick, onDouble, onLong, onUp, onPrev, onNext }) {
   try {
     onGesture({
       callback: (ev) => {
-        if (ev === GESTURE_LEFT && onNext) return onNext(), true
-        if (ev === GESTURE_RIGHT && onPrev) return onPrev(), true
+        if (ev === GESTURE_LEFT && onNext) return fire(onNext), true
+        if (ev === GESTURE_RIGHT && onPrev) return fire(onPrev), true
         return false
       }
     })
