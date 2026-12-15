@@ -866,6 +866,12 @@ begin
           (select count(*) from checkins c where c.goal_id = g.id and c.day between ws and ws + 6 and c.value >= 1) as week_done
         from goals g
         where g.user_id = u and not g.archived
+          -- como a tela Hoje do app: desafio de grupo fora do período não aparece (o banco não deixaria marcar)
+          and not exists (
+            select 1 from group_goals gg
+            where gg.id = g.group_goal_id
+              and ((gg.starts_on is not null and d < gg.starts_on) or (gg.ends_on is not null and d > gg.ends_on))
+          )
       ) x
     ), '[]'::json)
   );
