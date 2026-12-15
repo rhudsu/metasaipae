@@ -103,7 +103,7 @@ function status(t, color, ms) {
 }
 
 function available(app) {
-  if (app.exit || app.screen) return true
+  if (app.exit || app.screen || app.mini) return true // checkSystemApp só vale para apps do sistema
   try {
     // Só descarta se o sistema disser explicitamente que não suporta.
     return checkSystemApp({ appId: app.id }) !== false
@@ -184,6 +184,13 @@ const VARIANTS = [
 
 // Lista de tentativas, na ordem. "save" = índice em VARIANTS a guardar quando der certo.
 function attempts(app) {
+  if (app.mini) {
+    const m = app.mini
+    return [
+      { name: 'mini', run: () => launchApp({ appId: m.appId, url: m.url, params: m.params || {} }) },
+      { name: 'mini2', run: () => launchApp({ appId: m.appId, url: m.url }) },
+    ]
+  }
   if (app.screen) {
     return [{ name: 'tela', run: () => launchApp({ url: app.screen, native: true }) }]
   }
@@ -201,7 +208,7 @@ function openCurrent() {
     home()
     return
   }
-  if (!app.screen && typeof app.id !== 'number') {
+  if (!app.screen && !app.mini && typeof app.id !== 'number') {
     status(`Não foi possível abrir ${app.name} (sem id)`, C.error)
     return
   }
@@ -214,13 +221,13 @@ function openCurrent() {
       try {
         a.run()
         if (a.save !== undefined) { try { localStorage.setItem('variant', a.save) } catch (e) {} }
-        logger.log(`launchApp ${a.name} ok: ${app.name} id ${app.id}`)
+        logger.log(`launchApp ${a.name} ok: ${app.name} id ${app.mini ? app.mini.appId : app.id}`)
         // Se o app não abrir, o lançador continua na tela: avisa depois de 2,5 s.
         statusTimer = setTimeout(() => {
           statusTimer = null
           try {
             ui.focus.setProperty(prop.VISIBLE, false)
-            status(`${app.name} não abriu (${a.name}, id ${app.id})`, C.error)
+            status(`${app.name} não abriu (${a.name}, id ${app.mini ? app.mini.appId : app.id})`, C.error)
           } catch (e) {}
         }, 2500)
         return

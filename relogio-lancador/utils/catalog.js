@@ -9,6 +9,7 @@ export const CONFIG_KEY = 'launcherConfig'
 // Cores escuras para o cartão (texto branco por cima) e cor clara do rótulo.
 // "web" é a mesma cor em CSS, usada na página do celular.
 export const CATEGORIES = {
+  metas: { label: 'Metas', bg: 0x7c2d12, accent: 0xfdba74, web: '#F97316' },
   treino: { label: 'Treino', bg: 0x633806, accent: 0xfac775, web: '#BA7517' },
   saude: { label: 'Saúde', bg: 0x791f1f, accent: 0xf7c1c1, web: '#E24B4A' },
   tempo: { label: 'Tempo', bg: 0x0c447c, accent: 0xb5d4f4, web: '#378ADD' },
@@ -19,6 +20,7 @@ export const CATEGORIES = {
 // Ordem padrão. "key" é o identificador estável usado na configuração.
 // "off: true" = escondido por padrão (fica no fim da lista; dá para ligar no celular).
 export const CATALOG = [
+  { key: 'metas', name: 'Metas de hoje', cat: 'metas' },
   { key: 'sport_last', name: 'Último treino', cat: 'treino' },
   { key: 'sport', name: 'Treino', cat: 'treino' },
   { key: 'sport_history', name: 'Histórico treinos', cat: 'treino' },

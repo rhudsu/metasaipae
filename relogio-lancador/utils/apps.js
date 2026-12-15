@@ -40,6 +40,12 @@ const SCREEN_URLS = {
   sport_last: 'SportScreen',
 }
 
+// Mini-apps nossos instalados no relógio (não são do sistema). Abertos por appId, sem native.
+// O appId precisa ser o mesmo do app.json do app (Metas: relogio-amazfit/app.json).
+const MINI_APPS = {
+  metas: { appId: 1141681, url: 'page/home/index.page' },
+}
+
 // Monta a lista exibida no relógio a partir da configuração:
 // ordem escolhida, sem os escondidos, e "Sair" sempre no fim.
 // isAvailable(app) permite esconder apps que o relógio não suporta.
@@ -50,7 +56,7 @@ export function buildItems(rawConfig, isAvailable) {
   const list = []
   cfg.order.forEach((key) => {
     if (hidden[key]) return
-    const app = { ...byKey(key), id: SYSTEM_IDS[key], screen: SCREEN_URLS[key] }
+    const app = { ...byKey(key), id: SYSTEM_IDS[key], screen: SCREEN_URLS[key], mini: MINI_APPS[key] }
     if (!isAvailable || isAvailable(app)) list.push(app)
   })
   list.push(EXIT_ITEM)
