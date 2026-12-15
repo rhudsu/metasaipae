@@ -35,7 +35,8 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
 
   useEffect(() => onChange?.({ text, picked: mentions.picked, goalId, file, image }), [text, mentions.picked, goalId, file, image])
 
-  const postable = useMemo(() => goals.filter((g) => challengeOf(g.group_goals)?.status !== 'ended'), [goals])
+  const ended = (g) => challengeOf(g.group_goals)?.status === 'ended'
+  const postable = useMemo(() => [...goals.filter((g) => !ended(g)), ...goals.filter(ended)], [goals])
   const chosen = postable.find((g) => g.id === goalId)
   const left = POST_MAX - text.length
   const empty = !text.trim() && !image
@@ -109,6 +110,7 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
             >
               <span className="gc-dot" aria-hidden="true" />
               {g.title}
+              {ended(g) && <span className="pick-note">encerrado</span>}
             </button>
           ))}
         </div>

@@ -650,14 +650,14 @@ await step('trocar senha pede a atual e confere as duas novas', async () => {
   await page.locator('.toast', { hasText: 'Senha trocada' }).waitFor({ timeout: 3000 })
 })
 
-await step('novo post: meta escolhida vira etiqueta e desafio encerrado não aparece', async () => {
+await step('novo post: meta escolhida vira etiqueta e desafio encerrado aparece no fim', async () => {
   await go('#/feed')
   await page.click('.compose-prompt')
   await page.click('.composer .goal-toggle')
   const picks = page.locator('.composer .goal-pick .pick')
   await picks.first().waitFor({ timeout: 3000 })
   const names = await picks.allInnerTexts()
-  expect(!names.some((n) => n.includes('Semana sem delivery')), 'desafio encerrado apareceu: ' + names.join(', '))
+  expect(names.at(-1).includes('Semana sem delivery') && names.at(-1).includes('encerrado'), 'desafio encerrado não ficou no fim: ' + names.join(', '))
   await picks.filter({ hasText: 'Academia' }).click()
   await page.locator('.composer-goal', { hasText: 'Academia' }).waitFor({ timeout: 2000 })
   expect(!(await page.locator('.composer .goal-pick').count()), 'lista de metas não fechou')

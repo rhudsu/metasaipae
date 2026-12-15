@@ -1381,3 +1381,4 @@ input[type='password']::-ms-reveal { display: none; }
 .composer-count { margin-left: auto; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .composer-count.low { color: var(--danger); }
 .composer-count + .post-btn { margin-left: var(--space-2); }
+.pick-note { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); }
