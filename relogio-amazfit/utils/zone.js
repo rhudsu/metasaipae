@@ -54,6 +54,20 @@ const fire = (fn) => {
   fn()
 }
 
+// A área troca de meta no meio da arrastada (aos 40 px) e a tela é redesenhada, então o CLICK_UP dela se perde.
+// O gesto do sistema só chega quando o dedo sai, às vezes bem depois de GAP_MS: sem esta trava, passava duas metas.
+// Vale até o próximo toque na área ou por SWIPE_LOCK_MS.
+const SWIPE_LOCK_MS = 1500
+let swipeLock = 0
+const swipeFire = (fn) => {
+  swipeLock = Date.now()
+  fire(fn)
+}
+const gestureFire = (fn) => {
+  if (Date.now() - swipeLock < SWIPE_LOCK_MS) return
+  fire(fn)
+}
+
 export function lockScroll() {
   try {
     setScrollLock({ lock: true })
@@ -86,6 +100,10 @@ const stopHoldTimer = () => {
 // left/right: texto dos lados no lugar de ‹ ›.
 export function createZone(ui, opts) {
   const { label, color = COLORS.primary, textColor = 0x000000, hint = '', onPrev, onNext, onMain, onHold, holdMs = 900, arrows = true } = opts
+  // onHold2: segurar em dois tempos. Enche uma vez (vibra, "solte: pausa"); soltar aí = onHold.
+  // Continuar segurando enche de novo (vermelho) e dispara onHold2. hold2Label: texto da pílula no segundo tempo.
+  const onHold2 = opts.onHold2 || null
+  const hold2Ms = opts.hold2Ms || holdMs
   const onLeft = opts.onLeft || onPrev
   const onRight = opts.onRight || onNext
   stopHoldTimer()
@@ -104,6 +122,9 @@ export function createZone(ui, opts) {
   }
   const labelSize = (t) => px(t.length > 9 ? 24 : 30)
   const labelW = ui.text({ x: pxl, y: py, w: pw, h: ph, align_h: CENTER, text_size: labelSize(label), color: textColor, text: label })
+  let baseLabel = label
+  let armedLabel = null
+  const paintLabel = (t) => labelW.setProperty(hmUI.prop.MORE, { text: t, text_size: labelSize(t) })
 
   const sw = Math.round(W * 0.28)
   const bw = sw - px(16)
@@ -115,7 +136,8 @@ export function createZone(ui, opts) {
   if (arrows) {
     const side = (x, text) => {
       if (!text) return arrowWs.push(ui.text({ x, y: py, w: sw, h: ph, align_h: CENTER, text_size: px(52), color: COLORS.muted, text: x ? '›' : '‹' }))
-      chip(x, text)
+      // Os chips fixos dos lados somem enquanto se arrasta escolhendo valor (scrub), como as setas.
+      arrowWs.push(...chip(x, text))
     }
     side(0, opts.left)
     side(Math.round(W * 0.72), opts.right)
@@ -138,7 +160,8 @@ export function createZone(ui, opts) {
     show(chips.left, false)
     show(chips.right, false)
   }
-  if (hint) ui.text({ x: M, y: py + ph + px(10), w: W - M * 2, h: px(30), align_h: CENTER, text_size: px(20), color: COLORS.muted, text: hint })
+  const hintW = hint || onHold2 ? ui.text({ x: M, y: py + ph + px(10), w: W - M * 2, h: px(30), align_h: CENTER, text_size: px(20), color: COLORS.muted, text: hint }) : null
+  const paintHint = (t) => hintW && hintW.setProperty(hmUI.prop.TEXT, t)
 
   const top = Math.min(touchTop(), SAFE_TOP)
   const area = ui.add(hmUI.widget.CANVAS, { x: 0, y: top, w: W, h: H - top })
@@ -149,11 +172,18 @@ export function createZone(ui, opts) {
   const cancelHold = () => {
     stopHoldTimer()
     if (fill) fill.setProperty(hmUI.prop.VISIBLE, false)
+    if (armedLabel != null) {
+      armedLabel = null
+      paintLabel(baseLabel)
+      paintHint(hint)
+    }
   }
+  const drawFill = (k, c) => fill.setProperty(hmUI.prop.MORE, { x: pxl, y: py, w: Math.round(ph + (pw - ph) * k), h: ph, color: c })
 
   area.addEventListener(hmUI.event.CLICK_DOWN, (e) => {
     const d = { x: e.x, y: e.y, lx: e.x, t: Date.now(), done: false }
     down = d
+    swipeLock = 0
     if (scrub && region(e.x) === 'main') {
       holdTimer = setTimeout(() => {
         holdTimer = null
@@ -166,20 +196,39 @@ export function createZone(ui, opts) {
       return
     }
     if (!onHold || region(e.x) !== 'main') return
-    fill.setProperty(hmUI.prop.MORE, { x: pxl, y: py, w: ph, h: ph })
+    drawFill(0, shade(color))
     fill.setProperty(hmUI.prop.VISIBLE, true)
     holdTimer = setInterval(() => {
-      const k = Math.min(1, (Date.now() - d.t) / holdMs)
-      fill.setProperty(hmUI.prop.MORE, { x: pxl, y: py, w: Math.round(ph + (pw - ph) * k), h: ph })
+      const el = Date.now() - d.t
+      if (d.armed) {
+        const k2 = Math.min(1, (el - holdMs) / hold2Ms)
+        drawFill(k2, COLORS.danger)
+        if (k2 < 1) return
+        stopHoldTimer()
+        d.done = true
+        buzz()
+        fire(onHold2)
+        return
+      }
+      const k = Math.min(1, el / holdMs)
+      drawFill(k, shade(color))
       if (k < 1) return
+      buzz()
+      if (onHold2) {
+        // Primeiro tempo cheio: soltar agora pausa; seguir segurando para.
+        d.armed = true
+        armedLabel = opts.hold2Label || 'Parar'
+        paintLabel('Solte: pausa')
+        paintHint(`continue segurando: ${armedLabel.toLowerCase()}`)
+        return
+      }
       stopHoldTimer()
       d.done = true
-      buzz()
       fire(onHold)
     }, 40)
   })
   area.addEventListener(hmUI.event.MOVE, (e) => {
-    if (!down || down.done) return
+    if (!down || down.done || down.armed) return
     down.lx = e.x
     const sc = down.scrub
     if (sc) {
@@ -196,7 +245,7 @@ export function createZone(ui, opts) {
     if (!arrows) return
     if (Math.abs(dx) >= SWIPE) {
       down.done = true
-      fire(dx < 0 ? onNext : onPrev)
+      swipeFire(dx < 0 ? onNext : onPrev)
     }
   })
   area.addEventListener(hmUI.event.CLICK_UP, (e) => {
@@ -210,13 +259,19 @@ export function createZone(ui, opts) {
     }
     if (!d || d.done) return
     cancelHold()
+    if (d.armed) return fire(onHold)
     const dx = (e && e.x != null ? e.x : d.x) - d.x
     const dy = (e && e.y != null ? e.y : d.y) - d.y
-    if (Math.abs(dx) >= SWIPE && arrows) return fire(dx < 0 ? onNext : onPrev)
+    if (Math.abs(dx) >= SWIPE && arrows) return swipeFire(dx < 0 ? onNext : onPrev)
     if (Math.abs(dx) > TAP_MOVE || Math.abs(dy) > TAP_MOVE || Date.now() - d.t > TAP_MS) return
     fire(tapFn(region(d.x)))
   })
-  return area
+  // Troca o texto da pílula sem redesenhar (o cronômetro que corre no meio usa isso a cada segundo).
+  const setLabel = (t) => {
+    baseLabel = t
+    if (armedLabel == null) paintLabel(t)
+  }
+  return { area, setLabel }
 }
 
 const MAIN_KEYS = [KEY_SELECT, KEY_SHORTCUT, KEY_DOWN]
@@ -241,8 +296,8 @@ export function bindKeys({ onClick, onDouble, onLong, onUp, onPrev, onNext }) {
   try {
     onGesture({
       callback: (ev) => {
-        if (ev === GESTURE_LEFT && onNext) return fire(onNext), true
-        if (ev === GESTURE_RIGHT && onPrev) return fire(onPrev), true
+        if (ev === GESTURE_LEFT && onNext) return gestureFire(onNext), true
+        if (ev === GESTURE_RIGHT && onPrev) return gestureFire(onPrev), true
         return false
       }
     })

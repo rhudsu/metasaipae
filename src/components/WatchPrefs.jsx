@@ -12,7 +12,7 @@ const FLAGS = [
   { key: 'hideOffDay', label: 'Esconder metas fora do dia', hint: 'Metas de outros dias da semana somem em vez de ir para o fim.' },
 ]
 const AURA = [
-  { value: 'always', label: 'Sempre' },
+  { value: 'always', label: 'Sempre que sincroniza' },
   { value: 'error', label: 'Só no erro' },
   { value: 'never', label: 'Nunca' },
 ]
@@ -22,11 +22,12 @@ const HOLD = [
   { value: 1500, label: 'Longo' },
 ]
 
-// Preferências de exibição do relógio. Valem na próxima vez que o relógio sincronizar.
+// Preferências de exibição do relógio, numa lista que a pessoa abre dentro do card Relógio. Valem na próxima sincronização.
 export default function WatchPrefs({ userId }) {
   const { profile, patchProfile } = useAuth()
   const [watch, setWatch] = useState(watchPrefsOf(profile))
   const [goals, setGoals] = useState([])
+  const blink = watch.aura !== 'never'
 
   useEffect(() => {
     setWatch(watchPrefsOf(profile))
@@ -63,48 +64,50 @@ export default function WatchPrefs({ userId }) {
   )
 
   return (
+    // Fechada por padrão e só aparece com um relógio conectado (WatchCard), para não encher as Configurações.
     <details className="watch-prefs">
       <summary>
         <span>
           Preferências do relógio
-          <small className="muted">O que aparece e como ele avisa</small>
+          <small className="muted">O que aparece na tela e se a borda pisca</small>
         </span>
         <ChevronDown size={18} aria-hidden="true" />
       </summary>
       <small className="muted">Muda na próxima vez que o relógio sincronizar (ao abrir o app Metas nele).</small>
 
-      <h4>Borda ao sincronizar</h4>
-      <small className="muted">A borda da tela pisca em branco enquanto sincroniza, verde quando dá certo e vermelho no erro.</small>
-      {choice(AURA, 'aura')}
-
-      {FLAGS.map((f) => (
-        <label key={f.key} className="switch">
-          <span>
-            {f.label}
-            {f.hint && <small className="muted">{f.hint}</small>}
-          </span>
-          <input type="checkbox" checked={!!watch[f.key]} onChange={() => save({ [f.key]: !watch[f.key] })} />
+        <h4>Piscar ao sincronizar</h4>
+        <small className="muted">A borda da tela pisca em branco enquanto sincroniza, fica verde quando dá certo e vermelha no erro.</small>
+        <label className="switch">
+          <span>Piscar a borda da tela</span>
+          <input type="checkbox" checked={blink} onChange={() => save({ aura: blink ? 'never' : 'always' })} />
         </label>
-      ))}
+        {blink && choice(AURA.filter((o) => o.value !== 'never'), 'aura')}
 
-      <h4>Segurar para pausar ou parar o cronômetro</h4>
-      {choice(HOLD, 'holdMs')}
+        <h4>Tela do relógio</h4>
+        {FLAGS.map((f) => (
+          <label key={f.key} className="switch">
+            <span>
+              {f.label}
+              {f.hint && <small className="muted">{f.hint}</small>}
+            </span>
+            <input type="checkbox" checked={!!watch[f.key]} onChange={() => save({ [f.key]: !watch[f.key] })} />
+          </label>
+        ))}
+        <h4>Segurar para pausar ou parar o cronômetro</h4>
+        <small className="muted">Segure até a pílula encher para pausar; continue segurando até encher de novo para parar e salvar.</small>
+        {choice(HOLD, 'holdMs')}
 
-      {goals.length > 0 && (
-        <>
-          <h4>Metas no relógio</h4>
-          <small className="muted">Desligue as que não quer ver no relógio. Elas continuam aqui no app.</small>
-          {goals.map((g) => (
-            <label key={g.id} className="switch">
-              <span className="watch-goal">
-                <i style={{ background: g.color || 'var(--primary)' }} aria-hidden="true" />
-                {g.title}
-              </span>
-              <input type="checkbox" checked={!watch.hidden.includes(g.id)} onChange={() => toggleGoal(g.id)} />
-            </label>
-          ))}
-        </>
-      )}
+        {goals.length > 0 && <h4>Metas no relógio</h4>}
+        {goals.length > 0 && <small className="muted">Desligue as que não quer ver no relógio. Elas continuam aqui no app.</small>}
+        {goals.map((g) => (
+          <label key={g.id} className="switch">
+            <span className="watch-goal">
+              <i style={{ background: g.color || 'var(--primary)' }} aria-hidden="true" />
+              {g.title}
+            </span>
+            <input type="checkbox" checked={!watch.hidden.includes(g.id)} onChange={() => toggleGoal(g.id)} />
+          </label>
+        ))}
     </details>
   )
 }

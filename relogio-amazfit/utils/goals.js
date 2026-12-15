@@ -159,8 +159,9 @@ export function mainAction(goal, timer = null, pick = null) {
     return { type: 'set', value: 1, label: 'Desfazer' }
   }
   if (kind === 'time') {
-    if (mode === 'running') return { type: 'pause', label: 'Pausar', holdOnly: true, tip: 'Segure para pausar' }
-    if (mode === 'paused') return { type: 'resume', label: 'Continuar', hold: { type: 'timer', label: 'Parar' }, tip: 'Segure para parar e salvar' }
+    // Rodando: o relógio corre no meio. Segurar até encher pausa; continuar segurando até encher de novo para e salva.
+    if (mode === 'running') return { type: 'pause', label: 'Pausar', holdOnly: true, stop: { type: 'timer', label: 'Parar' }, clock: true, tip: 'Segure: pausar · mais: parar' }
+    if (mode === 'paused') return { type: 'resume', label: 'Continuar', hold: { type: 'timer', label: 'Parar' }, clock: true, tip: 'Toque: seguir · segure: parar' }
     return { type: 'timer', label: 'Iniciar' }
   }
   const p = amountPick(goal, pick)

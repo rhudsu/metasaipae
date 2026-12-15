@@ -12,6 +12,7 @@ import { bindKeys, buzz, createZone, lockScroll, saveTouchTop, unbindKeys } from
 
 const CARD_Y = px(116)
 const CARD_H = px(110)
+const ACCENT = px(3)
 
 Page(
   BasePage({
@@ -227,17 +228,18 @@ Page(
 
       const flash = Date.now() - this.state.flash < 900
       ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color: offDay ? COLORS.muted : color })
-      ui.rect({ x: M + px(4), y: CARD_Y, w: full - px(4), h: CARD_H, color: flash ? 0x14361d : COLORS.card })
+      // Faixa da cor da meta como a borda esquerda dos cartões do app: o cartão por cima tem o raio menor,
+      // então a faixa afina até sumir nos cantos em vez de virar uma barra grossa.
+      ui.rect({ x: M + ACCENT, y: CARD_Y, w: full - ACCENT, h: CARD_H, radius: px(16) - ACCENT, color: flash ? 0x14361d : COLORS.card })
       const barW = full - px(34)
       const barY = CARD_Y + CARD_H - px(14)
-      let clock = null
       let bar = null
       const extraMin = () => timerMs(timer) / 60000
 
       if (mode) {
-        ui.text({ x: M + px(24), y: CARD_Y + px(6), w: full - px(160), h: px(32), text_size: px(24), color: COLORS.text, text: g.title })
-        this.state.value = ui.text({ x: M + full - px(150), y: CARD_Y + px(6), w: px(140), h: px(32), align_h: RIGHT, text_size: px(20), color: COLORS.muted, text: valueText(g, timerMs(timer)) })
-        clock = ui.text({ x: M + px(10), y: CARD_Y + px(36), w: full - px(10), h: px(58), align_h: CENTER, text_size: px(54), color: mode === 'running' ? color : COLORS.muted, text: formatClock(timerMs(timer)) })
+        // O cronômetro corre na pílula do meio (onde se segura para pausar/parar); o cartão mostra a meta e quanto já soma.
+        ui.text({ x: M + px(24), y: CARD_Y + px(8), w: full - px(34), h: px(48), text_size: nameSize(g.title), color: COLORS.text, text: g.title })
+        this.state.value = ui.text({ x: M + px(24), y: CARD_Y + px(58), w: full - px(34), h: px(34), text_size: px(26), color: mode === 'running' ? color : COLORS.muted, text: valueText(g, timerMs(timer)) })
       } else {
         ui.text({ x: M + px(24), y: CARD_Y + px(8), w: full - px(70), h: px(48), text_size: nameSize(g.title), color: offDay ? COLORS.muted : COLORS.text, text: g.title })
         ui.text({
@@ -267,7 +269,7 @@ Page(
       }
 
       if (P.showNext && all.length > 1) ui.text({ x: M, y: px(230), w: full, h: px(26), text_size: px(22), color: COLORS.muted, text: `Próxima: ${all[step(i, all.length, 1)].title}` })
-      const st = mode === 'paused' && !this.state.note ? { text: 'Pausado · toque para continuar', color: COLORS.primary } : this.statusLine(data)
+      const st = mode === 'paused' && !this.state.note ? { text: 'Pausado', color: COLORS.primary } : this.statusLine(data)
       ui.text({ x: M, y: px(254), w: full, h: px(24), text_size: px(22), color: st.color, text: st.text })
 
       const op = this.action(g)
@@ -277,10 +279,11 @@ Page(
         const t = `+${formatNumber(v)} ${unitOf(g)}`.trim()
         return t.length <= 10 ? t : `+${formatNumber(v)}`
       }
-      createZone(ui, {
-        label: confirming ? 'Confirmar?' : amount ? withUnit(amount.value) : op.label,
+      const zone = createZone(ui, {
+        label: confirming ? 'Confirmar?' : amount ? withUnit(amount.value) : op.clock ? formatClock(timerMs(timer)) : op.label,
         color: confirming ? COLORS.danger : op.type === 'photo' ? COLORS.card : color,
         textColor: op.type === 'photo' ? COLORS.muted : 0x000000,
+        // Quantidade: só o valor escolhido aparece. Os outros surgem nos lados ao segurar o meio; arrastar escolhe, soltar confirma.
         hint: op.tip ? op.tip.toLowerCase() : amount && amount.adds.length > 1 ? 'segure e arraste: outro valor' : 'segure o botão: opções',
         scrub:
           amount && amount.adds.length > 1
@@ -295,6 +298,8 @@ Page(
               }
             : null,
         onHold: op.holdOnly || op.hold ? () => this.long() : null,
+        onHold2: op.stop ? () => this.run(g, op.stop) : null,
+        hold2Label: op.stop ? 'Parar e salvar' : null,
         holdMs: P.holdMs,
         onPrev: () => this.move(-1),
         onNext: () => this.move(1),
@@ -303,7 +308,7 @@ Page(
 
       if (mode === 'running') {
         this.state.ticker = setInterval(() => {
-          clock && clock.setProperty(prop.TEXT, formatClock(timerMs(timer)))
+          zone.setLabel(formatClock(timerMs(timer)))
           this.state.value && this.state.value.setProperty(prop.TEXT, valueText(g, timerMs(timer)))
           const r = ratio(g, extraMin())
           if (bar && r) {

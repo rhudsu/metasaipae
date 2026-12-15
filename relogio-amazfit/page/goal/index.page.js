@@ -9,6 +9,7 @@ import { bindKeys, buzz, createZone, lockScroll, unbindKeys } from '../../utils/
 
 const CARD_Y = px(116)
 const CARD_H = px(110)
+const ACCENT = px(3)
 
 Page(
   BasePage({
@@ -122,7 +123,9 @@ Page(
       ui.rect({ x: M + Math.round(((full - seg) * i) / Math.max(1, opts.length - 1)), y: px(104), w: seg, h: px(6), radius: px(3), color: COLORS.text })
 
       ui.rect({ x: M, y: CARD_Y, w: full, h: CARD_H, color })
-      ui.rect({ x: M + px(4), y: CARD_Y, w: full - px(4), h: CARD_H, color: COLORS.card })
+      // Faixa da cor da meta como a borda esquerda dos cartões do app: o cartão por cima tem o raio menor,
+      // então a faixa afina até sumir nos cantos em vez de virar uma barra grossa.
+      ui.rect({ x: M + ACCENT, y: CARD_Y, w: full - ACCENT, h: CARD_H, radius: px(16) - ACCENT, color: COLORS.card })
       ui.text({
         x: M + px(16),
         y: CARD_Y,

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévia interativa do relógio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#16161a;--panel:#222228;--ink:#ececf0;--mut:#9a9aa0;--acc:#F97316}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:32px;line-height:1.05;margin:0 0 6px;font-weight:500}
+.sub{color:var(--mut);margin:0 0 18px;font-size:15px}
+.stage{display:flex;justify-content:center;padding:10px 0}
+.case{position:relative;width:min(100%,470px);aspect-ratio:470/530;background:#3a3a40;border-radius:96px;padding:40px;box-shadow:0 20px 60px #0008,inset 0 2px 0 #ffffff22}
+.case.buzz{animation:buzz .18s linear 2}
+@keyframes buzz{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media(prefers-reduced-motion:reduce){.case.buzz{animation:none;outline:3px solid var(--acc)}}
+.screen{position:relative;width:100%;height:100%;background:#000;border-radius:58px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.scaler{position:absolute;left:0;top:0;width:390px;height:450px;transform-origin:0 0}
+.layer{position:absolute;inset:0}
+.w{position:absolute;line-height:1.15;font-family:Roboto,system-ui,sans-serif}
+.w span.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.w span.wrap{white-space:normal}
+.w-BUTTON{align-items:center;justify-content:center;cursor:pointer}
+.key{position:absolute;right:-18px;width:18px;border-radius:0 8px 8px 0;background:#56565e;border:0;padding:0;cursor:pointer}
+.key:active{background:var(--acc)}
+.k-up{top:120px;height:60px}.k-main{top:260px;height:90px}
+.toast{position:absolute;left:50%;top:40px;transform:translateX(-50%);background:#2c2c2ecc;color:#fff;padding:8px 16px;border-radius:20px;font-size:20px;white-space:nowrap;pointer-events:none}
+.vib{position:absolute;right:16px;top:-6px;background:var(--acc);color:#000;font-size:13px;padding:2px 10px;border-radius:12px;opacity:0;transition:opacity .2s}
+.vib.on{opacity:1}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:22px}
+.help div{background:var(--panel);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--mut)}
+.help b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+button.b{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #3a3a42;background:var(--panel);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+button.b:focus-visible,.row input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+aside{color-scheme:light;background:#f4f4f6;color:#222;border-radius:22px;padding:18px 18px 22px;position:sticky;top:16px}
+@media(max-width:820px){aside{position:static}}
+aside h2{font-size:20px;margin:0 0 2px;font-weight:500}
+aside .note{font-size:13px;color:#666;margin:0 0 10px}
+aside h3{font-size:15px;margin:18px 0 6px;font-weight:500}
+.row{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.row input{width:20px;height:20px;accent-color:var(--acc)}
+.dot{width:10px;height:10px;border-radius:5px;flex:none}
+select{font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid #ccc;background:#fff;width:100%}
+aside button{min-height:44px;width:100%;margin-top:8px;border-radius:22px;border:0;font:inherit;font-size:15px;cursor:pointer;background:#e4e4e8;color:#222}
+aside button.on{background:var(--acc);color:#fff}
+.small{font-size:12px;color:var(--mut);margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1>Prévia interativa do relógio</h1>
+<p class="sub">O código atual do app Metas rodando aqui, na tela de 390 × 450 do Bip 6. Os dados são de exemplo e nada vai para a sua conta.</p>
+<div class="stage">
+<div class="case" id="case">
+<div class="vib" id="vib">vibrou</div>
+<button class="key k-up" id="kUp" aria-label="Botão de cima (meta anterior)"></button>
+<button class="key k-main" id="kMain" aria-label="Botão principal: clique, clique duplo ou segure"></button>
+<div class="screen" id="screen"><div class="scaler" id="scaler"></div></div>
+</div>
+</div>
+<div class="btns">
+<button class="b" id="bClick">Botão: clique</button>
+<button class="b" id="bDouble">Botão: clique duplo</button>
+<button class="b" id="bLong">Botão: segurar</button>
+<button class="b" id="bUp">Botão de cima</button>
+</div>
+<div class="help">
+<div><b>Parte de baixo da tela</b>Toque no meio para a ação e nos lados para trocar de meta. Arraste para os lados também troca.</div>
+<div><b>Quantidade (água, km)</b>Só o valor escolhido aparece no meio. Segure o meio: os outros surgem nos lados. Sem soltar, arraste para o lado e solte no que quiser. Toque no meio para somar.</div>
+<div><b>Cronômetro</b>Toque em Iniciar. O tempo corre no botão do meio. Segure até encher: solte para pausar, ou continue segurando até encher de vermelho para parar e salvar.</div>
+<div><b>Borda da tela</b>Pisca branco enquanto sincroniza, verde quando dá certo e vermelho no erro. Teste com "Celular sem internet".</div>
+<div><b>Botão físico</b>O botão grande ao lado: clique = meio, clique duplo = próxima meta, segurar = opções (ou pausar o cronômetro).</div>
+</div>
+</section>
+<aside>
+<h2>Configurações → Relógio</h2>
+<p class="note">Imita as preferências do relógio no app Metas. No relógio de verdade, a mudança chega na próxima sincronização; aqui chega na hora.</p>
+<h3>Borda ao sincronizar</h3>
+<select id="aura" aria-label="Borda ao sincronizar"><option value="always">Sempre</option><option value="error">Só no erro</option><option value="never">Nunca</option></select>
+<h3>Metas no relógio</h3>
+<div id="goalsBox"></div>
+<h3>No relógio</h3>
+<div id="prefsBox"></div>
+<h3>Segurar para pausar ou parar</h3>
+<select id="hold" aria-label="Tempo de segurar"><option value="600">Curto (0,6 s)</option><option value="900">Normal (0,9 s)</option><option value="1500">Longo (1,5 s)</option></select>
+<h3>Simular</h3>
+<button id="offline">Celular sem internet: não</button>
+<button id="pairBtn">Desconectar este relógio</button>
+<button id="reset">Começar de novo</button>
+<p class="small" id="pairNote"></p>
+</aside>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id)
+const pad = (n) => String(n).padStart(2, '0')
+const d = new Date()
+const DAY = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const SEED = () => [
+  { id: 'agua', title: 'Beber água', type: 'liquid', unit: 'ml', target: 2000, value: 600, color: '#3B82F6' },
+  { id: 'meditar', title: 'Meditar', type: 'time', target: 20, value: 5, color: '#8B5CF6' },
+  { id: 'ler', title: 'Ler 10 páginas', type: 'daily', target: 1, value: null, color: '#22C55E' },
+  { id: 'doce', title: 'Sem doce', type: 'avoid', track_slips: true, value: null, color: '#EC4899' },
+  { id: 'correr', title: 'Correr', type: 'count', unit: 'km', target: 5, value: 2, color: '#F97316' },
+  { id: 'academia', title: 'Academia com foto', type: 'daily', target: 1, value: null, color: '#06B6D4', require_photo: true }
+]
+const PREFS = [['showNext', 'Mostrar a próxima meta', true], ['vibrate', 'Vibrar ao tocar', true], ['startPending', 'Abrir na primeira meta que falta', false], ['hideOffDay', 'Esconder metas fora do dia', false]]
+const DEFAULT_PREFS = () => ({ showNext: true, vibrate: true, startPending: false, hideOffDay: false, holdMs: 900, aura: 'always' })
+const phone = { goals: SEED(), hidden: [], prefs: DEFAULT_PREFS(), offline: false, paired: true, pending: false }
+const sim = window.__sim = {
+  store: new Map(), pages: {}, stack: [], keyFn: null, gestureFn: null, loading: '',
+  active: null,
+  top() { return sim.stack[sim.stack.length - 1] },
+  layerOf(owner) { return (owner || sim.top()).layer },
+  run(owner, f) { const prev = sim.active; sim.active = owner; try { return f() } finally { sim.active = prev } },
+  bind(f) { const owner = sim.active; return (...a) => sim.run(owner, () => f(...a)) },
+  point(e) { const r = $('scaler').getBoundingClientRect(); const k = 390 / r.width; return { x: Math.round((e.clientX - r.left) * k), y: Math.round((e.clientY - r.top) * k) } },
+  buzz() { $('case').classList.remove('buzz'); void $('case').offsetWidth; $('case').classList.add('buzz'); $('vib').classList.add('on'); clearTimeout(sim.vt); sim.vt = setTimeout(() => $('vib').classList.remove('on'), 500) },
+  toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; $('scaler').appendChild(el); setTimeout(() => el.remove(), 2000) },
+  open(url, params) {
+    const cfg = sim.pages[url]
+    const layer = document.createElement('div'); layer.className = 'layer'; $('scaler').appendChild(layer)
+    const page = { ...cfg, state: JSON.parse(JSON.stringify(cfg.state || {})) }
+    const entry = { url, page, layer }
+    sim.stack.push(entry)
+    sim.run(entry, () => { page.onInit && page.onInit(params); page.build && page.build() })
+  },
+  push(url, params) {
+    const top = sim.stack[sim.stack.length - 1]
+    if (top) { sim.run(top, () => top.page.onPause && top.page.onPause()); top.layer.style.display = 'none' }
+    sim.open(url, params)
+  },
+  back() {
+    if (sim.stack.length < 2) return
+    const top = sim.stack.pop()
+    top.dead = true
+    sim.run(top, () => top.page.onDestroy && top.page.onDestroy()); top.layer.remove()
+    const cur = sim.top()
+    cur.layer.style.display = ''
+    sim.run(cur, () => cur.page.onResume && cur.page.onResume())
+  },
+  call(msg) { for (const s of sim.stack) sim.run(s, () => s.page.onCall && s.page.onCall(msg)) },
+  request(req) {
+    return new Promise((ok, fail) => setTimeout(() => {
+      const p = req.params || {}
+      if (req.method === 'SYNC') {
+        if (!phone.paired) return ok({ paired: false, done: (p.ops || []).length, touchTop: 279, prefs: phone.prefs })
+        if (phone.offline) return ok({ done: 0, offline: true, message: 'Sem internet no celular', touchTop: 279, prefs: phone.prefs })
+        const errors = []
+        for (const op of p.ops || []) {
+          const g = phone.goals.find((x) => x.id === op.goal)
+          if (!g) continue
+          if (g.require_photo && op.value > 0) { errors.push('Essa meta pede foto'); continue }
+          g.value = op.add ? Math.max(0, (Number(g.value) || 0) + Number(op.value)) : Number(op.value)
+        }
+        const goals = phone.goals.filter((g) => !phone.hidden.includes(g.id)).map((g) => ({ ...g }))
+        return ok({ done: (p.ops || []).length, errors, today: { name: 'Você', day: DAY, goals }, touchTop: 279, prefs: phone.prefs })
+      }
+      if (req.method === 'PAIR_START') { if (phone.offline) return fail({ message: 'Sem internet no celular' }); phone.pending = true; renderPanel(); return ok({ code: '482913', expiresIn: 600 }) }
+      if (req.method === 'PAIR_CHECK') return ok(phone.paired ? { status: 'ok', name: 'Você' } : { status: 'waiting' })
+      ok({})
+    }, req.method === 'SYNC' ? 1100 : 500))
+  },
+  key(k, ev) { sim.keyFn && sim.keyFn(k, ev) }
+}
+{
+  // Temporizadores e promessas continuam "dentro" da página que os criou (os widgets vão para a camada certa).
+  const wrap = (f) => { if (typeof f !== 'function') return f; const a = sim.active; return function (...x) { return sim.run(a, () => f.apply(this, x)) } }
+  const T = window.setTimeout.bind(window), I = window.setInterval.bind(window)
+  window.setTimeout = (f, ms, ...r) => T(wrap(f), ms, ...r)
+  window.setInterval = (f, ms, ...r) => I(wrap(f), ms, ...r)
+  const th = Promise.prototype.then
+  Promise.prototype.then = function (a, b) { return th.call(this, wrap(a), wrap(b)) }
+}
+const KEY = { UP: 1, SELECT: 3, CLICK: 10, DOUBLE: 11, LONG: 12 }
+let clickT = null, longT = null, longDone = false
+const pressDown = () => { longDone = false; longT = setTimeout(() => { longDone = true; sim.key(KEY.SELECT, KEY.LONG) }, 700) }
+const pressUp = () => {
+  clearTimeout(longT); if (longDone) return
+  if (clickT) { clearTimeout(clickT); clickT = null; return sim.key(KEY.SELECT, KEY.DOUBLE) }
+  clickT = setTimeout(() => { clickT = null; sim.key(KEY.SELECT, KEY.CLICK) }, 280)
+}
+$('kMain').addEventListener('pointerdown', pressDown)
+$('kMain').addEventListener('pointerup', pressUp)
+$('kUp').addEventListener('click', () => sim.key(KEY.UP, KEY.CLICK))
+$('bClick').onclick = () => sim.key(KEY.SELECT, KEY.CLICK)
+$('bDouble').onclick = () => sim.key(KEY.SELECT, KEY.DOUBLE)
+$('bLong').onclick = () => sim.key(KEY.SELECT, KEY.LONG)
+$('bUp').onclick = () => sim.key(KEY.UP, KEY.CLICK)
+// Gesto do sistema: só chega quando o dedo sai, como no relógio.
+let g0 = null
+$('screen').addEventListener('pointerdown', (e) => { g0 = sim.point(e) })
+$('screen').addEventListener('pointerup', (e) => { if (!g0) return; const p = sim.point(e); const dx = p.x - g0.x; g0 = null; if (Math.abs(dx) > 60 && sim.gestureFn) sim.gestureFn(dx < 0 ? 20 : 21) })
+const fit = () => { const w = $('screen').clientWidth; $('scaler').style.transform = `scale(${w / 390})` }
+new ResizeObserver(fit).observe($('screen'))
+
+function renderPanel() {
+  $('goalsBox').innerHTML = phone.goals.map((g) => `<label class="row"><input type="checkbox" data-g="${g.id}" ${phone.hidden.includes(g.id) ? '' : 'checked'}><span class="dot" style="background:${g.color}"></span>${g.title}</label>`).join('')
+  $('prefsBox').innerHTML = PREFS.map(([k, label]) => `<label class="row"><input type="checkbox" data-p="${k}" ${phone.prefs[k] ? 'checked' : ''}>${label}</label>`).join('')
+  $('hold').value = String(phone.prefs.holdMs)
+  $('aura').value = phone.prefs.aura
+  $('offline').textContent = 'Celular sem internet: ' + (phone.offline ? 'sim' : 'não')
+  $('offline').classList.toggle('on', phone.offline)
+  $('pairBtn').textContent = phone.paired ? 'Desconectar este relógio' : phone.pending ? 'Digitar o código no celular' : 'Relógio desconectado'
+  $('pairNote').textContent = phone.paired ? 'Conectado como Você.' : 'No relógio, toque em Conectar. Depois use o botão acima para fingir que digitou o código no celular.'
+}
+const changed = () => sim.call({ method: 'PREFS', prefs: phone.prefs })
+$('goalsBox').addEventListener('change', (e) => { const id = e.target.dataset.g; phone.hidden = e.target.checked ? phone.hidden.filter((x) => x !== id) : [...phone.hidden, id]; changed() })
+$('prefsBox').addEventListener('change', (e) => { phone.prefs = { ...phone.prefs, [e.target.dataset.p]: e.target.checked }; changed() })
+$('aura').onchange = (e) => { phone.prefs = { ...phone.prefs, aura: e.target.value }; changed() }
+$('hold').onchange = (e) => { phone.prefs = { ...phone.prefs, holdMs: Number(e.target.value) }; changed() }
+$('offline').onclick = () => { phone.offline = !phone.offline; renderPanel(); if (!phone.offline) changed() }
+$('pairBtn').onclick = () => {
+  if (phone.paired) { phone.paired = false; phone.pending = false; renderPanel(); sim.call({ method: 'DISCONNECTED' }) }
+  else if (phone.pending) { phone.paired = true; phone.pending = false; renderPanel() }
+}
+$('reset').onclick = () => {
+  for (const s of sim.stack.reverse()) { s.dead = true; sim.run(s, () => s.page.onDestroy && s.page.onDestroy()); s.layer.remove() }
+  sim.stack = []; sim.store.clear()
+  Object.assign(phone, { goals: SEED(), hidden: [], offline: false, paired: true, pending: false, prefs: DEFAULT_PREFS() })
+  renderPanel(); start()
+}
+function start() {
+  sim.store.set('today', JSON.stringify({ paired: true, name: 'Você', day: DAY, goals: phone.goals.map((g) => ({ ...g })) }))
+  sim.store.set('prefs', JSON.stringify(phone.prefs))
+  sim.open('page/home/index.page')
+}
+sim.renderPanel = renderPanel
+sim.start = start
+window.Page = (c) => { sim.pages[sim.loading] = c }
+}
+</script>
+<script>
+/*PAGES*/
+window.__sim.renderPanel(); window.__sim.start()
+</script>
+</body>
+</html>
