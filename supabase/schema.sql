@@ -65,6 +65,7 @@ create table public.posts (
   created_at timestamptz not null default now(),
   edited_at timestamptz
 );
+alter table public.posts add column if not exists media jsonb check (media is null or (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 3));
 
 create index on public.checkins (user_id, day);
 create index on public.posts (created_at desc);
@@ -323,6 +324,7 @@ $$;
 alter table public.group_goals add column if not exists starts_on date;
 alter table public.group_goals add column if not exists ends_on date;
 alter table public.group_goals add column if not exists require_photo boolean not null default false;
+alter table public.group_goals add column if not exists description text check (char_length(description) <= 500);
 alter table public.goals add column if not exists require_photo boolean not null default false;
 alter table public.checkins add column if not exists photo_url text;
 

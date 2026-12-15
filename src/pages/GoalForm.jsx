@@ -17,6 +17,7 @@ import { readCache, writeCache } from '../lib/cache'
 import { WEEKEND, WORKDAYS, canSchedule, weekdaysLabel } from '../lib/schedule'
 
 const EMPTY = { title: '', type: 'daily', target: 1, unit: '', color: COLORS[0], is_hidden: false, require_photo: false, track_slips: false }
+const DESCRIPTION_MAX = 500
 const DURATIONS = [3, 7, 14, 21, 30]
 const DAY_CHIPS = [[1, 'S', 'Segunda'], [2, 'T', 'Terça'], [3, 'Q', 'Quarta'], [4, 'Q', 'Quinta'], [5, 'S', 'Sexta'], [6, 'S', 'Sábado'], [0, 'D', 'Domingo']]
 const NO_REMINDER = { on: false, at: '08:00', repeat: false, until: '22:00', saved: false }
@@ -69,6 +70,7 @@ export default function GoalForm() {
   const [challenge, setChallenge] = useState(params.get('desafio') === '1')
   const [startsOn, setStartsOn] = useState(toKey(today()))
   const [days, setDays] = useState(7)
+  const [description, setDescription] = useState('')
   const [customUnit, setCustomUnit] = useState(false)
   const [rem, setRem] = useState(NO_REMINDER)
   const [projects, setProjects] = useState(() => (readCache(`today-projects:${user.id}`) || []).filter((p) => !p.done_at))
@@ -154,7 +156,7 @@ export default function GoalForm() {
         weekdays: canSchedule(goal) && goal.weekdays?.length ? [...goal.weekdays].sort() : null,
       }
       if (groupId) {
-        const extra = challenge ? { starts_on: startsOn, ends_on: toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)) } : {}
+        const extra = challenge ? { starts_on: startsOn, ends_on: toKey(addDays(new Date(startsOn + 'T00:00'), days - 1)), description } : {}
         const { mine } = await createGroupGoal({ groupId, userId: user.id, goal: { ...goal, ...extra, ...shared } })
         if (mine?.id && goal.project_id) await saveGoal({ id: mine.id, project_id: goal.project_id }).catch(fail)
         if (mine?.id) await storeReminder(mine.id)
@@ -232,6 +234,11 @@ export default function GoalForm() {
               <div className="muted small">
                 De {shortDate(startsOn)} a {shortDate(toKey(addDays(fromKey(startsOn), days - 1)))}. Dá para entrar até o último dia.
               </div>
+              <label>
+                Descrição <small className="muted">opcional</small>
+                <textarea rows={3} maxLength={DESCRIPTION_MAX} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Regras, o que vale, prêmio para quem vencer…" />
+                <span className="char-count">{description.length}/{DESCRIPTION_MAX}</span>
+              </label>
             </div>
           )}
         </>

@@ -139,7 +139,7 @@ function seed() {
     groupGoals: [
       { id: 'gg1', group_id: 'grp1', created_by: 'ana', title: 'Sem açúcar', type: 'daily', target: 1, unit: null, color: '#e3b341', created_at: start },
       { id: 'gg2', group_id: 'grp1', created_by: 'beto', title: 'Dormir 8h', type: 'weekly', target: 5, unit: null, color: '#58a6ff', created_at: addDays(today(), -10).toISOString() },
-      { id: 'gg3', group_id: 'grp1', created_by: 'ana', title: '10 dias de treino', type: 'daily', target: 1, unit: null, color: '#F97316', require_photo: true, starts_on: s3, ends_on: e3, created_at: c3 },
+      { id: 'gg3', group_id: 'grp1', created_by: 'ana', title: '10 dias de treino', description: 'Qualquer treino de pelo menos 30 minutos vale: academia, corrida, bike ou funcional. Foto do treino obrigatória.', type: 'daily', target: 1, unit: null, color: '#F97316', require_photo: true, starts_on: s3, ends_on: e3, created_at: c3 },
       { id: 'gg4', group_id: 'grp1', created_by: 'carla', title: 'Semana sem delivery', type: 'daily', target: 1, unit: null, color: '#22C55E', starts_on: s4, ends_on: e4, created_at: c4 },
     ],
     declines: [],
@@ -216,7 +216,7 @@ function withGroup(g) {
   const gg = g.group_goal_id && db.groupGoals.find((x) => x.id === g.group_goal_id)
   if (!gg) return { ...g, group_goals: null }
   const grp = db.groups.find((x) => x.id === gg.group_id)
-  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill, allow_yesterday: grp?.allow_yesterday } } }
+  return { ...g, group_goals: { id: gg.id, group_id: gg.group_id, starts_on: gg.starts_on || null, ends_on: gg.ends_on || null, description: gg.description || null, groups: { name: grp?.name, allow_backfill: grp?.allow_backfill, allow_yesterday: grp?.allow_yesterday } } }
 }
 
 export const getGoals = (userId) =>
@@ -460,18 +460,23 @@ export function getFeed({ userId, limit = 30 } = {}) {
 
 export const keepPhoto = (file) => toDataUrl(file)
 
-const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
+const demoFiles = (media, imageUrl) => (media ? { image_url: media.find((m) => m.kind === 'image')?.url || null, media: media.length ? media : null } : { image_url: imageUrl || null })
+
+export const keepMedia = (items) =>
+  Promise.all(items.map(async ({ kind, file, url }) => ({ kind, url: file ? (kind === 'video' ? URL.createObjectURL(file) : await toDataUrl(file)) : url })))
+
+const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl, media }) => {
   if (offline()) throw netFail()
   await pause()
   if (db.posts.some((p) => p.id === id)) return true
-  db.posts.push({ id, user_id: userId, goal_id: goalId || null, text, image_url: imageUrl, created_at: new Date().toISOString() })
+  db.posts.push({ id, user_id: userId, goal_id: goalId || null, text, ...demoFiles(media, imageUrl), created_at: new Date().toISOString() })
   save()
   return true
 })
 
-export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
-  const img = file ? await toDataUrl(file) : imageUrl
-  return (await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl: img })) !== null
+export async function createPost({ userId, goalId, text, imageUrl = null, media }) {
+  const kept = media ? await keepMedia(media) : undefined
+  return (await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl, media: kept })) !== null
 }
 
 const queuedAddComment = queueable('addComment', async (id, postId, userId, text) => {
@@ -504,10 +509,10 @@ export const setReaction = queueable('setReaction', async (postId, userId, emoji
   save()
 })
 
-export const updatePost = queueable('updatePost', async ({ id, text, imageUrl }) => {
+export const updatePost = queueable('updatePost', async ({ id, text, media }) => {
   if (offline()) throw netFail()
   await pause()
-  db.posts = db.posts.map((p) => (p.id === id ? { ...p, text, image_url: imageUrl, edited_at: new Date().toISOString() } : p))
+  db.posts = db.posts.map((p) => (p.id === id ? { ...p, text, ...demoFiles(media), edited_at: new Date().toISOString() } : p))
   save()
 })
 
@@ -562,7 +567,7 @@ export function getPendingGroupGoals(userId) {
 export async function createGroupGoal({ groupId, userId, goal }) {
   if (offline()) throw netFail()
   await pause()
-  const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, created_at: new Date().toISOString() }
+  const gg = { ...pick(goal), id: uid(), group_id: groupId, created_by: userId, starts_on: goal.starts_on || null, ends_on: goal.ends_on || null, description: goal.description?.trim() || null, created_at: new Date().toISOString() }
   db.groupGoals.push(gg)
   const mine = await acceptGroupGoal(gg, userId)
   return wait({ ...gg, mine })

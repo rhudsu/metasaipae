@@ -1,3 +1,4 @@
+import { firstImage } from './media'
 import { pendingOps } from './outbox'
 
 export function overlayCheckins(rows, inScope) {
@@ -38,11 +39,11 @@ export function overlayFeed(posts, me) {
     if (name === 'createPost') {
       const a = args[0]
       if (!out.some((p) => p.id === a.id))
-        out = [{ id: a.id, user_id: a.userId, goal_id: a.goalId, text: a.text, image_url: a.imageUrl, created_at: when, profiles: me, goals: null, post_comments: [], post_reactions: [], pending: true }, ...out]
+        out = [{ id: a.id, user_id: a.userId, goal_id: a.goalId, text: a.text, image_url: a.media ? firstImage(a.media) : a.imageUrl, media: a.media || null, created_at: when, profiles: me, goals: null, post_comments: [], post_reactions: [], pending: true }, ...out]
     }
     if (name === 'updatePost') {
       const a = args[0]
-      mapPost(a.id, (p) => ({ ...p, text: a.text, image_url: a.imageUrl, edited_at: when }))
+      mapPost(a.id, (p) => ({ ...p, text: a.text, image_url: a.media ? firstImage(a.media) : a.imageUrl, media: a.media || null, edited_at: when }))
     }
     if (name === 'deletePost') out = out.filter((p) => p.id !== args[0])
     if (name === 'addComment') {

@@ -132,6 +132,7 @@ export default function GroupDetail() {
               {ch && ` · ${shortDate(gg.starts_on)} a ${shortDate(gg.ends_on)}`} · por {creator?.name || 'alguém'} · {parts.length}{' '}
               {parts.length === 1 ? 'participante' : 'participantes'}
             </div>
+            {gg.description && <p className="challenge-desc">{gg.description}</p>}
           </div>
           {mine?.pending ? (
             <span className="btn" aria-disabled="true">

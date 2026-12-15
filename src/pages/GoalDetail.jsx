@@ -179,6 +179,7 @@ export default function GoalDetail() {
           <Trophy size={22} aria-hidden="true" />
           <div>
             <b>Desafio de {ch.total} dias · {challengeLabel(ch)}</b>
+            {goal.group_goals.description && <p className="challenge-desc">{goal.group_goals.description}</p>}
             <div className="bar">
               <div style={{ width: `${(ch.elapsed / ch.total) * 100}%`, background: goal.color }} />
             </div>
