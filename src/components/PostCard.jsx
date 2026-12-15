@@ -9,7 +9,8 @@ import { timeAgo } from '../lib/dates'
 import Avatar from './Avatar'
 import GoalChip from './GoalChip'
 import PhotoViewer from './PhotoViewer'
-import Img from './Img'
+import PostMedia from './PostMedia'
+import { mediaOf, sameMedia } from '../lib/media'
 import { optimistic, undone } from '../lib/notice'
 import MentionField, { useMentions } from './MentionField'
 import RichText from './RichText'
@@ -27,7 +28,8 @@ export default function PostCard({ post, checkins, canDelete, onDelete, onEdit }
   useEffect(() => setReactions(post.post_reactions || []), [post.post_reactions])
   useEffect(() => setComments(sortComments(post.post_comments)), [post.post_comments])
   const [open, setOpen] = useState(false)
-  const [viewing, setViewing] = useState(false)
+  const [viewing, setViewing] = useState(null)
+  const media = mediaOf(post)
   const [menu, setMenu] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -99,12 +101,8 @@ export default function PostCard({ post, checkins, canDelete, onDelete, onEdit }
           <RichText text={post.text} />
         </p>
       )}
-      {post.image_url && (
-        <button type="button" className="post-img-btn" onClick={() => setViewing(true)} aria-label="Abrir foto em tela cheia">
-          <Img className="post-img" src={post.image_url} alt={post.text ? `Foto: ${plainText(post.text)}` : `Foto de ${post.profiles.name}`} loading="lazy" />
-        </button>
-      )}
-      <PhotoViewer src={viewing ? post.image_url : null} alt={plainText(post.text) || `Foto de ${post.profiles.name}`} onClose={() => setViewing(false)} />
+      <PostMedia media={media} alt={post.text ? `Foto: ${plainText(post.text)}` : `Foto de ${post.profiles.name}`} onOpen={setViewing} />
+      <PhotoViewer src={viewing !== null ? media[viewing]?.url : null} alt={plainText(post.text) || `Foto de ${post.profiles.name}`} onClose={() => setViewing(null)} />
       {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
       {!post.pending && !post.sending && <div className="reactions" role="group" aria-label="Reações">
@@ -195,7 +193,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete, onEdit }
             submitLabel="Salvar"
             onSubmit={(changes) => {
               setEditing(false)
-              if (changes.body !== (post.text || '') || changes.file || changes.image !== (post.image_url || null)) onEdit(post, changes)
+              if (changes.body !== (post.text || '') || !sameMedia(changes.media, media)) onEdit(post, changes)
             }}
           />
         </BottomSheet>

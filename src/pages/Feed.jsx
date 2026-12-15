@@ -13,6 +13,7 @@ import { optimistic, undone } from '../lib/notice'
 import { overlayFeed } from '../lib/pending'
 import { useOutbox } from '../lib/useOutbox'
 import Fab from '../components/Fab'
+import { firstImage } from '../lib/media'
 import PostComposer from '../components/PostComposer'
 
 export default function Feed() {
@@ -39,13 +40,14 @@ export default function Feed() {
     getGoals(user.id).then(setGoals).catch(() => {})
   }, [user.id])
 
-  async function submit({ body, goalId, file, image, draft: kept }) {
+  async function submit({ body, goalId, media, draft: kept }) {
     const goal = goals.find((g) => g.id === goalId)
     const temp = {
       id: `tmp-${Date.now()}`,
       user_id: user.id,
       text: body,
-      image_url: image,
+      image_url: firstImage(media),
+      media: media.length ? media.map(({ kind, url }) => ({ kind, url })) : null,
       goal_id: goalId || null,
       goals: goal ? { id: goal.id, title: goal.title, color: goal.color, type: goal.type, target: goal.target, unit: goal.unit } : null,
       profiles: { id: profile.id, name: profile.name, avatar_url: profile.avatar_url },
@@ -58,7 +60,7 @@ export default function Feed() {
     setDraft({})
     setComposing(false)
     try {
-      const sent = await createPost({ userId: user.id, goalId, text: body, file })
+      const sent = await createPost({ userId: user.id, goalId, text: body, media })
       if (!sent) return setPosts((list) => (list || []).filter((p) => p.id !== temp.id))
       await load().catch(() => {})
       setPosts((list) => (list || []).filter((p) => p.id !== temp.id))

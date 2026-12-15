@@ -245,6 +245,12 @@ export async function keepPhoto(file) {
   return keepLocal(await shrinkImage(file, 1280))
 }
 
+export async function keepMedia(items) {
+  return Promise.all(items.map(async ({ kind, file, url }) => ({ kind, url: file ? (kind === 'video' ? await keepLocal(file) : await keepPhoto(file)) : url })))
+}
+
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }
+
 async function sendPhoto(userId, url) {
   if (!isLocal(url)) return url
   const key = localKey(url)
@@ -252,8 +258,9 @@ async function sendPhoto(userId, url) {
   if (sent) return sent
   const blob = await getBlob(key)
   if (!blob) throw new Error('A foto guardada no aparelho não foi encontrada.')
-  const path = `${userId}/${key}.jpg`
-  const { error } = await supabase.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' })
+  const type = blob.type || 'image/jpeg'
+  const path = `${userId}/${key}.${EXT[type] || type.split('/')[1] || 'jpg'}`
+  const { error } = await supabase.storage.from('posts').upload(path, blob, { contentType: type })
   if (error && !/exist|duplicate/i.test(error.message)) check({ error })
   const pub = supabase.storage.from('posts').getPublicUrl(path).data.publicUrl
   writeCache(`up:${key}`, pub)
@@ -261,19 +268,26 @@ async function sendPhoto(userId, url) {
   return pub
 }
 
+async function sendMedia(userId, media, imageUrl) {
+  if (!media) return { image_url: await sendPhoto(userId, imageUrl) }
+  const sent = []
+  for (const m of media) sent.push({ kind: m.kind, url: await sendPhoto(userId, m.url) })
+  return { image_url: sent.find((m) => m.kind === 'image')?.url || null, media: sent.length ? sent : null }
+}
+
 const ignoreDuplicate = ({ error }) => {
   if (error && error.code !== '23505') check({ error })
 }
 
-const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
-  const image_url = await sendPhoto(userId, imageUrl)
-  ignoreDuplicate(await supabase.from('posts').insert({ id, user_id: userId, goal_id: goalId, text, image_url }))
+const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl, media }) => {
+  const files = await sendMedia(userId, media, imageUrl)
+  ignoreDuplicate(await supabase.from('posts').insert({ id, user_id: userId, goal_id: goalId, text, ...files }))
   return true
 })
 
-export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
-  const img = file ? await keepPhoto(file) : imageUrl
-  return (await queuedCreatePost({ id: crypto.randomUUID(), userId, goalId: goalId || null, text, imageUrl: img })) !== null
+export async function createPost({ userId, goalId, text, imageUrl = null, media }) {
+  const kept = media ? await keepMedia(media) : undefined
+  return (await queuedCreatePost({ id: crypto.randomUUID(), userId, goalId: goalId || null, text, imageUrl, media: kept })) !== null
 }
 
 const queuedAddComment = queueable('addComment', async (id, postId, userId, text) =>
@@ -293,9 +307,9 @@ export const setReaction = queueable('setReaction', async (postId, userId, emoji
   return check(await supabase.from('post_reactions').delete().eq('post_id', postId).eq('user_id', userId).eq('emoji', emoji))
 })
 
-export const updatePost = queueable('updatePost', async ({ id, userId, text, imageUrl }) => {
-  const image_url = await sendPhoto(userId, imageUrl)
-  check(await supabase.from('posts').update({ text, image_url, edited_at: new Date().toISOString() }).eq('id', id))
+export const updatePost = queueable('updatePost', async ({ id, userId, text, media }) => {
+  const files = await sendMedia(userId, media)
+  check(await supabase.from('posts').update({ text, image_url: files.image_url, media: files.media, edited_at: new Date().toISOString() }).eq('id', id))
 })
 
 export const deletePost = queueable('deletePost', async (id) => check(await supabase.from('posts').delete().eq('id', id)))

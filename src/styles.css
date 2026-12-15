@@ -1400,3 +1400,19 @@ input[type='password']::-ms-reveal { display: none; }
 .watch-goal { flex-direction: row !important; align-items: center; gap: var(--space-2) !important; }
 .watch-goal i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .challenge-desc { margin: 4px 0 0; font-size: 0.9rem; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.post-media { display: grid; gap: 4px; margin-top: var(--space-2); border-radius: var(--radius-sm); overflow: hidden; }
+.post-media .post-img-btn { margin: 0; border-radius: 0; }
+.post-media .post-img { margin: 0; border-radius: 0; }
+.post-media.n2, .post-media.n3 { grid-template-columns: 1fr 1fr; aspect-ratio: 4 / 3; }
+.post-media.n2 { grid-template-rows: 1fr; }
+.post-media.n3 { grid-template-rows: 1fr 1fr; }
+.post-media.n3 > :first-child { grid-row: span 2; }
+.post-media.n2 > *, .post-media.n3 > * { min-height: 0; height: 100%; }
+.post-media.n2 .post-img, .post-media.n3 .post-img { height: 100%; aspect-ratio: auto; }
+.post-video { object-fit: contain; background: #000; }
+.composer-media { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-left: 52px; }
+.composer-media .composer-photo img { width: 84px; height: 84px; }
+.composer-media .composer-photo { margin-left: 0; }
+.composer-media .composer-photo video { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; background: #000; }
+.composer-media-error { margin-left: 52px; color: var(--danger); }
+.file-icon.off { opacity: 0.4; pointer-events: none; }

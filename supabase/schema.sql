@@ -65,6 +65,7 @@ create table public.posts (
   created_at timestamptz not null default now(),
   edited_at timestamptz
 );
+alter table public.posts add column if not exists media jsonb check (media is null or (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 3));
 
 create index on public.checkins (user_id, day);
 create index on public.posts (created_at desc);

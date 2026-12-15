@@ -460,18 +460,23 @@ export function getFeed({ userId, limit = 30 } = {}) {
 
 export const keepPhoto = (file) => toDataUrl(file)
 
-const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl }) => {
+const demoFiles = (media, imageUrl) => (media ? { image_url: media.find((m) => m.kind === 'image')?.url || null, media: media.length ? media : null } : { image_url: imageUrl || null })
+
+export const keepMedia = (items) =>
+  Promise.all(items.map(async ({ kind, file, url }) => ({ kind, url: file ? (kind === 'video' ? URL.createObjectURL(file) : await toDataUrl(file)) : url })))
+
+const queuedCreatePost = queueable('createPost', async ({ id, userId, goalId, text, imageUrl, media }) => {
   if (offline()) throw netFail()
   await pause()
   if (db.posts.some((p) => p.id === id)) return true
-  db.posts.push({ id, user_id: userId, goal_id: goalId || null, text, image_url: imageUrl, created_at: new Date().toISOString() })
+  db.posts.push({ id, user_id: userId, goal_id: goalId || null, text, ...demoFiles(media, imageUrl), created_at: new Date().toISOString() })
   save()
   return true
 })
 
-export async function createPost({ userId, goalId, text, file, imageUrl = null }) {
-  const img = file ? await toDataUrl(file) : imageUrl
-  return (await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl: img })) !== null
+export async function createPost({ userId, goalId, text, imageUrl = null, media }) {
+  const kept = media ? await keepMedia(media) : undefined
+  return (await queuedCreatePost({ id: uid(), userId, goalId: goalId || null, text, imageUrl, media: kept })) !== null
 }
 
 const queuedAddComment = queueable('addComment', async (id, postId, userId, text) => {
@@ -504,10 +509,10 @@ export const setReaction = queueable('setReaction', async (postId, userId, emoji
   save()
 })
 
-export const updatePost = queueable('updatePost', async ({ id, text, imageUrl }) => {
+export const updatePost = queueable('updatePost', async ({ id, text, media }) => {
   if (offline()) throw netFail()
   await pause()
-  db.posts = db.posts.map((p) => (p.id === id ? { ...p, text, image_url: imageUrl, edited_at: new Date().toISOString() } : p))
+  db.posts = db.posts.map((p) => (p.id === id ? { ...p, text, ...demoFiles(media), edited_at: new Date().toISOString() } : p))
   save()
 })
 

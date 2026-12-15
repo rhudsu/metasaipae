@@ -5,15 +5,17 @@ import Img from './Img'
 import MentionField, { useMentions } from './MentionField'
 import { encodeMentions, splitMentions } from '../lib/mentions'
 import { challengeOf } from '../lib/rules'
-import { keepPhoto, updatePost } from '../lib/api'
+import { keepMedia, updatePost } from '../lib/api'
+import { MAX_MEDIA, VIDEO_MAX_MB, addFiles, firstImage, mediaOf } from '../lib/media'
+import { Video } from './PostMedia'
 import { optimistic } from '../lib/notice'
 
 export const POST_MAX = 300
 
-export async function editPostIn(setList, list, userId, post, { body, file, image }) {
-  const image_url = file ? await keepPhoto(file) : image
-  const next = list.map((p) => (p.id === post.id ? { ...p, text: body, image_url, edited_at: new Date().toISOString() } : p))
-  return optimistic(setList, list, next, () => updatePost({ id: post.id, userId, text: body, imageUrl: image_url }))
+export async function editPostIn(setList, list, userId, post, { body, media }) {
+  const kept = await keepMedia(media)
+  const next = list.map((p) => (p.id === post.id ? { ...p, text: body, image_url: firstImage(kept), media: kept.length ? kept : null, edited_at: new Date().toISOString() } : p))
+  return optimistic(setList, list, next, () => updatePost({ id: post.id, userId, text: body, media: kept }))
 }
 
 export function draftFromPost(post) {
@@ -21,7 +23,7 @@ export function draftFromPost(post) {
   return {
     text: parts.map((p) => (p.id ? `@${p.name}` : p.text)).join(''),
     picked: parts.filter((p) => p.id).map((p) => ({ id: p.id, name: p.name })),
-    image: post.image_url || null,
+    media: mediaOf(post),
   }
 }
 
@@ -29,21 +31,28 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
   const [text, setText] = useState(initial.text || '')
   const mentions = useMentions(initial.picked)
   const [goalId, setGoalId] = useState(initial.goalId || '')
-  const [file, setFile] = useState(initial.file || null)
-  const [image, setImage] = useState(initial.image || null)
+  const [media, setMedia] = useState(initial.media || [])
+  const [mediaError, setMediaError] = useState('')
   const [pickingGoal, setPickingGoal] = useState(false)
 
-  useEffect(() => onChange?.({ text, picked: mentions.picked, goalId, file, image }), [text, mentions.picked, goalId, file, image])
+  useEffect(() => onChange?.({ text, picked: mentions.picked, goalId, media }), [text, mentions.picked, goalId, media])
 
   const ended = (g) => challengeOf(g.group_goals)?.status === 'ended'
   const postable = useMemo(() => [...goals.filter((g) => !ended(g)), ...goals.filter(ended)], [goals])
   const chosen = postable.find((g) => g.id === goalId)
   const left = POST_MAX - text.length
-  const empty = !text.trim() && !image
+  const empty = !text.trim() && !media.length
+  const full = media.length >= MAX_MEDIA
 
-  function pickFile(f) {
-    setFile(f || null)
-    setImage(f ? URL.createObjectURL(f) : null)
+  function pickFiles(list) {
+    const r = addFiles(media, [...list])
+    setMedia(r.items)
+    setMediaError(r.error)
+  }
+
+  function removeAt(i) {
+    setMedia(media.filter((_, j) => j !== i))
+    setMediaError('')
   }
 
   function submit(e) {
@@ -52,9 +61,8 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
     onSubmit({
       body: encodeMentions(text.trim(), mentions.picked),
       goalId: chosen ? goalId : '',
-      file,
-      image,
-      draft: { text, picked: mentions.picked, goalId, file, image },
+      media,
+      draft: { text, picked: mentions.picked, goalId, media },
     })
   }
 
@@ -84,12 +92,21 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
         </div>
       </div>
 
-      {image && (
-        <div className="photo-preview composer-photo">
-          <Img src={image} alt="Foto do post" />
-          <button type="button" className="icon-btn" aria-label="Remover foto" onClick={() => pickFile(null)}>
-            <X size={14} />
-          </button>
+      {media.length > 0 && (
+        <div className="composer-media">
+          {media.map((m, i) => (
+            <div key={m.url} className="photo-preview composer-photo">
+              {m.kind === 'video' ? <Video src={m.url} muted playsInline preload="metadata" aria-label={`Vídeo ${i + 1}`} /> : <Img src={m.url} alt={`Foto ${i + 1} do post`} />}
+              <button type="button" className="icon-btn" aria-label={m.kind === 'video' ? `Remover vídeo ${i + 1}` : `Remover foto ${i + 1}`} onClick={() => removeAt(i)}>
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {mediaError && (
+        <div className="composer-media-error small" role="alert">
+          {mediaError}
         </div>
       )}
 
@@ -117,15 +134,15 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
       )}
 
       <div className="composer-bar">
-        <label className="icon-btn file-icon" title="Tirar foto">
+        <label className={`icon-btn file-icon${full ? ' off' : ''}`} title="Tirar foto">
           <Camera size={22} aria-hidden="true" />
           <span className="sr-only">Tirar foto com a câmera</span>
-          <input className="sr-only" type="file" accept="image/*" capture="environment" onChange={(e) => { pickFile(e.target.files[0]); e.target.value = '' }} />
+          <input className="sr-only" type="file" accept="image/*" capture="environment" disabled={full} onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
         </label>
-        <label className="icon-btn file-icon" title={image ? 'Trocar foto' : 'Escolher da galeria'}>
+        <label className={`icon-btn file-icon${full ? ' off' : ''}`} title={`Fotos ou vídeos da galeria (até ${MAX_MEDIA}, vídeo até ${VIDEO_MAX_MB} MB)`}>
           <ImagePlus size={22} aria-hidden="true" />
-          <span className="sr-only">{image ? 'Trocar foto pela galeria' : 'Escolher foto da galeria'}</span>
-          <input className="sr-only" type="file" accept="image/*" onChange={(e) => { pickFile(e.target.files[0]); e.target.value = '' }} />
+          <span className="sr-only">{`Escolher fotos ou vídeos da galeria, até ${MAX_MEDIA} no total`}</span>
+          <input className="sr-only" type="file" accept="image/*,video/*" multiple disabled={full} onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
         </label>
         {postable.length > 0 && (
           <button
