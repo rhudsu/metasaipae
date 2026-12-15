@@ -84,7 +84,7 @@ export default function WatchCard({ userId }) {
           </button>
         </div>
       ))}
-      <WatchPrefs userId={userId} />
+      {watches.length > 0 && <WatchPrefs userId={userId} />}
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useAuth } from '../auth'
 import { getGoals, updateProfile } from '../lib/api'
 import { prefsOf, watchPrefsOf } from '../lib/prefs'
@@ -62,8 +63,14 @@ export default function WatchPrefs({ userId }) {
   )
 
   return (
-    <div className="watch-prefs">
-      <h3>No relógio</h3>
+    <details className="watch-prefs">
+      <summary>
+        <span>
+          Preferências do relógio
+          <small className="muted">O que aparece e como ele avisa</small>
+        </span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </summary>
       <small className="muted">Muda na próxima vez que o relógio sincronizar (ao abrir o app Metas nele).</small>
 
       <h4>Borda ao sincronizar</h4>
@@ -98,6 +105,6 @@ export default function WatchPrefs({ userId }) {
           ))}
         </>
       )}
-    </div>
+    </details>
   )
 }
