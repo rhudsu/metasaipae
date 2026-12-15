@@ -293,6 +293,11 @@ export const setReaction = queueable('setReaction', async (postId, userId, emoji
   return check(await supabase.from('post_reactions').delete().eq('post_id', postId).eq('user_id', userId).eq('emoji', emoji))
 })
 
+export const updatePost = queueable('updatePost', async ({ id, userId, text, imageUrl }) => {
+  const image_url = await sendPhoto(userId, imageUrl)
+  check(await supabase.from('posts').update({ text, image_url, edited_at: new Date().toISOString() }).eq('id', id))
+})
+
 export const deletePost = queueable('deletePost', async (id) => check(await supabase.from('posts').delete().eq('id', id)))
 
 function shrinkImage(file, max = 1280, square = false) {

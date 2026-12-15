@@ -29,7 +29,7 @@ export function overlaySteps(project) {
 const sameReaction = (r, userId, emoji) => r.user_id === userId && r.emoji === emoji
 
 export function overlayFeed(posts, me) {
-  const ops = pendingOps().filter((op) => ['createPost', 'deletePost', 'addComment', 'deleteComment', 'setReaction'].includes(op.name))
+  const ops = pendingOps().filter((op) => ['createPost', 'updatePost', 'deletePost', 'addComment', 'deleteComment', 'setReaction'].includes(op.name))
   if (!ops.length || !posts) return posts
   let out = posts
   const mapPost = (id, fn) => (out = out.map((p) => (p.id === id ? fn(p) : p)))
@@ -39,6 +39,10 @@ export function overlayFeed(posts, me) {
       const a = args[0]
       if (!out.some((p) => p.id === a.id))
         out = [{ id: a.id, user_id: a.userId, goal_id: a.goalId, text: a.text, image_url: a.imageUrl, created_at: when, profiles: me, goals: null, post_comments: [], post_reactions: [], pending: true }, ...out]
+    }
+    if (name === 'updatePost') {
+      const a = args[0]
+      mapPost(a.id, (p) => ({ ...p, text: a.text, image_url: a.imageUrl, edited_at: when }))
     }
     if (name === 'deletePost') out = out.filter((p) => p.id !== args[0])
     if (name === 'addComment') {
