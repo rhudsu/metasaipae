@@ -1,0 +1,19 @@
+{
+  "name": "descanso-relogio-amazfit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Descanso entre séries no Amazfit Bip 6 (Zepp OS)",
+  "scripts": {
+    "dev": "zeus dev",
+    "build": "zeus build",
+    "bridge": "zeus bridge",
+    "preview": "zeus preview",
+    "test": "node --test tests/rest.test.mjs"
+  },
+  "dependencies": {
+    "@zeppos/zml": "0.0.43"
+  },
+  "devDependencies": {
+    "@zeppos/device-types": "^4.0.0"
+  }
+}

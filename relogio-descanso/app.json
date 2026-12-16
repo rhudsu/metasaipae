@@ -1,0 +1,48 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appType": "app",
+    "appId": 0,
+    "appName": "Descanso",
+    "icon": "icon.png",
+    "vender": "metasaipae",
+    "description": "Cronômetro de descanso entre séries de treino",
+    "version": {
+      "code": 1,
+      "name": "1.0.0"
+    }
+  },
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.0",
+      "target": "4.2",
+      "minVersion": "3.0"
+    }
+  },
+  "permissions": ["data:os.device.info", "device:os.local_storage", "device:os.alarm"],
+  "targets": {
+    "default": {
+      "module": {
+        "page": {
+          "pages": ["page/index"]
+        }
+      },
+      "platforms": [
+        {
+          "st": "s",
+          "dw": 390
+        }
+      ]
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "name": "Descanso"
+    },
+    "pt-BR": {
+      "name": "Descanso"
+    }
+  },
+  "defaultLanguage": "en-US",
+  "debug": false
+}
