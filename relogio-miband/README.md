@@ -67,7 +67,7 @@ cd ../band && npm install && npx aiot release                  # gera dist/*.rpk
 ## Instalar
 
 1. **Celular (Android):** instale o `.apk` e abra o **Metas Pulseira**. Ele procura a pulseira pelo Mi Fitness e pede permissão. Aceite. Toque em "Não deixar o sistema fechar este app" e libere o app da economia de bateria.
-2. **Pulseira:** instale o `.rpk`. No Mi Fitness global, a página de apps de terceiros fica escondida e só abre pelo computador, com ADB (projeto xiaomi-band-development). O caminho mais simples é o AstroBox: ele usa a chave da pulseira tirada dos logs do Mi Fitness, e depois você volta a usar o Mi Fitness normalmente. A Band 10 **Pro** com firmware global não aceita apps de terceiros.
+2. **Pulseira:** instale o `.rpk` (passo a passo em `COMO-INSTALAR-RPK.md`). No Mi Fitness global, a página de apps de terceiros fica escondida e só abre pelo computador, com ADB (projeto xiaomi-band-development). O caminho mais simples é o AstroBox: ele usa a chave da pulseira tirada dos logs do Mi Fitness, e depois você volta a usar o Mi Fitness normalmente. A Band 10 **Pro** com firmware global não aceita apps de terceiros.
 3. Na pulseira, abra o **Metas** e toque em **Conectar**. Digite o código de 6 dígitos no app, em **Configurações → Relógio**.
 
 ## Se não conectar
