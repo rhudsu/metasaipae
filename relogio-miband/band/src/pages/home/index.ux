@@ -1,0 +1,358 @@
+<template>
+  <div class="page" @touchstart="tstart" @touchend="tend">
+    <div class="aura" style="border-color: {{auraColor}}; opacity: {{auraOpacity}};"></div>
+    <text class="clock">{{clockText}}</text>
+
+    <div if="{{m.mode === 'pair'}}" class="col">
+      <text class="big">Metas</text>
+      <text class="muted center">{{m.text}}</text>
+      <div class="pill" style="background-color: #f97316;" @click="openPair">
+        <text class="pill-label">Conectar</text>
+      </div>
+      <text class="hint"></text>
+    </div>
+
+    <div elif="{{m.mode === 'empty'}}" class="col">
+      <div class="head"><text class="head-title">Hoje</text><text class="head-count">{{m.header}}</text></div>
+      <text class="muted center grow">Nenhuma meta para hoje</text>
+      <text class="status" style="color: {{m.status.color}};">{{m.status.text}}</text>
+      <div class="pill" style="background-color: #f97316;" @click="refresh">
+        <text class="pill-label">Atualizar</text>
+      </div>
+      <text class="hint"></text>
+    </div>
+
+    <div else class="col">
+      <div class="head"><text class="head-title">Hoje</text><text class="head-count">{{m.header}}</text></div>
+      <div class="dots">
+        <div for="{{m.dots}}" class="dot" style="background-color: {{$item ? '#ffffff' : '#1c1c1e'}};"></div>
+      </div>
+
+      <div class="card" style="background-color: {{m.card.color}}; border-color: {{m.card.color}};" @longpress="options" @click="cardTap">
+        <div class="card-in" style="background-color: {{m.card.flash ? '#14361d' : '#1c1c1e'}};">
+          <div class="row">
+            <text class="title" style="font-size: {{m.card.titleSize || 24}}px;">{{m.card.title}}</text>
+            <div if="{{m.mode === 'goal' && !m.timer}}" class="check" style="background-color: {{m.card.checked ? m.card.checkColor : '#1c1c1e'}}; border-color: {{m.card.checked ? m.card.checkColor : '#4a4a50'}};">
+              <text class="check-mark">{{m.card.check}}</text>
+            </div>
+          </div>
+          <text class="value" style="color: {{m.card.valueColor}};">{{m.card.value}}</text>
+          <div class="grow"></div>
+          <div if="{{m.card.bar}}" class="bar">
+            <div class="bar-fill" style="width: {{m.card.barPct}}%; background-color: {{m.card.color}}; border-color: {{m.card.color}};"></div>
+          </div>
+        </div>
+      </div>
+
+      <text class="next">{{m.next}}</text>
+      <text class="status" style="color: {{m.status.color}};">{{m.status.text}}</text>
+      <div class="grow"></div>
+
+      <div class="pill" style="background-color: {{m.pill.color}}; border-color: {{m.pill.color}};" @touchstart="pdown" @touchmove="pmove" @touchend="pup">
+        <div class="pill-fill" style="width: {{fill}}%; background-color: {{fillRed ? '#ff5a52' : 'rgba(255, 255, 255, 0.45)'}};"></div>
+        <div if="{{scrub}}" class="scrub" style="border-color: {{m.pill.color}};">
+          <div for="{{scrubItems}}" class="scrub-item" style="background-color: {{$idx === scrubIndex ? m.pill.color : '#000000'}}; border-color: {{$idx === scrubIndex ? m.pill.color : '#000000'}};">
+            <text class="scrub-text" style="color: {{$idx === scrubIndex ? '#000000' : '#9a9aa0'}};">{{$item}}</text>
+          </div>
+        </div>
+        <text else class="pill-label" style="color: {{m.pill.textColor}};">{{pillText || m.pill.label}}</text>
+      </div>
+      <text class="hint">{{m.pill.hint}}</text>
+    </div>
+
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import vibrator from '@system.vibrator'
+import { load } from '../../common/kv.js'
+import { reopen } from '../../common/link.js'
+import { homeModel, current, actionOf } from '../../common/screen.js'
+import { prefs, setPick, sync, paired } from '../../common/store.js'
+import { apply } from '../../common/actions.js'
+import { createAura } from '../../common/aura.js'
+import { createHold } from '../../common/hold.js'
+import { step } from '../../common/goals.js'
+
+const pad = (n) => (n < 10 ? '0' : '') + n
+
+export default {
+  private: {
+    m: { mode: 'pair', text: '' },
+    clockText: '',
+    fill: 0,
+    fillRed: false,
+    pillText: '',
+    scrub: false,
+    scrubItems: [],
+    scrubIndex: 0,
+    auraColor: '#000000',
+    auraOpacity: 0
+  },
+
+  st: null,
+
+  onInit() {
+    this.st = { id: null, note: '', pending: null, offline: false, syncing: false, flashAt: 0 }
+    this.aura = createAura(({ color, opacity }) => {
+      this.auraColor = color
+      this.auraOpacity = opacity
+    })
+  },
+
+  onShow() {
+    reopen()
+    load().then(() => {
+      this.render()
+      this.refresh()
+    })
+  },
+
+  onHide() {
+    this.stopTicker()
+  },
+
+  onDestroy() {
+    this.stopTicker()
+    this.stopHold()
+    this.aura && this.aura.destroy()
+  },
+
+  buzz() {
+    if (prefs().vibrate) vibrator.vibrate({ mode: 'short' })
+  },
+
+  render() {
+    const d = new Date()
+    this.clockText = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+    const st = this.st
+    const m = homeModel({ ...st, flash: Date.now() - st.flashAt < 900 }, d)
+    if (m.id) st.id = m.id
+    this.m = m
+    this.stopTicker()
+    if (m.timer === 'running' || Date.now() - st.flashAt < 900) this.ticker = setInterval(() => this.render(), 1000)
+  },
+
+  stopTicker() {
+    if (this.ticker) clearInterval(this.ticker)
+    this.ticker = null
+  },
+
+  move(d) {
+    const { all, i } = current(this.st.id)
+    if (all.length < 2) return
+    this.st.id = all[step(i, all.length, d)].id
+    this.st.pending = null
+    this.st.note = ''
+    this.render()
+  },
+
+  tstart(e) {
+    const t = e.touches && e.touches[0]
+    if (t) this.touch0 = { x: t.clientX, y: t.clientY }
+  },
+
+  tend(e) {
+    const t = e.changedTouches && e.changedTouches[0]
+    const s = this.touch0
+    this.touch0 = null
+    if (!t || !s) return
+    const dx = t.clientX - s.x
+    const dy = t.clientY - s.y
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx) * 1.5) this.swipe({ direction: dy < 0 ? 'up' : 'down' })
+  },
+
+  swipe(e) {
+    if (e.direction === 'up') this.move(1)
+    if (e.direction === 'down') this.move(-1)
+  },
+
+  openPair() {
+    router.push({ uri: 'pages/pair' })
+  },
+
+  openFeed() {
+    router.push({ uri: 'pages/feed' })
+  },
+
+  options() {
+    const { g } = current(this.st.id)
+    if (!g) return
+    if (g.feed) return this.openFeed()
+    router.push({ uri: 'pages/goal', params: { id: g.id } })
+  },
+
+  cardTap() {
+    const { g } = current(this.st.id)
+    if (g && g.feed) this.openFeed()
+  },
+
+  run(g, op) {
+    this.st.pending = null
+    const res = apply(g, op)
+    if (res.buzz) this.buzz()
+    this.st.note = res.note || ''
+    if (res.sync) this.st.flashAt = Date.now()
+    this.render()
+    if (res.sync) this.refresh(true)
+  },
+
+  main() {
+    if (!paired()) return this.openPair()
+    const { g } = current(this.st.id)
+    if (!g) return this.refresh()
+    if (g.feed) return this.openFeed()
+    const op = actionOf(g)
+    if (op.confirm && this.st.pending !== g.id) {
+      this.st.pending = g.id
+      this.st.note = op.confirm
+      this.render()
+      setTimeout(() => {
+        if (this.st.pending !== g.id) return
+        this.st.pending = null
+        this.st.note = ''
+        this.render()
+      }, 3000)
+      return
+    }
+    this.run(g, op)
+  },
+
+  pdown(e) {
+    const { g } = current(this.st.id)
+    if (!g) return
+    if (g.feed) return
+    const op = actionOf(g)
+    const scrub = this.m.pill && this.m.pill.scrub
+    this.holdGoal = g
+    this.hold = createHold({
+      holdMs: prefs().holdMs,
+      scrub: scrub ? { count: scrub.labels.length, index: scrub.index } : null,
+      holdOnly: !!op.holdOnly,
+      twoStage: !!op.stop,
+      holdLabel: op.hold ? 'Solte: parar e salvar' : null
+    })
+    const t = e.touches && e.touches[0]
+    this.hold.down(t ? t.clientX : 0, Date.now(), t ? t.clientY : 0)
+    this.holdTimer = setInterval(() => this.drawHold(), 50)
+  },
+
+  pmove(e) {
+    const t = e.touches && e.touches[0]
+    if (this.hold && t) this.hold.move(t.clientX, t.clientY)
+  },
+
+  drawHold() {
+    if (!this.hold) return
+    const s = this.hold.tick(Date.now())
+    this.fill = Math.round((s.fill || 0) * 100)
+    this.fillRed = !!s.red
+    this.pillText = s.label || ''
+    if (s.scrubbing) {
+      this.scrubItems = this.m.pill.scrub.labels
+      this.scrubIndex = s.index
+      if (!this.scrub) this.buzz()
+      this.scrub = true
+    }
+  },
+
+  stopHold() {
+    if (this.holdTimer) clearInterval(this.holdTimer)
+    this.holdTimer = null
+    this.fill = 0
+    this.fillRed = false
+    this.pillText = ''
+    this.scrub = false
+  },
+
+  pup() {
+    const h = this.hold
+    const g = this.holdGoal
+    this.hold = null
+    this.stopHold()
+    const { g: now } = current(this.st.id)
+    if (!h) {
+      if (now && now.feed) this.openFeed()
+      return
+    }
+    if (!g || !now || now.id !== g.id) return
+    const r = h.up(Date.now())
+    const op = actionOf(g)
+    if (r.type === 'pick') {
+      setPick(g.id, r.index)
+      return this.render()
+    }
+    if (r.type === 'cancel' || r.type === 'none') return
+    if (r.type === 'short') {
+      this.st.note = op.tip
+      return this.render()
+    }
+    if (r.type === 'hold2') return this.run(g, op.stop)
+    if (r.type === 'hold') {
+      if (op.holdOnly) return this.run(g, op)
+      if (op.hold) return this.run(g, op.hold)
+      return this.options()
+    }
+    this.main()
+  },
+
+  refresh(keepNote) {
+    const st = this.st
+    if (st.syncing) return
+    st.syncing = true
+    this.aura.sync()
+    if (!keepNote) this.render()
+    sync()
+      .then((res) => {
+        st.offline = !!res.offline
+        st.note = res.errors && res.errors.length ? res.errors[0] : ''
+        if (res.offline || st.note) this.aura.error()
+        else this.aura.ok()
+      })
+      .catch(() => {
+        st.offline = true
+        st.note = ''
+        this.aura.error()
+      })
+      .then(() => {
+        st.syncing = false
+        this.render()
+      })
+  }
+}
+</script>
+
+<style>
+.page { width: 100%; height: 100%; flex-direction: column; background-color: #000000; padding: 26px 14px 0px 14px; }
+.col { flex-direction: column; flex-grow: 1; }
+.clock { width: 100%; text-align: center; font-size: 15px; color: #9a9aa0; height: 20px; }
+.big { width: 100%; text-align: center; font-size: 36px; font-weight: bold; color: #ffffff; margin-top: 60px; }
+.muted { color: #9a9aa0; font-size: 16px; }
+.center { width: 100%; text-align: center; margin-top: 14px; }
+.grow { flex-grow: 1; }
+.head { flex-direction: row; justify-content: space-between; align-items: center; margin-top: 4px; }
+.head-title { font-size: 21px; font-weight: bold; color: #ffffff; }
+.head-count { font-size: 14px; color: #9a9aa0; }
+.dots { flex-direction: row; margin-top: 8px; margin-bottom: 10px; }
+.dot { flex-grow: 1; height: 4px; margin-right: 3px; border-radius: 2px; border-width: 0px; border-color: #1c1c1e; }
+.card { flex-direction: row; border-radius: 18px; border-width: 1px; padding-left: 3px; }
+.card-in { flex-grow: 1; flex-direction: column; border-radius: 15px; border-width: 0px; border-color: #1c1c1e; padding: 12px 12px 12px 14px; height: 196px; }
+.row { flex-direction: row; justify-content: space-between; }
+.title { flex-grow: 1; color: #ffffff; font-weight: bold; lines: 3; text-overflow: ellipsis; }
+.check { width: 28px; height: 28px; border-radius: 14px; border-width: 2px; justify-content: center; align-items: center; margin-left: 6px; }
+.check-mark { color: #000000; font-size: 16px; font-weight: bold; }
+.value { font-size: 18px; margin-top: 6px; lines: 2; text-overflow: ellipsis; }
+.bar { height: 6px; border-radius: 3px; border-width: 0px; border-color: #2c2c2e; background-color: #2c2c2e; }
+.bar-fill { height: 6px; border-radius: 3px; border-width: 0px; }
+.next { font-size: 13px; color: #9a9aa0; margin-top: 12px; lines: 1; text-overflow: ellipsis; }
+.status { font-size: 13px; margin-top: 2px; lines: 2; text-overflow: ellipsis; }
+.pill { height: 62px; border-radius: 31px; border-width: 1px; justify-content: center; align-items: center; }
+.pill-fill { position: absolute; left: 0px; top: 0px; height: 62px; border-radius: 31px; border-width: 0px; border-color: #00000000; }
+.pill-label { font-size: 24px; font-weight: bold; text-align: center; }
+.scrub { position: absolute; left: 0px; top: 0px; width: 184px; height: 62px; border-radius: 31px; border-width: 2px; background-color: #000000; flex-direction: row; align-items: center; padding: 0px 4px; }
+.scrub-item { flex-grow: 1; height: 44px; border-radius: 22px; border-width: 1px; justify-content: center; align-items: center; }
+.scrub-text { font-size: 18px; font-weight: bold; }
+.hint { width: 100%; text-align: center; font-size: 12px; color: #6b6b70; margin-top: 8px; margin-bottom: 30px; height: 18px; }
+.aura { position: absolute; left: 0px; top: 0px; width: 212px; height: 520px; border-width: 3px; border-radius: 40px; }
+</style>

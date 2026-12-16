@@ -1,0 +1,30 @@
+{
+  "package": "app.metasaipae.pulseira",
+  "name": "Metas",
+  "icon": "/common/icon.png",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minPlatformVersion": 1000,
+  "deviceTypeList": ["watch"],
+  "features": [
+    { "name": "system.router" },
+    { "name": "system.storage" },
+    { "name": "system.vibrator" },
+    { "name": "system.interconnect" }
+  ],
+  "config": {
+    "designWidth": 212
+  },
+  "router": {
+    "entry": "pages/home",
+    "pages": {
+      "pages/home": { "component": "index" },
+      "pages/pair": { "component": "index" },
+      "pages/goal": { "component": "index" },
+      "pages/feed": { "component": "index" }
+    }
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  }
+}

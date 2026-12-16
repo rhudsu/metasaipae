@@ -1,0 +1,15 @@
+{
+  "name": "metas-miband",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Metas com Amigos na Xiaomi Smart Band 10 (Vela JS)",
+  "scripts": {
+    "build": "aiot build",
+    "release": "aiot release",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
+  },
+  "type": "module"
+}

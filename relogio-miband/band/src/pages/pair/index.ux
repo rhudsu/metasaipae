@@ -1,0 +1,105 @@
+<template>
+  <div class="page">
+    <text class="title">Conectar</text>
+    <text if="{{code}}" class="code">{{code}}</text>
+    <text class="text">{{text}}</text>
+    <div class="grow"></div>
+    <text class="foot">{{foot}}</text>
+    <div if="{{retry}}" class="pill" @click="start">
+      <text class="pill-label">Gerar outro código</text>
+    </div>
+    <text class="hint"></text>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import vibrator from '@system.vibrator'
+import { reopen, request } from '../../common/link.js'
+import { formatCode } from '../../common/goals.js'
+import { flush, load } from '../../common/kv.js'
+import { sync } from '../../common/store.js'
+
+export default {
+  private: {
+    code: '',
+    text: 'Pedindo um código ao celular…',
+    foot: '',
+    retry: false
+  },
+
+  onShow() {
+    reopen()
+    load().then(() => this.start())
+  },
+
+  onHide() {
+    this.stop()
+  },
+
+  onDestroy() {
+    this.stop()
+  },
+
+  stop() {
+    if (this.timer) clearInterval(this.timer)
+    this.timer = null
+  },
+
+  fail(e) {
+    this.stop()
+    this.code = ''
+    this.retry = true
+    this.foot = ''
+    this.text = e && e.offline ? 'Sem conexão com o celular. Abra o app Metas no Android e tente de novo.' : (e && e.message) || 'Não deu certo'
+  },
+
+  start() {
+    this.stop()
+    this.retry = false
+    this.code = ''
+    this.foot = ''
+    this.text = 'Pedindo um código ao celular…'
+    request('PAIR_START')
+      .then((res) => {
+        this.code = formatCode(res.code)
+        this.text = 'No celular, abra o Metas com Amigos → Configurações → Relógio e digite este código.'
+        this.foot = 'Aguardando… vale por 10 minutos'
+        this.timer = setInterval(() => this.check(), 3000)
+      })
+      .catch((e) => this.fail(e))
+  },
+
+  check() {
+    request('PAIR_CHECK', {}, 10000)
+      .then((res) => {
+        if (res.status === 'ok') {
+          this.stop()
+          vibrator.vibrate({ mode: 'short' })
+          this.code = ''
+          this.text = res.name ? `Conectado como ${res.name}` : 'Conectado'
+          this.foot = ''
+          sync()
+            .catch(() => {})
+            .then(() => flush())
+            .then(() => router.back())
+        } else if (res.status === 'expired') {
+          this.fail({ message: 'O código venceu.' })
+        }
+      })
+      .catch(() => {})
+  }
+}
+</script>
+
+<style>
+.page { width: 100%; height: 100%; flex-direction: column; background-color: #000000; padding: 40px 14px 0px 14px; }
+.title { width: 100%; text-align: center; font-size: 28px; font-weight: bold; color: #ffffff; }
+.code { width: 100%; text-align: center; font-size: 40px; font-weight: bold; color: #f97316; margin-top: 26px; }
+.text { width: 100%; text-align: center; font-size: 15px; color: #9a9aa0; margin-top: 14px; }
+.grow { flex-grow: 1; }
+.foot { width: 100%; text-align: center; font-size: 13px; color: #9a9aa0; margin-bottom: 12px; }
+.pill { height: 62px; border-radius: 31px; border-width: 1px; border-color: #f97316; background-color: #f97316; justify-content: center; align-items: center; }
+.pill-label { font-size: 20px; font-weight: bold; color: #000000; }
+.hint { height: 18px; margin-top: 8px; margin-bottom: 30px; }
+</style>

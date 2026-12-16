@@ -1,0 +1,97 @@
+<template>
+  <div class="page">
+    <div class="head"><text class="head-title">{{title}}</text><text class="head-count">opções</text></div>
+    <text class="sub">{{sub}}</text>
+    <text class="note" style="color: {{sure >= 0 ? '#ff5a52' : '#f97316'}};">{{note}}</text>
+    <scroll class="list" scroll-y="true">
+      <div for="{{items}}" class="item" style="background-color: {{sure === $idx ? '#ff5a52' : $item.pri ? color : '#1c1c1e'}}; border-color: {{sure === $idx ? '#ff5a52' : $item.pri ? color : '#1c1c1e'}};" @click="pick($idx)">
+        <text class="item-label" style="color: {{sure === $idx || $item.pri ? '#000000' : $item.red ? '#ff5a52' : '#ffffff'}};">{{sure === $idx ? 'Toque de novo' : $item.label}}</text>
+      </div>
+      <div class="end"></div>
+    </scroll>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import vibrator from '@system.vibrator'
+import { goalById, prefs, sync, timerOf } from '../../common/store.js'
+import { goalOptions, statusText, timerMode } from '../../common/goals.js'
+import { apply } from '../../common/actions.js'
+import { flush, load } from '../../common/kv.js'
+
+export default {
+  protected: {
+    id: ''
+  },
+
+  private: {
+    title: '',
+    sub: '',
+    note: '',
+    color: '#39d353',
+    items: [],
+    sure: -1
+  },
+
+  onShow() {
+    load().then(() => this.render())
+  },
+
+  render() {
+    const g = goalById(this.id)
+    if (!g) {
+      this.title = 'Meta não encontrada'
+      this.items = [{ type: 'back', label: 'Voltar' }]
+      return
+    }
+    const running = timerMode(timerOf(g.id)) === 'running'
+    this.title = g.title
+    this.sub = `Hoje: ${statusText(g)}`
+    this.color = /^#[0-9a-f]{6}$/i.test(g.color || '') ? g.color : '#39d353'
+    this.items = goalOptions(g, running).map((o) => ({ ...o, pri: o.type === 'add' || (o.type === 'set' && o.value !== 0), red: !!o.confirm }))
+  },
+
+  pick(i) {
+    const op = this.items[i]
+    if (!op) return
+    if (op.type === 'back') return router.back()
+    if (op.type === 'sync') {
+      this.note = 'Atualizando…'
+      return sync()
+        .then((res) => {
+          this.note = res.offline ? 'Sem conexão com o celular' : 'Atualizado'
+          this.render()
+        })
+        .catch(() => (this.note = 'Sem conexão com o celular'))
+    }
+    if (op.confirm && this.sure !== i) {
+      this.sure = i
+      this.note = op.confirm
+      setTimeout(() => {
+        if (this.sure !== i) return
+        this.sure = -1
+        this.note = ''
+      }, 3000)
+      return
+    }
+    this.sure = -1
+    const res = apply(goalById(this.id), op)
+    if (res.buzz && prefs().vibrate) vibrator.vibrate({ mode: 'short' })
+    flush().then(() => router.back())
+  }
+}
+</script>
+
+<style>
+.page { width: 100%; height: 100%; flex-direction: column; background-color: #000000; padding: 34px 14px 0px 14px; }
+.head { flex-direction: row; justify-content: space-between; align-items: center; }
+.head-title { flex-grow: 1; font-size: 20px; font-weight: bold; color: #ffffff; lines: 1; text-overflow: ellipsis; }
+.head-count { font-size: 14px; color: #9a9aa0; margin-left: 6px; }
+.sub { font-size: 13px; color: #9a9aa0; margin-top: 2px; lines: 1; text-overflow: ellipsis; }
+.note { font-size: 13px; height: 20px; margin-top: 2px; }
+.list { flex-grow: 1; flex-direction: column; }
+.item { height: 52px; border-radius: 26px; border-width: 1px; padding: 0px 18px; margin-bottom: 8px; align-items: center; }
+.item-label { font-size: 19px; font-weight: bold; lines: 1; text-overflow: ellipsis; }
+.end { height: 40px; }
+</style>
