@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   pulseira:
@@ -96,3 +96,13 @@ jobs:
           path: saida/
           if-no-files-found: error
           retention-days: 30
+
+      # Versão para instalar: os dois arquivos da mesma execução (mesma chave) numa pré-versão fixa "miband-teste".
+      - name: Publicar para teste
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete miband-teste --yes --cleanup-tag || true
+          gh release create miband-teste saida/metas-pulseira-celular.apk saida/metas-pulseira.rpk \
+            --prerelease --target "$GITHUB_SHA" --title "Metas na Mi Band 10 (teste)" \
+            --notes "Instale os dois arquivos desta versão juntos (mesma chave). Commit ${GITHUB_SHA::7}."
