@@ -43,6 +43,11 @@ android {
         }
     }
 
+    // Instalado direto (fora da Play Store); targetSdk 30 evita exigências de serviço em primeiro plano das versões novas.
+    lint {
+        disable "ExpiredTargetSdkVersion"
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
