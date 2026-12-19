@@ -80,7 +80,21 @@ jobs:
 
       - name: App da pulseira (.rpk)
         working-directory: relogio-miband/band
-        run: npx aiot release
+        run: |
+          npx aiot release
+          rm -rf "$RUNNER_TEMP/rpk" && mkdir "$RUNNER_TEMP/rpk"
+          unzip -qo "$(find dist -name '*.rpk' | head -1)" -d "$RUNNER_TEMP/rpk"
+          node scripts/conferir-rpk.mjs "$RUNNER_TEMP/rpk"
+
+      - name: Tela mínima de teste (.rpk)
+        working-directory: relogio-miband/band-teste
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps
+          cp -r ../band/sign sign
+          npx aiot release
+          rm -rf "$RUNNER_TEMP/rpk-teste" && mkdir "$RUNNER_TEMP/rpk-teste"
+          unzip -qo "$(find dist -name '*.rpk' | head -1)" -d "$RUNNER_TEMP/rpk-teste"
+          node ../band/scripts/conferir-rpk.mjs "$RUNNER_TEMP/rpk-teste"
 
       - name: Juntar os arquivos
         shell: bash
@@ -88,6 +102,7 @@ jobs:
           mkdir -p saida
           cp relogio-miband/android/app/build/outputs/apk/release/app-release.apk saida/metas-pulseira-celular.apk
           cp "$(find relogio-miband/band/dist -name '*.rpk' | head -1)" saida/metas-pulseira.rpk
+          cp "$(find relogio-miband/band-teste/dist -name '*.rpk' | head -1)" saida/metas-teste-tela.rpk
           ls -la saida
 
       - uses: actions/upload-artifact@v4
@@ -103,6 +118,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete miband-teste --yes --cleanup-tag || true
-          gh release create miband-teste saida/metas-pulseira-celular.apk saida/metas-pulseira.rpk \
+          gh release create miband-teste saida/metas-pulseira-celular.apk saida/metas-pulseira.rpk saida/metas-teste-tela.rpk \
             --prerelease --target "$GITHUB_SHA" --title "Metas na Mi Band 10 (teste)" \
             --notes "Instale os dois arquivos desta versão juntos (mesma chave). Commit ${GITHUB_SHA::7}."

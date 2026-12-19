@@ -54,6 +54,10 @@ Esta é a parte que mais dá problema. Siga na ordem:
 4. Abra o Mi Fitness, vá na página do dispositivo e mande **reconectar**. Se pedir, confirme o pareamento na pulseira.
 5. Depois de reconectar, ligue de novo o **compartilhamento de notificações** do sistema no Mi Fitness. Sem isso, chamadas e avisos podem parar de chegar na pulseira.
 
+## Antes do app completo: a tela de teste (opcional)
+
+Junto com o Metas vem o `metas-teste-tela.rpk` ("Metas Teste"). É um app de uma tela só, com um texto e um botão que conta toques. Instale ele primeiro, do mesmo jeito do passo 4: se abrir e o botão contar, o empacotamento está certo e pode instalar o Metas. Depois, desinstale o "Metas Teste" pelo AstroBox.
+
 ## Passo 6: primeiro uso
 
 1. No celular, abra o **Metas Pulseira**. Ele deve mostrar a pulseira encontrada e pedir permissão. Aceite.
@@ -74,6 +78,7 @@ Se você não quiser usar o AstroBox, o Mi Fitness global tem uma página de dep
 
 | O que aconteceu | O que fazer |
 | --- | --- |
+| A pulseira reinicia ao abrir o Metas | Era o defeito da versão 1.0.0 (pacote com `exports` solto), corrigido na 1.0.1. Desinstale a 1.0.0 e instale o par novo. Se continuar, puxe o log em AstroBox → Configurações → Ferramentas extras → Buscar logs e mande. |
 | AstroBox não acha a pulseira | Confira se a pulseira está em "Conectar a um novo celular" e se o Bluetooth do celular está desligado. |
 | AstroBox pede a chave de novo ou recusa | Confira os 32 caracteres da AuthKey, sem espaços. Teste outro servidor no extrator. |
 | Mi Fitness não reconecta | Esqueça a pulseira no Bluetooth do computador **e** do celular, e reconecte pela página do dispositivo no Mi Fitness. |
