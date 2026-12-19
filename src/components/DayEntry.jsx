@@ -81,10 +81,14 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
   return (
     <BottomSheet open onClose={onCancel} title="Anotar">
       <div className="entry-sheet">
-        <span className="entry-goal muted small" style={{ '--c': goal.color }}>
-          <span className="gc-dot" aria-hidden="true" /> {goal.title} · {shortDate(day)}
-          {type.input === 'amount' && <> · {formatAmount(goal, value)}</>}
-        </span>
+        <div className="entry-goal" style={{ '--c': goal.color }}>
+          <span className="gc-dot" aria-hidden="true" />
+          <span className="entry-goal-name">{goal.title}</span>
+          <span className="entry-goal-day">
+            {shortDate(day)}
+            {type.input === 'amount' && <> · {formatAmount(goal, value)}</>}
+          </span>
+        </div>
 
         {type.input === 'toggle' && pendingValue == null && (
           <div className="seg entry-seg" role="group" aria-label={type.seg ? 'Como foi esse dia?' : 'Fez nesse dia?'} style={{ '--c': goal.color }}>
@@ -109,7 +113,7 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
               maxLength={NOTE_MAX}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={value > 0 ? 'Como foi?' : 'O que aconteceu? Anotar ajuda a entender o padrão'}
+              placeholder={value > 0 ? 'Como foi?' : 'O que aconteceu?'}
             />
           </div>
         </div>
@@ -131,7 +135,7 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
         {needsPhoto && <div className="entry-need muted small">Foto obrigatória para contar o dia.</div>}
 
         <div className="composer-bar">
-          <button type="button" className={`icon-btn camera-open${goal.require_photo && !hasPhoto ? ' need' : ''}`} title="Câmera" aria-label="Abrir a câmera" disabled={full} onClick={() => (cameraSupported() ? setCamera(true) : camRef.current?.click())}>
+          <button type="button" className={`icon-btn camera-open${needsPhoto ? ' need' : ''}`} title="Câmera" aria-label="Abrir a câmera" disabled={full} onClick={() => (cameraSupported() ? setCamera(true) : camRef.current?.click())}>
             <Camera size={22} aria-hidden="true" />
           </button>
           <label className={`icon-btn file-icon${full ? ' off' : ''}`} title={`Fotos ou vídeos da galeria (até ${MAX_MEDIA}, vídeo até ${VIDEO_MAX_SECONDS} s e ${VIDEO_MAX_MB} MB)`}>
