@@ -101,6 +101,14 @@ public final class MainActivity extends Activity implements Bridge.Listener {
         return p;
     }
 
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
     private void build() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -108,6 +116,7 @@ public final class MainActivity extends Activity implements Bridge.Listener {
         root.setBackgroundColor(BG);
 
         root.addView(text("Metas na pulseira", 30, TEXT, true));
+        root.addView(text("Versão " + version() + " · use o .rpk com o mesmo número", 13, MUTED, false), gap(2));
         root.addView(text("Deixe este app instalado: é ele que leva as metas da Mi Band para a sua conta.", 15, MUTED, false), gap(6));
 
         LinearLayout band = card();

@@ -1,14 +1,14 @@
 # Como instalar o Metas na Mi Band 10 (.rpk)
 
-Guia passo a passo para colocar o arquivo `metas-pulseira.rpk` na pulseira. Ele foi escrito a partir de relatos de quem já instalou apps de terceiros na Band 9 e na Band 10. **Ainda não foi testado numa pulseira nossa**, então anote o que acontecer de diferente.
+Guia passo a passo para colocar o arquivo `metas-pulseira-<versão>.rpk` na pulseira. Ele foi escrito a partir de relatos de quem já instalou apps de terceiros na Band 9 e na Band 10. **Ainda não foi testado numa pulseira nossa**, então anote o que acontecer de diferente.
 
 ## Antes de começar
 
 - **Pulseira:** precisa ser a **Xiaomi Smart Band 10 comum**. A **Band 10 Pro** com firmware global não aceita apps de terceiros.
 - **Celular:** Android, com o **Mi Fitness** instalado e a pulseira já conectada nele. iPhone não serve para a ponte (o app do celular é Android).
 - **Computador:** Windows, Mac ou Linux, com Bluetooth. É nele que roda o AstroBox (também existe versão para celular).
-- **Arquivos:** use o `.apk` e o `.rpk` **da mesma build**. Os dois são assinados com a mesma chave, e a pulseira só conversa com o app do celular se a chave for igual. Eles estão na pasta `relogio-miband/instalar/` do projeto e na pré-versão `miband-teste` do GitHub.
-- Instale e abra o **Metas Pulseira** (`metas-pulseira-celular.apk`) no celular antes, e libere o app da economia de bateria.
+- **Arquivos:** use o `.apk` e o `.rpk` **da mesma build**: o nome dos dois termina com o mesmo número, por exemplo `metas-pulseira-celular-1.0.2-b5.apk` e `metas-pulseira-1.0.2-b5.rpk` (o `b5` é o número da build). O app do celular também mostra a versão embaixo do título. Os dois são assinados com a mesma chave, e a pulseira só conversa com o app do celular se a chave for igual. Eles estão na pasta `relogio-miband/instalar/` do projeto e na pré-versão `miband-teste` do GitHub.
+- Instale e abra o **Metas Pulseira** (`metas-pulseira-celular-<versão>.apk`) no celular antes, e libere o app da economia de bateria.
 
 ## Passo 1: pegar a chave da pulseira (AuthKey)
 
@@ -40,7 +40,7 @@ A pulseira só aceita um "dono" por vez, então ela vai sair do Mi Fitness por a
 
 1. No AstroBox, abra a página da pulseira conectada.
 2. Na parte de **apps rápidos** (quick apps), toque na engrenagem/configuração e depois em **+**.
-3. Escolha `metas-pulseira.rpk` e espere a animação de instalação terminar.
+3. Escolha `metas-pulseira-<versão>.rpk` e espere a animação de instalação terminar.
 4. O ícone **Metas** aparece na lista de apps da pulseira.
 5. **Feche o AstroBox por completo.** Ele não é usado no dia a dia, só para instalar ou atualizar.
 
@@ -56,7 +56,7 @@ Esta é a parte que mais dá problema. Siga na ordem:
 
 ## Antes do app completo: a tela de teste (opcional)
 
-Junto com o Metas vem o `metas-teste-tela.rpk` ("Metas Teste"). É um app de uma tela só, com um texto e um botão que conta toques. Instale ele primeiro, do mesmo jeito do passo 4: se abrir e o botão contar, o empacotamento está certo e pode instalar o Metas. Depois, desinstale o "Metas Teste" pelo AstroBox.
+Junto com o Metas vem o `metas-teste-tela-<versão>.rpk` ("Metas Teste"). É um app de uma tela só, com um texto e um botão que conta toques. Instale ele primeiro, do mesmo jeito do passo 4: se abrir e o botão contar, o empacotamento está certo e pode instalar o Metas. Depois, desinstale o "Metas Teste" pelo AstroBox.
 
 ## Passo 6: primeiro uso
 

@@ -44,8 +44,11 @@ A pulseira não tem internet e só conversa com um app Android que tenha o **mes
 
 O GitHub Actions (workflow **Mi Band 10**) gera os dois arquivos a cada push que mexe em `relogio-miband/`. Eles ficam no artefato `metas-mi-band-10`:
 
-- `metas-pulseira-celular.apk`: o app do celular;
-- `metas-pulseira.rpk`: o app da pulseira.
+- `metas-pulseira-celular-<versão>.apk`: o app do celular;
+- `metas-pulseira-<versão>.rpk`: o app da pulseira;
+- `metas-teste-tela-<versão>.rpk`: tela mínima para conferir se o pacote abre.
+
+A versão vem de `band/src/manifest.json` (o .apk usa o mesmo número). Sem os segredos da chave, o nome ganha também o número da build (`-b12`): só instale juntos arquivos com o mesmo final.
 
 **Chave fixa (recomendado):** em GitHub → Settings → Secrets and variables → Actions, crie dois segredos:
 

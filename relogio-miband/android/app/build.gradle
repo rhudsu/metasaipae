@@ -10,6 +10,9 @@ if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
 def signValue = { String env, String key -> System.getenv(env) ?: props.getProperty(key) }
 def storePath = signValue("MIBAND_KEYSTORE", "storeFile")
 
+// A versão vem do manifest da pulseira, para os dois apps saírem sempre com o mesmo número.
+def band = new groovy.json.JsonSlurper().parse(rootProject.file("../band/src/manifest.json"))
+
 android {
     namespace "app.metasaipae.pulseira"
     compileSdk 35
@@ -18,8 +21,8 @@ android {
         applicationId "app.metasaipae.pulseira"
         minSdk 24
         targetSdk 30
-        versionCode 1
-        versionName "1.0.0"
+        versionCode band.versionCode as int
+        versionName band.versionName
     }
 
     signingConfigs {

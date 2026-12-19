@@ -99,10 +99,15 @@ jobs:
       - name: Juntar os arquivos
         shell: bash
         run: |
+          VER=$(node -p "require('./relogio-miband/band/src/manifest.json').versionName")
+          VER_TESTE=$(node -p "require('./relogio-miband/band-teste/src/manifest.json').versionName")
+          # Sem os segredos, cada build tem chave própria: o número da build no nome mostra quais arquivos andam juntos.
+          if [ -z "$MIBAND_KEYSTORE_B64" ]; then VER="$VER-b$GITHUB_RUN_NUMBER"; fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
           mkdir -p saida
-          cp relogio-miband/android/app/build/outputs/apk/release/app-release.apk saida/metas-pulseira-celular.apk
-          cp "$(find relogio-miband/band/dist -name '*.rpk' | head -1)" saida/metas-pulseira.rpk
-          cp "$(find relogio-miband/band-teste/dist -name '*.rpk' | head -1)" saida/metas-teste-tela.rpk
+          cp relogio-miband/android/app/build/outputs/apk/release/app-release.apk "saida/metas-pulseira-celular-$VER.apk"
+          cp "$(find relogio-miband/band/dist -name '*.rpk' | head -1)" "saida/metas-pulseira-$VER.rpk"
+          cp "$(find relogio-miband/band-teste/dist -name '*.rpk' | head -1)" "saida/metas-teste-tela-$VER_TESTE.rpk"
           ls -la saida
 
       - uses: actions/upload-artifact@v4
@@ -118,6 +123,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete miband-teste --yes --cleanup-tag || true
-          gh release create miband-teste saida/metas-pulseira-celular.apk saida/metas-pulseira.rpk saida/metas-teste-tela.rpk \
-            --prerelease --target "$GITHUB_SHA" --title "Metas na Mi Band 10 (teste)" \
+          gh release create miband-teste saida/* \
+            --prerelease --target "$GITHUB_SHA" --title "Metas na Mi Band 10 $VER (teste)" \
             --notes "Instale os dois arquivos desta versão juntos (mesma chave). Commit ${GITHUB_SHA::7}."
