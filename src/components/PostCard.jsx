@@ -102,7 +102,7 @@ export default function PostCard({ post, checkins, canDelete, onDelete, onEdit }
         </p>
       )}
       <PostMedia media={media} alt={post.text ? `Foto: ${plainText(post.text)}` : `Foto de ${post.profiles.name}`} onOpen={setViewing} />
-      <PhotoViewer src={viewing !== null ? media[viewing]?.url : null} alt={plainText(post.text) || `Foto de ${post.profiles.name}`} onClose={() => setViewing(null)} />
+      <PhotoViewer src={viewing !== null ? media[viewing]?.url : null} kind={viewing !== null ? media[viewing]?.kind : 'image'} alt={plainText(post.text) || `Foto de ${post.profiles.name}`} onClose={() => setViewing(null)} />
       {post.goals && <GoalChip goal={post.goals} checkins={checkins} />}
 
       {!post.pending && !post.sending && <div className="reactions" role="group" aria-label="Reações">
