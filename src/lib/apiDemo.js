@@ -305,17 +305,19 @@ export async function isGroupAdmin(groupId) {
   return g?.owner_id === ME || db.members.some((m) => m.group_id === groupId && m.user_id === ME && m.role === 'admin')
 }
 
-export function setCheckin(goal, day, value, note = null, photo_url = null) {
-  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url]
+export function setCheckin(goal, day, value, note = null, photo_url = null, media) {
+  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url, ...(media !== undefined ? [media] : [])]
   return trackCheckin(args, () => queuedSetCheckin(...args))
 }
 
-const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note = null, photo_url = null) => {
+const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note = null, photo_url = null, media) => {
   if (offline()) throw netFail()
   await pause()
   if (value > 0 && goal.require_photo && !photo_url) throw new Error('Esta meta exige uma foto para contar o dia')
-  db.checkins = db.checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
-  if (value !== 0 || note || photo_url) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null })
+  const before = db.checkins.find((c) => c.goal_id === goal.id && c.day === day)
+  const kept = media !== undefined ? (media?.length ? media : null) : before?.media || null
+  db.checkins = db.checkins.filter((c) => c !== before)
+  if (value !== 0 || note || photo_url || kept) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null, media: kept })
   save()
 })
 

@@ -80,7 +80,7 @@ export const deleteGoal = queueable('deleteGoal', async (id) => {
 export async function getCheckins({ userId, goalId, days = 371 }) {
   const readAt = Date.now()
   const from = toKey(addDays(today(), -days))
-  let q = supabase.from('checkins').select('goal_id, day, value, note, photo_url').gte('day', from)
+  let q = supabase.from('checkins').select('goal_id, day, value, note, photo_url, media').gte('day', from)
   let gq = supabase.from('goals').select(SLIP_SELECT).eq('type', 'avoid').eq('track_slips', true).eq('archived', false)
   let iq = supabase.from('checkin_invalidations').select(userId ? `${INV_SELECT}, goals!inner(user_id)` : INV_SELECT)
   if (userId) {
@@ -114,20 +114,19 @@ export async function isGroupAdmin(groupId) {
   return check(await supabase.rpc('is_admin', { g: groupId }))
 }
 
-async function rawSetCheckin(goal, day, value, note = null, photo_url = null) {
+async function rawSetCheckin(goal, day, value, note = null, photo_url = null, media) {
   photo_url = await sendPhoto(goal.user_id, photo_url)
-  if (value === 0 && !note && !photo_url) {
+  if (media) media = await Promise.all(media.map(async (m) => ({ kind: m.kind, url: await sendPhoto(goal.user_id, m.url) })))
+  if (value === 0 && !note && !photo_url && !media?.length) {
     return check(await supabase.from('checkins').delete().eq('goal_id', goal.id).eq('day', day))
   }
-  return check(
-    await supabase
-      .from('checkins')
-      .upsert({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null }, { onConflict: 'goal_id,day' })
-  )
+  const row = { goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null }
+  if (media !== undefined) row.media = media?.length ? media : null
+  return check(await supabase.from('checkins').upsert(row, { onConflict: 'goal_id,day' }))
 }
 
-export function setCheckin(goal, day, value, note = null, photo_url = null) {
-  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url]
+export function setCheckin(goal, day, value, note = null, photo_url = null, media) {
+  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url, ...(media !== undefined ? [media] : [])]
   return trackCheckin(args, () => queuedSetCheckin(...args))
 }
 const queuedSetCheckin = queueable('setCheckin', rawSetCheckin)
@@ -137,7 +136,7 @@ export async function getCheckinsForGoals(goalIds, days = 120) {
   const readAt = Date.now()
   const from = toKey(addDays(today(), -days))
   const [rows, slipGoals, invs] = await Promise.all([
-    supabase.from('checkins').select('goal_id, user_id, day, value, note, photo_url').in('goal_id', goalIds).gte('day', from),
+    supabase.from('checkins').select('goal_id, user_id, day, value, note, photo_url, media').in('goal_id', goalIds).gte('day', from),
     supabase.from('goals').select(SLIP_SELECT).in('id', goalIds).eq('type', 'avoid').eq('track_slips', true).eq('archived', false),
     supabase.from('checkin_invalidations').select(INV_SELECT).in('goal_id', goalIds),
   ])

@@ -24,10 +24,12 @@ export function overlayCheckins(rows, inScope, readAt = Date.now()) {
   if (!ops.length) return rows
   let out = rows
   for (const { args } of ops) {
-    const [goal, day, value, note, photo_url] = args
-    out = out.filter((r) => !(r.goal_id === goal.id && r.day === day))
-    if (value !== 0 || note || photo_url)
-      out.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null })
+    const [goal, day, value, note, photo_url, media] = args
+    const before = out.find((r) => r.goal_id === goal.id && r.day === day)
+    const kept = args.length > 5 ? (media?.length ? media : null) : before?.media || null
+    out = out.filter((r) => r !== before)
+    if (value !== 0 || note || photo_url || kept)
+      out.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null, media: kept })
   }
   return out
 }
