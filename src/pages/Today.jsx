@@ -16,7 +16,7 @@ import CheckinControl from '../components/CheckinControl'
 import GoalProgress from '../components/GoalProgress'
 import Skeleton from '../components/Skeleton'
 import Streak from '../components/Streak'
-import { ArrowUpDown, Camera, CalendarDays, ChevronsUp, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
+import { ArrowUpDown, Camera, CalendarDays, ChevronDown, ChevronsUp, ChevronUp, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import ProjectCard from '../components/ProjectCard'
 import DayEntry, { entryMedia } from '../components/DayEntry'
@@ -45,6 +45,7 @@ export default function Today() {
   const [error, setError] = useState('')
   const [dayKey, setDayKey] = useState(toKey(today()))
   const [editing, setEditing] = useState(null)
+  const [openOff, setOpenOff] = useState([])
   const [picking, setPicking] = useState(false)
   const [creating, setCreating] = useState(false)
   const [projects, setProjects] = usePersisted(`today-projects:${user.id}`, [])
@@ -251,6 +252,12 @@ export default function Today() {
         return (
           <div key={g.id} className="goal-slot">
           {off && i === results.length && <h3 className="section-title off-day-title">Não é dia {isToday ? 'hoje' : 'neste dia'}</h3>}
+          {off && !openOff.includes(g.id) && !isEditing ? (
+            <button type="button" className="card goal-card off-day off-mini" style={{ borderLeftColor: g.color }} aria-expanded="false" onClick={() => setOpenOff((l) => [...l, g.id])}>
+              <span className="goal-name">{g.title}</span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
+          ) : (
           <section className={`card goal-card${done ? ' is-done' : ''}${off ? ' off-day' : ''}`} style={{ borderLeftColor: g.color }}>
             <div className="goal-head">
               <Link to={`/meta/${g.id}`} className="goal-title">
@@ -270,6 +277,11 @@ export default function Today() {
                 </span>
               </Link>
               {typeOf(g).input === 'toggle' && control}
+              {off && (
+                <button type="button" className="icon-btn off-collapse" aria-label="Recolher meta" aria-expanded="true" onClick={() => setOpenOff((l) => l.filter((x) => x !== g.id))}>
+                  <ChevronUp size={18} aria-hidden="true" />
+                </button>
+              )}
             </div>
             {(g.group_goals || ch) && (
               <div className="group-line">
@@ -318,6 +330,7 @@ export default function Today() {
               />
             )}
           </section>
+          )}
           </div>
         )
       })}

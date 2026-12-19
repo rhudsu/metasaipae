@@ -1276,6 +1276,9 @@ input[type='password']::-ms-reveal { display: none; }
 .goal-card.off-day { opacity: 0.55; }
 .goal-card.off-day:focus-within { opacity: 1; }
 .off-day-title { margin-top: var(--space-2); }
+.off-mini { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; padding: 10px 14px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.off-mini .goal-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-collapse { margin-left: auto; align-self: flex-start; }
 .goal-slot { display: contents; }
 .organize-btn { margin-left: auto; align-self: center; }
 .mark-sub { margin: -4px 0 var(--space-3); }
