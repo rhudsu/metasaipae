@@ -31,6 +31,15 @@ final class Handlers {
         return sp.getString("name", "");
     }
 
+    // A ponte só roda para quem usa pulseira. Quem já estava conectado antes desta opção existir continua ligado.
+    boolean enabled() {
+        return sp.getBoolean("ponte", token() != null);
+    }
+
+    void setEnabled(boolean on) {
+        sp.edit().putBoolean("ponte", on).apply();
+    }
+
     long lastSync() {
         return sp.getLong("lastSync", 0);
     }

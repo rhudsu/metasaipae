@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_hoje">Hoje</string>
+    <string name="w_meta">Uma meta</string>
+    <string name="w_quadros">Quadradinhos</string>
+    <string name="w_tempo">Cronômetro</string>
+    <string name="w_amigos">Amigos</string>
+    <string name="w_freq">Frequência</string>
+    <string name="d_hoje">As metas do dia, com botão para marcar</string>
+    <string name="d_meta">Uma meta à sua escolha, com o progresso</string>
+    <string name="d_quadros">Até 6 metas em uma linha, para marcar rápido</string>
+    <string name="d_tempo">Cronômetro de uma meta de tempo</string>
+    <string name="d_amigos">O último post dos amigos, com reações</string>
+    <string name="d_freq">As últimas 20 semanas de uma meta</string>
+    <string name="atualizar">Atualizar</string>
+    <string name="descartar">Descartar</string>
+</resources>

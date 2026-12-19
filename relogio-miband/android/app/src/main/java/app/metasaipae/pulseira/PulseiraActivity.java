@@ -16,8 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-// Tela do app no celular: mostra se a pulseira está ligada, a conta e o que passou pela ponte.
-public final class MainActivity extends Activity implements Bridge.Listener {
+// Tela da pulseira no celular (a casca do site é o LauncherActivity do manifesto): liga a ponte e mostra se a pulseira está ligada, a conta e o que passou pela ponte.
+public final class PulseiraActivity extends Activity implements Bridge.Listener {
     private static final int BG = Color.parseColor("#111722");
     private static final int SURFACE = Color.parseColor("#1a2130");
     private static final int TEXT = Color.parseColor("#f8fafc");
@@ -31,6 +31,8 @@ public final class MainActivity extends Activity implements Bridge.Listener {
     private TextView account;
     private TextView log;
     private Button disconnect;
+    private Button toggle;
+    private LinearLayout details;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -46,7 +48,7 @@ public final class MainActivity extends Activity implements Bridge.Listener {
     protected void onResume() {
         super.onResume();
         bridge.addListener(this);
-        bridge.start();
+        if (bridge.handlers.enabled()) bridge.start();
         changed();
     }
 
@@ -116,38 +118,56 @@ public final class MainActivity extends Activity implements Bridge.Listener {
         root.setBackgroundColor(BG);
 
         root.addView(text("Metas na pulseira", 30, TEXT, true));
-        root.addView(text("Versão " + version() + " · use o .rpk com o mesmo número", 13, MUTED, false), gap(2));
-        root.addView(text("Deixe este app instalado: é ele que leva as metas da Mi Band para a sua conta.", 15, MUTED, false), gap(6));
+        root.addView(text("Versão " + version() + " · use na pulseira o .rpk com o mesmo número", 13, MUTED, false), gap(2));
+        root.addView(text("Para quem usa a Xiaomi Smart Band 10. Ligada, o app fica em segundo plano, com uma notificação fixa, levando as metas da pulseira para a sua conta.", 15, MUTED, false), gap(6));
+
+        toggle = button("Ligar a pulseira", true, v -> setEnabled(!bridge.handlers.enabled()));
+        root.addView(toggle, gap(20));
+
+        details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        root.addView(details, gap(0));
 
         LinearLayout band = card();
         band.addView(text("Pulseira", 13, MUTED, false));
         state = text("", 18, TEXT, true);
         band.addView(state, gap(4));
-        root.addView(band, gap(20));
+        details.addView(band, gap(20));
 
         LinearLayout acc = card();
         acc.addView(text("Conta do Metas com Amigos", 13, MUTED, false));
         account = text("", 16, TEXT, false);
         acc.addView(account, gap(4));
-        root.addView(acc, gap(12));
+        details.addView(acc, gap(12));
 
-        root.addView(button("Abrir o Metas na pulseira", true, v -> bridge.openOnBand()), gap(20));
-        root.addView(button("Procurar a pulseira de novo", false, v -> bridge.restart()), gap(10));
-        root.addView(button("Não deixar o sistema fechar este app", false, v -> startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))), gap(10));
+        details.addView(button("Abrir o Metas na pulseira", true, v -> bridge.openOnBand()), gap(20));
+        details.addView(button("Procurar a pulseira de novo", false, v -> bridge.restart()), gap(10));
+        details.addView(button("Não deixar o sistema fechar este app", false, v -> startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))), gap(10));
         disconnect = button("Desconectar a conta desta pulseira", false, v -> confirmDisconnect());
         disconnect.setTextColor(BAD);
-        root.addView(disconnect, gap(10));
+        details.addView(disconnect, gap(10));
 
-        root.addView(text("O que aconteceu", 13, MUTED, false), gap(24));
+        details.addView(text("O que aconteceu", 13, MUTED, false), gap(24));
         log = text("", 13, MUTED, false);
         log.setTypeface(Typeface.MONOSPACE);
-        root.addView(log, gap(6));
+        details.addView(log, gap(6));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
         scroll.setFillViewport(true);
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    private void setEnabled(boolean on) {
+        bridge.handlers.setEnabled(on);
+        if (on) {
+            BridgeService.start(this);
+            bridge.start();
+        } else {
+            BridgeService.stop(this);
+        }
+        changed();
     }
 
     private void confirmDisconnect() {
@@ -161,6 +181,10 @@ public final class MainActivity extends Activity implements Bridge.Listener {
 
     @Override
     public void changed() {
+        boolean on = bridge.handlers.enabled();
+        details.setVisibility(on ? View.VISIBLE : View.GONE);
+        toggle.setText(on ? "Desligar a pulseira" : "Ligar a pulseira");
+        if (!on) return;
         state.setText(bridge.state);
         state.setTextColor(bridge.ready ? OK : PRIMARY);
         Handlers h = bridge.handlers;

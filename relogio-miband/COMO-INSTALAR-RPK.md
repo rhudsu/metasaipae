@@ -8,7 +8,7 @@ Guia passo a passo para colocar o arquivo `metas-pulseira-<versão>.rpk` na puls
 - **Celular:** Android, com o **Mi Fitness** instalado e a pulseira já conectada nele. iPhone não serve para a ponte (o app do celular é Android).
 - **Computador:** Windows, Mac ou Linux, com Bluetooth. É nele que roda o AstroBox (também existe versão para celular).
 - **Arquivos:** use o `.apk` e o `.rpk` **da mesma build**: o nome dos dois termina com o mesmo número, por exemplo `metas-pulseira-celular-1.0.2-b5.apk` e `metas-pulseira-1.0.2-b5.rpk` (o `b5` é o número da build). O app do celular também mostra a versão embaixo do título. Os dois são assinados com a mesma chave, e a pulseira só conversa com o app do celular se a chave for igual. Eles estão na pasta `relogio-miband/instalar/` do projeto e na pré-versão `miband-teste` do GitHub.
-- Instale e abra o **Metas Pulseira** (`metas-pulseira-celular-<versão>.apk`) no celular antes, e libere o app da economia de bateria.
+- Instale e abra o **Metas** (`metas-pulseira-celular-<versão>.apk`) no celular antes, e libere o app da economia de bateria.
 
 ## Passo 1: pegar a chave da pulseira (AuthKey)
 
@@ -60,7 +60,7 @@ Junto com o Metas vem o `metas-teste-tela-<versão>.rpk` ("Metas Teste"). É um 
 
 ## Passo 6: primeiro uso
 
-1. No celular, abra o **Metas Pulseira**. Ele deve mostrar a pulseira encontrada e pedir permissão. Aceite.
+1. No celular, abra o **Metas**, segure o ícone → **Pulseira** (ou Configurações → Relógio → Mi Band → Abrir) e toque em **Ligar a pulseira**. Ele deve mostrar a pulseira encontrada e pedir permissão. Aceite.
 2. Na pulseira, abra o **Metas** e toque em **Conectar**. Aparece um código de 6 dígitos.
 3. No app Metas (site), vá em **Configurações → Relógio** e digite o código.
 
@@ -83,7 +83,7 @@ Se você não quiser usar o AstroBox, o Mi Fitness global tem uma página de dep
 | AstroBox pede a chave de novo ou recusa | Confira os 32 caracteres da AuthKey, sem espaços. Teste outro servidor no extrator. |
 | Mi Fitness não reconecta | Esqueça a pulseira no Bluetooth do computador **e** do celular, e reconecte pela página do dispositivo no Mi Fitness. |
 | Notificações pararam | Ligue de novo o compartilhamento de notificações no Mi Fitness. |
-| Pulseira diz "Sem conexão com o celular" | Abra o Metas Pulseira, confira se a notificação fixa está aparecendo, e se `.apk` e `.rpk` são da mesma build. Em celular Xiaomi, ligue a inicialização automática do Metas Pulseira e do Mi Fitness. |
+| Pulseira diz "Sem conexão com o celular" | Abra a tela Pulseira do app Metas, confira se a notificação fixa está aparecendo, e se `.apk` e `.rpk` são da mesma build. Em celular Xiaomi, ligue a inicialização automática do Metas e do Mi Fitness. |
 | O app do celular não acha a pulseira | Pode ser o bloqueio do Mi Fitness global a apps sem autorização da Xiaomi. Veja `VIABILIDADE-PRATICA.md`. |
 
 ## Fontes

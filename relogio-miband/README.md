@@ -3,11 +3,45 @@
 App do Metas com Amigos para a Mi Band 10, com as mesmas funções do Metas no Amazfit Bip 6.
 
 ```
-Mi Band 10  ⇄ Bluetooth (Mi Fitness)  ⇄  App "Metas Pulseira" no Android  ⇄ internet ⇄  Supabase  ⇄  PWA
+Mi Band 10  ⇄ Bluetooth (Mi Fitness)  ⇄  App "Metas" no Android  ⇄ internet ⇄  Supabase  ⇄  PWA
  band/ (Vela JS, .rpk)                     android/ (Java, .apk)                       rpc watch_*
 ```
 
 A pulseira não tem internet e só conversa com um app Android que tenha o **mesmo nome de pacote** (`app.metasaipae.pulseira`) e a **mesma assinatura**. Por isso são dois apps, gerados juntos. Não funciona com iPhone. O banco é o mesmo do Bip 6 (funções `watch_*`), sem migração nova.
+
+O mesmo app Android também é a **casca do site**: o ícone "Metas" abre https://metasaipae.vercel.app em tela cheia pelo Chrome (Trusted Web Activity). A pulseira é opcional e fica desligada até a pessoa ligar.
+
+## Casca do site (Android)
+
+- **Abertura:** o `LauncherActivity` da biblioteca `androidbrowserhelper`, configurado no `AndroidManifest.xml`. Login, lembretes, câmera e offline são os do próprio site no Chrome.
+- **Links:** convites e outros links de `metasaipae.vercel.app` abrem no app.
+- **Pulseira:** `PulseiraActivity`, aberta em Configurações → Relógio → Mi Band → Abrir, ou segurando o ícone do app.
+- **Barra de endereço:** para ela sumir, publique `public/.well-known/assetlinks.json` com a digital SHA-256 da chave fixa. O workflow mostra a digital no resumo da execução e avisa quando falta:
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.metasaipae.pulseira",
+      "sha256_cert_fingerprints": ["DIGITAL DA CHAVE FIXA"]
+    }
+  }
+]
+```
+
+- **Não mude** o nome do pacote nem a chave: a pulseira e o `assetlinks.json` dependem dos dois.
+
+## Widgets (Android)
+
+Seis widgets de tela inicial: **Hoje**, **Uma meta**, **Quadradinhos**, **Cronômetro**, **Amigos** e **Frequência**. O desenho de referência está em `mockups/widgets.html`.
+
+- **Conta:** o login do site fica no Chrome e o app não o vê. Por isso os widgets se conectam como um relógio: `ConectarActivity` pede um código e abre Configurações → Relógio com ele preenchido.
+- **Dados:** `Sync` usa as funções `watch_*`. Frequência precisa da migração `supabase/migrations/026_widget_frequencia.sql`.
+- **Sem internet:** o toque aparece na hora e entra numa fila (`Store`); `SyncJob` envia quando a conexão volta.
+- **Atualização:** a cada toque e a cada 30 minutos, que é o mínimo do Android. O que é marcado no site pode levar esse tempo para aparecer.
+- **Código:** `Goals` (regras), `Store` (dados e fila), `Sync` (internet), `Widgets` (desenho), `WidgetReceiver` (toques). Um widget novo precisa de uma classe que estende `BaseWidget`, um `res/xml/widget_*.xml`, um layout e a entrada no manifesto.
 
 ## Pastas
 
@@ -69,7 +103,7 @@ cd ../band && npm install && npx aiot release                  # gera dist/*.rpk
 
 ## Instalar
 
-1. **Celular (Android):** instale o `.apk` e abra o **Metas Pulseira**. Ele procura a pulseira pelo Mi Fitness e pede permissão. Aceite. Toque em "Não deixar o sistema fechar este app" e libere o app da economia de bateria.
+1. **Celular (Android):** instale o `.apk` e abra o **Metas**, entre em **Configurações → Relógio → Mi Band → Abrir** (ou segure o ícone do app → **Pulseira**) e toque em **Ligar a pulseira**. Ele procura a pulseira pelo Mi Fitness e pede permissão. Aceite. Toque em "Não deixar o sistema fechar este app" e libere o app da economia de bateria.
 2. **Pulseira:** instale o `.rpk` (passo a passo em `COMO-INSTALAR-RPK.md`). No Mi Fitness global, a página de apps de terceiros fica escondida e só abre pelo computador, com ADB (projeto xiaomi-band-development). O caminho mais simples é o AstroBox: ele usa a chave da pulseira tirada dos logs do Mi Fitness, e depois você volta a usar o Mi Fitness normalmente. A Band 10 **Pro** com firmware global não aceita apps de terceiros.
 3. Na pulseira, abra o **Metas** e toque em **Conectar**. Digite o código de 6 dígitos no app, em **Configurações → Relógio**.
 
@@ -77,11 +111,11 @@ cd ../band && npm install && npx aiot release                  # gera dist/*.rpk
 
 Veja também `VIABILIDADE-PRATICA.md`: a versão global do Mi Fitness pode bloquear a conversa para apps que a Xiaomi não autorizou.
 
-- Em celular Xiaomi, ligue a **inicialização automática** do Metas Pulseira e do Mi Fitness, e deixe a bateria de ambos em "sem restrições".
+- Em celular Xiaomi, ligue a **inicialização automática** do Metas e do Mi Fitness, e deixe a bateria de ambos em "sem restrições".
 
 - O app do celular mostra o estado da ponte e um registro do que aconteceu.
 - "Pulseira não conectada ao Mi Fitness": abra o Mi Fitness e confira se a pulseira está ligada a ele.
 - A pulseira diz "Sem conexão com o celular":
-  - confira se o Metas Pulseira está aberto, ou com a notificação fixa;
+  - confira se a pulseira está ligada no app Metas, ou com a notificação fixa;
   - confira se o `.apk` e o `.rpk` têm a mesma chave (a Xiaomi recusa em silêncio quando não têm).
 - Se você trocou de chave, desinstale os dois e instale de novo.

@@ -15,7 +15,7 @@ def band = new groovy.json.JsonSlurper().parse(rootProject.file("../band/src/man
 
 android {
     namespace "app.metasaipae.pulseira"
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "app.metasaipae.pulseira"
@@ -58,6 +58,8 @@ android {
 }
 
 dependencies {
+    // Casca: abre o site em tela cheia pelo Chrome (Trusted Web Activity).
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.4"
     // SDK da Xiaomi (não vai para o git): scripts/baixar-sdk-xiaomi.sh coloca o arquivo em app/libs/.
     implementation files("libs/xms-wearable-lib_1.4_release.aar")
 }

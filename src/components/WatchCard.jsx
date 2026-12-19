@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Watch } from 'lucide-react'
 import { confirmWatch, disconnectWatch, getWatches } from '../lib/api'
 import { timeAgo } from '../lib/dates'
 import { fail, notify } from '../lib/notice'
+import { BAND_SCREEN, inAndroidApp } from '../lib/install'
 import { useConfirm } from './Confirm'
 import WatchPrefs from './WatchPrefs'
 
@@ -15,7 +17,11 @@ const lastUse = (w) => {
 // Conecta um relógio Amazfit (Zepp OS): o relógio mostra 6 dígitos e a pessoa digita aqui.
 export default function WatchCard({ userId }) {
   const confirm = useConfirm()
-  const [code, setCode] = useState('')
+  // Os widgets do app Android abrem esta tela com o código pronto: falta só a pessoa confirmar.
+  const [params, setParams] = useSearchParams()
+  const [fromWidget] = useState(() => (params.get('widget') || '').replace(/\D/g, '').slice(0, 6))
+  const [code, setCode] = useState(fromWidget)
+  const card = useRef(null)
   const [busy, setBusy] = useState(false)
   const [watches, setWatches] = useState([])
 
@@ -23,6 +29,9 @@ export default function WatchCard({ userId }) {
   useEffect(() => {
     load()
   }, [userId])
+  useEffect(() => {
+    if (fromWidget) card.current?.scrollIntoView({ block: 'center' })
+  }, [])
 
   async function submit(e) {
     e.preventDefault()
@@ -32,6 +41,7 @@ export default function WatchCard({ userId }) {
     try {
       const res = await confirmWatch(digits)
       setCode('')
+      if (fromWidget) setParams({}, { replace: true })
       notify(`${res?.device_name || 'Relógio'} conectado. Em alguns segundos as metas aparecem nele.`, 'info')
       setTimeout(load, 4000)
     } catch (err) {
@@ -52,11 +62,23 @@ export default function WatchCard({ userId }) {
   }
 
   return (
-    <section className="card settings-card">
+    <section ref={card} className="card settings-card">
       <h2 className="card-title">Relógio</h2>
       <small className="muted">
-        No Amazfit, abra o app Metas e toque em Conectar. Digite aqui o código que aparecer na tela do relógio.
+        No Amazfit ou na Mi Band, abra o app Metas e toque em Conectar. Digite aqui o código que aparecer na tela do relógio.
       </small>
+      {fromWidget && code === fromWidget && <p className="small">Confira se o código é o mesmo da tela anterior e toque em Conectar para ligar os widgets.</p>}
+      {inAndroidApp() && (
+        <div className="push-row">
+          <span>
+            Mi Band
+            <small className="muted">Ligue a pulseira a este celular.</small>
+          </span>
+          <a className="btn small" href={BAND_SCREEN}>
+            Abrir
+          </a>
+        </div>
+      )}
       <form className="watch-pair" onSubmit={submit}>
         <input
           aria-label="Código do relógio"

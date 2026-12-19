@@ -102,6 +102,11 @@ final class Bridge {
     }
 
     void restart() {
+        stop();
+        start();
+    }
+
+    void stop() {
         main.removeCallbacks(retry);
         if (listeningTo != null && messageApi != null) {
             try {
@@ -112,11 +117,13 @@ final class Bridge {
         listeningTo = null;
         nodeId = null;
         running = false;
-        start();
+        ready = false;
+        state = "Procurando a pulseira…";
     }
 
     private void later() {
         main.removeCallbacks(retry);
+        if (!running) return;
         main.postDelayed(retry, 10000);
     }
 
@@ -125,6 +132,7 @@ final class Bridge {
         try {
             nodeApi.getConnectedNodes()
                 .addOnSuccessListener(nodes -> {
+                    if (!running) return;
                     if (nodes == null || nodes.isEmpty()) {
                         setState("Pulseira não conectada ao Mi Fitness", false);
                         later();
@@ -147,6 +155,7 @@ final class Bridge {
 
     private void checkPermission() {
         final String id = nodeId;
+        if (!running || id == null) return;
         authApi.checkPermission(id, Permission.DEVICE_MANAGER)
             .addOnSuccessListener(granted -> {
                 if (Boolean.TRUE.equals(granted)) listen();
@@ -156,6 +165,7 @@ final class Bridge {
     }
 
     private void requestPermission() {
+        if (!running || nodeId == null) return;
         setState("Pedindo permissão ao Mi Fitness…", false);
         authApi.requestPermission(nodeId, Permission.DEVICE_MANAGER, Permission.NOTIFY)
             .addOnSuccessListener(perms -> listen())
@@ -169,7 +179,7 @@ final class Bridge {
 
     private void listen() {
         final String id = nodeId;
-        if (id == null) return;
+        if (!running || id == null) return;
         if (id.equals(listeningTo)) {
             setState("Conectado à " + label(), true);
             return;

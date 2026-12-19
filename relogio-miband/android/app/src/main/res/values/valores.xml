@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Metas</string>
+    <string name="pulseira">Pulseira</string>
+    <string name="marcar_hoje">Marcar hoje</string>
+    <string name="nova_meta">Nova meta</string>
+    <color name="fundo">#111722</color>
+    <color name="icone">#111318</color>
+    <!-- O app confia no site; a outra metade é o site confiar no app (public/.well-known/assetlinks.json). -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://metasaipae.vercel.app\"}}]</string>
+</resources>

@@ -14,7 +14,24 @@ if (typeof window !== 'undefined') {
 }
 
 export const isStandalone = () =>
-  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+  inAndroidApp() || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+
+const ANDROID_APP = 'app.metasaipae.pulseira'
+
+// O app Android (relogio-miband/android) abre o site com ?app=android; num convite ou link, só o referrer diz que veio dele.
+export function detectAndroidApp(search, referrer, store) {
+  if (new URLSearchParams(search).get('app') === 'android' || referrer.startsWith(`android-app://${ANDROID_APP}`)) store.setItem('app-android', '1')
+  return store.getItem('app-android') === '1'
+}
+
+let androidApp = false
+try {
+  androidApp = detectAndroidApp(window.location.search, document.referrer, window.sessionStorage)
+} catch {}
+export const inAndroidApp = () => androidApp
+
+// Abre a tela da pulseira, que é nativa.
+export const BAND_SCREEN = `intent://pulseira#Intent;scheme=metas;package=${ANDROID_APP};end`
 
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 

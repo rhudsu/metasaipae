@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup: widgets do Metas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Roboto:wght@400;500;700&display=swap" />
+<style>
+/* Cores de src/styles.css. Os widgets usam Roboto porque o Android não garante fonte própria em widget. */
+:root {
+  --bg: #111722; --surface: #1a2130; --surface-2: #232c3d; --border: #323c4f;
+  --text: #f8fafc; --muted: #b4bfcc; --primary: #f97316; --primary-text: #fdba74; --on-primary: #0f172a;
+  --empty: #263042; --warn: #facc15; --ok: #86efac;
+  --wall: linear-gradient(170deg, #27435c 0%, #37616b 42%, #8a7f66 78%, #b98955 100%);
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #f4f6fa; --surface: #fff; --surface-2: #eef2f7; --border: #d5dce6;
+  --text: #0f172a; --muted: #4b5869; --primary: #ea580c; --primary-text: #c2410c; --on-primary: #fff;
+  --empty: #e2e8f0; --warn: #a16207; --ok: #15803d;
+  --wall: linear-gradient(170deg, #a9c9d8 0%, #c5d8d2 45%, #ecdcb9 80%, #f0c998 100%);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.5 'Barlow', system-ui, sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+h1, h2, h3 { font-family: 'Barlow Condensed', sans-serif; line-height: 1.1; margin: 0; }
+h1 { font-size: 2.6rem; } h2 { font-size: 1.9rem; } h3 { font-size: 1.5rem; }
+p { margin: 0; max-width: 62ch; }
+.muted { color: var(--muted); }
+
+.page { max-width: 1120px; margin: 0 auto; padding: 32px 20px 72px; display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 32px 64px; align-items: start; }
+.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; justify-content: space-between; }
+.top p { margin-top: 8px; }
+.tools { display: flex; gap: 8px; }
+.tools button { min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--surface-2); font-weight: 600; }
+
+.phone { position: sticky; top: 20px; border-radius: 44px; padding: 8px; background: #05070b; }
+.screen { border-radius: 36px; background: var(--wall); padding: 14px 14px 18px; display: grid; gap: 14px; }
+.status { display: flex; justify-content: space-between; padding: 0 12px; font: 500 13px Roboto, sans-serif; color: #fff; }
+[data-theme='light'] .status { color: #1c2b36; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dock { display: flex; justify-content: space-around; padding-top: 4px; }
+.dock i { width: 50px; height: 50px; border-radius: 50%; background: rgb(255 255 255 / .28); }
+.dock .metas { background: #111318; display: grid; grid-template-columns: repeat(4, 6px); gap: 2px; place-content: center; }
+.dock .metas b { width: 6px; height: 6px; border-radius: 1.5px; }
+
+.list { display: grid; gap: 56px; }
+.group { display: grid; gap: 40px; }
+.item { display: grid; gap: 14px; }
+.item > h3 span { font: 500 1rem 'Barlow', sans-serif; color: var(--muted); margin-left: 8px; }
+.stage { background: var(--wall); border-radius: 20px; padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; }
+.w4 { width: 328px; max-width: 100%; } .w2 { width: 156px; }
+.facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; max-width: 66ch; }
+.facts dt { font-weight: 600; } .facts dd { margin: 0; color: var(--muted); }
+.states { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; width: 100%; }
+
+/* ===== Widgets ===== */
+.w { font-family: Roboto, system-ui, sans-serif; background: var(--bg); color: var(--text); border-radius: 24px; overflow: hidden; line-height: 1.25; font-size: 14px; }
+.w small { color: var(--muted); font-size: 12px; display: block; }
+.w .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 2px 16px; }
+.head b { font-size: 17px; flex: 1; }
+.icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.rows { padding: 0 8px 8px; max-height: 268px; overflow-y: auto; scrollbar-width: none; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding-left: 8px; }
+.row + .row { border-top: 1px solid var(--surface-2); }
+.cell { width: 14px; height: 14px; border-radius: 4px; flex: none; background: linear-gradient(to top, var(--c) var(--p), var(--empty) var(--p)); }
+.name { flex: 1; min-width: 0; text-align: left; padding: 6px 0; }
+.name span { display: block; font-weight: 500; }
+.do { min-width: 60px; height: 40px; padding: 0 12px; border-radius: 20px; background: var(--surface-2); font-weight: 500; font-size: 13px; flex: none; }
+.do.on { background: var(--c); color: #0f172a; font-size: 17px; }
+
+.one { width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; text-align: left; position: relative; background: linear-gradient(to top, color-mix(in srgb, var(--c) 42%, var(--bg)) var(--p), var(--bg) var(--p)); }
+.one .big { font-size: 30px; font-weight: 700; letter-spacing: -.02em; display: block; }
+.one .big + small, .one .name small { color: var(--text); opacity: .85; }
+.one .do { align-self: stretch; background: var(--c); color: #0f172a; }
+
+.squares { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 12px; }
+.sq { padding: 0; display: grid; gap: 5px; font-size: 11px; min-width: 0; }
+.sq i { aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 15px; background: color-mix(in srgb, var(--c) var(--o), var(--empty)); }
+.sq.done i { color: #0f172a; font-size: 20px; }
+
+.timer { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 18px; }
+.timer .clock { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.timer .do { height: 48px; border-radius: 24px; padding: 0 18px; font-size: 14px; }
+.timer .go { background: var(--c); color: #0f172a; }
+.grow { flex: 1; min-width: 0; }
+
+.post { padding: 14px 8px 6px 16px; }
+.post p { margin: 8px 8px 4px 0; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.who { display: flex; gap: 10px; align-items: center; }
+.face { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; }
+.reacts { display: flex; }
+.reacts button { flex: 1; height: 44px; border-radius: 22px; font-size: 18px; padding: 0; }
+.reacts button span { font-size: 12px; color: var(--muted); margin-left: 3px; }
+.reacts button[aria-pressed='true'] { background: var(--surface-2); }
+.reacts button[aria-pressed='true'] span { color: var(--text); font-weight: 700; }
+
+.hist { padding: 14px 16px 16px; }
+.hist .grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; margin-top: 12px; }
+.hist .grid i { aspect-ratio: 1; border-radius: 3px; background: color-mix(in srgb, var(--c) var(--o), var(--empty)); }
+
+.state { padding: 18px 16px; display: grid; gap: 6px; align-content: center; min-height: 132px; }
+.state b { font-size: 16px; }
+.state .do { justify-self: start; margin-top: 6px; background: var(--primary); color: var(--on-primary); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #e2e8f0; color: #0f172a; font-weight: 600; padding: 12px 18px; border-radius: 12px; max-width: 90vw; }
+.toast:empty { display: none; }
+
+@media (max-width: 900px) {
+  .page { grid-template-columns: minmax(0, 1fr); padding: 24px 16px 64px; }
+  .phone { position: static; width: 100%; max-width: 372px; margin: 0 auto; }
+  .stage { padding: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>Widgets do Metas</h1>
+      <p class="muted">Toque nos botões: tudo está ligado. O que você marca em um widget muda nos outros.</p>
+    </div>
+    <div class="tools">
+      <button id="theme">Ver no tema claro</button>
+      <button id="reset">Recomeçar</button>
+    </div>
+  </header>
+
+  <div class="phone" aria-label="Exemplo de tela inicial">
+    <div class="screen">
+      <div class="status"><span>09:41</span><span>84%</span></div>
+      <div class="w" data-w="hoje"></div>
+      <div class="pair"><div class="w" data-w="agua"></div><div class="w" data-w="correr"></div></div>
+      <div class="w" data-w="quadros"></div>
+      <div class="dock" aria-hidden="true"><i></i><i></i><i class="metas" id="logo"></i><i></i></div>
+    </div>
+  </div>
+
+  <main class="list">
+    <section class="group">
+      <h2>Para a primeira versão</h2>
+
+      <article class="item">
+        <h3>Hoje <span>4 × 3, aumenta e diminui</span></h3>
+        <div class="stage"><div class="w w4" data-w="hoje"></div></div>
+        <dl class="facts">
+          <dt>Serve para</dt><dd>Ver o dia inteiro e marcar sem abrir o app.</dd>
+          <dt>Toque</dt><dd>O botão marca ou soma. O nome abre a meta no app. Meta com foto obrigatória abre a câmera do app.</dd>
+          <dt>Dados</dt><dd>Já existem, são os mesmos do relógio.</dd>
+        </dl>
+      </article>
+
+      <article class="item">
+        <h3>Uma meta <span>2 × 2, uma por widget</span></h3>
+        <div class="stage">
+          <div class="w w2" data-w="agua"></div><div class="w w2" data-w="correr"></div><div class="w w2" data-w="treino"></div>
+        </div>
+        <dl class="facts">
+          <dt>Serve para</dt><dd>Deixar à vista a meta que mais importa. O fundo enche conforme o progresso.</dd>
+          <dt>Toque</dt><dd>O botão marca ou soma. Ao colocar na tela, a pessoa escolhe a meta.</dd>
+          <dt>Dados</dt><dd>Já existem.</dd>
+        </dl>
+      </article>
+
+      <article class="item">
+        <h3>Quadradinhos <span>4 × 1</span></h3>
+        <div class="stage"><div class="w w4" data-w="quadros"></div></div>
+        <dl class="facts">
+          <dt>Serve para</dt><dd>Marcar rápido ocupando uma linha só. Cada meta é um quadradinho do mapa de frequência, que acende quando você cumpre.</dd>
+          <dt>Toque</dt><dd>Marca, soma ou inicia o cronômetro. Mostra até 6 metas.</dd>
+          <dt>Dados</dt><dd>Já existem.</dd>
+        </dl>
+      </article>
+
+      <article class="item">
+        <h3>Quando algo muda</h3>
+        <div class="stage"><div class="states">
+          <div class="w state"><b>Conecte sua conta</b><small>É só uma vez. O app abre e você confirma.</small><button class="do" data-act="open" data-to="a tela para conectar o widget">Conectar</button></div>
+          <div class="w state"><b>Sem internet</b><small style="color:var(--warn)">2 marcações guardadas. Elas são enviadas quando a conexão voltar.</small></div>
+          <div class="w state"><b>Tudo feito hoje</b><small style="color:var(--ok)">6 de 6 metas. Até amanhã.</small></div>
+        </div></div>
+      </article>
+    </section>
+
+    <section class="group">
+      <h2>Para depois</h2>
+
+      <article class="item">
+        <h3>Cronômetro <span>4 × 1</span></h3>
+        <div class="stage"><div class="w w4" data-w="tempo"></div></div>
+        <dl class="facts">
+          <dt>Serve para</dt><dd>Metas de tempo, como leitura e estudo. Parar salva os minutos.</dd>
+          <dt>Dados</dt><dd>Já existem para salvar. O cronômetro do site é separado e não aparece aqui enquanto corre.</dd>
+        </dl>
+      </article>
+
+      <article class="item">
+        <h3>Amigos <span>4 × 2</span></h3>
+        <div class="stage"><div class="w w4" data-w="amigos"></div></div>
+        <dl class="facts">
+          <dt>Serve para</dt><dd>Ver o último post do grupo e reagir na tela inicial.</dd>
+          <dt>Dados</dt><dd>Já existem, sem a foto. Mostrar a foto exige uma mudança no banco.</dd>
+        </dl>
+      </article>
+
+      <article class="item">
+        <h3>Frequência <span>4 × 2</span></h3>
+        <div class="stage"><div class="w w4" data-w="hist"></div></div>
+        <dl class="facts">
+          <dt>Serve para</dt><dd>Ver as últimas 20 semanas de uma meta.</dd>
+          <dt>Dados</dt><dd>Falta uma função nova no banco: hoje só o dia e a semana atual são enviados.</dd>
+        </dl>
+      </article>
+    </section>
+  </main>
+</div>
+<div class="toast" role="status" id="toast"></div>
+
+<script>
+const initial = () => ({
+  goals: [
+    { id: 'agua', title: 'Beber água', short: 'Água', color: '#60a5fa', kind: 'sum', value: 1200, target: 2000, step: 200, unit: 'ml' },
+    { id: 'treino', title: 'Treinar', short: 'Treino', color: '#fb923c', kind: 'check', value: 0, target: 1 },
+    { id: 'ler', title: 'Ler 30 minutos', short: 'Ler', color: '#a78bfa', kind: 'time', value: 10, target: 30, unit: 'min' },
+    { id: 'refri', title: 'Sem refrigerante', short: 'Sem refri', color: '#4ade80', kind: 'check', value: 1, target: 1 },
+    { id: 'correr', title: 'Correr', short: 'Correr', color: '#facc15', kind: 'week', value: 0, week: 1, target: 3 },
+    { id: 'cafe', title: 'Café da manhã saudável', short: 'Café', color: '#f472b6', kind: 'photo', value: 0, target: 1 },
+  ],
+  start: null, react: null, synced: 'Atualizado às 09:38',
+})
+let s = initial()
+const goal = (id) => s.goals.find((g) => g.id === id)
+const weekDone = (g) => g.week + g.value
+const frac = (g) => Math.min(1, g.kind === 'week' ? weekDone(g) / g.target : g.value / g.target)
+const isDone = (g) => (g.kind === 'week' ? g.value > 0 || weekDone(g) >= g.target : g.value >= g.target)
+const num = (n) => n.toLocaleString('pt-BR')
+const vars = (g) => `--c:${g.color};--p:${Math.round(frac(g) * 100)}%`
+const sub = (g) => ({
+  sum: `${num(g.value)} de ${num(g.target)} ${g.unit}`,
+  time: s.start ? 'Contando agora' : `${g.value} de ${g.target} min`,
+  check: isDone(g) ? 'Feito' : 'Falta hoje',
+  week: `${weekDone(g)} de ${g.target} na semana`,
+  photo: 'Pede foto',
+})[g.kind]
+const word = (g) => ({ sum: `+${g.step}`, time: s.start ? 'Parar' : 'Iniciar', photo: 'Foto' })[g.kind] || 'Marcar'
+
+function button(g) {
+  const check = isDone(g) && g.kind !== 'sum' && !(g.kind === 'time' && s.start)
+  const label = check ? `Desmarcar ${g.title}` : `${word(g)} ${g.title}`
+  return `<button class="do${check ? ' on' : ''}" style="${vars(g)}" data-act="tap" data-id="${g.id}" aria-label="${label}">${check ? '✓' : word(g)}</button>`
+}
+
+const one = (id) => () => {
+  const g = goal(id)
+  const big = { sum: num(g.value), week: `${weekDone(g)} de ${g.target}`, check: isDone(g) ? 'Feito' : 'Falta' }[g.kind]
+  const small = { sum: `de ${num(g.target)} ${g.unit}`, week: 'nesta semana', check: 'hoje' }[g.kind]
+  return `<div class="one" style="${vars(g)}"><span class="cut">${g.title}</span><span><span class="big">${big}</span><small>${small}</small></span>${button(g)}</div>`
+}
+
+const clock = () => {
+  const t = Math.floor((Date.now() - s.start) / 1000)
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+
+const people = [['🔥', 4], ['💪', 2], ['👏', 1], ['😂', 0], ['❤️', 3]]
+const noise = (i) => { const x = Math.sin(i * 91.7 + 4) * 9973; return x - Math.floor(x) }
+
+const widgets = {
+  hoje: () => `<div class="head"><div class="grow"><b>Hoje</b><small>${s.goals.filter(isDone).length} de ${s.goals.length} feitas</small></div><small>${s.synced}</small>
+    <button class="icon" data-act="sync" aria-label="Atualizar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></div>
+    <div class="rows" tabindex="-1">${s.goals.map((g) => `<div class="row" style="${vars(g)}"><i class="cell"></i><button class="name" data-act="open" data-id="open-${g.id}" data-to="a meta ${g.title}"><span class="cut">${g.title}</span><small>${sub(g)}</small></button>${button(g)}</div>`).join('')}</div>`,
+  agua: one('agua'), correr: one('correr'), treino: one('treino'),
+  quadros: () => `<div class="squares">${s.goals.map((g) => {
+    const d = isDone(g), run = g.kind === 'time' && s.start
+    return `<button class="sq${d ? ' done' : ''}" style="--c:${g.color};--o:${d ? 100 : Math.round(frac(g) * 60)}%" data-act="tap" data-id="${g.id}" aria-label="${g.title}: ${sub(g)}"><i>${d ? '✓' : run ? '❚❚' : g.kind === 'sum' ? '+' : g.kind === 'time' ? '▶' : ''}</i><span class="cut">${g.short}</span></button>`
+  }).join('')}</div>`,
+  tempo: () => {
+    const g = goal('ler')
+    return `<div class="timer" style="${vars(g)}"><div class="grow"><span class="cut">${g.title}</span><div class="clock" data-clock>${s.start ? clock() : `${g.value} min`}</div><small>${s.start ? `${g.value} min já salvos hoje` : `de ${g.target} min hoje`}</small></div>
+      ${s.start ? '<button class="do" data-act="discard" data-id="discard">Descartar</button>' : ''}<button class="do go" data-act="tap" data-id="ler">${s.start ? 'Parar' : 'Iniciar'}</button></div>`
+  },
+  amigos: () => `<div class="post"><div class="who"><span class="face">M</span><div class="grow"><b>Marina</b><small>Correr, há 12 min</small></div></div>
+    <p>5 km debaixo de chuva. Quase voltei no primeiro quilômetro, ainda bem que não.</p>
+    <div class="reacts">${people.map(([e, n]) => `<button data-act="react" data-id="${e}" aria-pressed="${s.react === e}" aria-label="Reagir com ${e}">${e}<span>${n + (s.react === e) || ''}</span></button>`).join('')}</div></div>`,
+  hist: () => {
+    const g = goal('treino')
+    let cells = ''
+    for (let i = 0; i < 138; i++) {
+      const last = i === 137, v = noise(i) + i / 400
+      cells += `<i style="--o:${last ? (isDone(g) ? 100 : 0) : v > .95 ? 100 : v > .7 ? 70 : v > .5 ? 45 : v > .38 ? 25 : 0}%"></i>`
+    }
+    return `<div class="hist" style="${vars(g)}"><div class="who"><b class="grow">${g.title}</b><small>Últimas 20 semanas</small></div><div class="grid" role="img" aria-label="Mapa de frequência das últimas 20 semanas">${cells}</div></div>`
+  },
+}
+
+function render() {
+  const f = document.activeElement, box = f?.closest?.('[data-w]')
+  const key = box && [box, f.dataset.act, f.dataset.id]
+  document.querySelectorAll('[data-w]').forEach((el) => {
+    const top = el.querySelector('.rows')?.scrollTop
+    el.innerHTML = widgets[el.dataset.w]()
+    if (top) el.querySelector('.rows').scrollTop = top
+  })
+  if (key) [...key[0].querySelectorAll('button')].find((b) => b.dataset.act === key[1] && b.dataset.id === key[2])?.focus({ preventScroll: true })
+}
+
+let hide
+function toast(text) {
+  const t = document.getElementById('toast')
+  t.textContent = text
+  clearTimeout(hide)
+  hide = setTimeout(() => (t.textContent = ''), 2600)
+}
+
+const acts = {
+  tap(d) {
+    const g = goal(d.id)
+    if (g.kind === 'photo') return toast('Abriria a câmera do Metas')
+    if (g.kind === 'sum') g.value += g.step
+    else if (g.kind === 'time') {
+      if (s.start) {
+        const min = Math.max(1, Math.round((Date.now() - s.start) / 60000))
+        g.value += min
+        s.start = null
+        toast(`${min} min salvos em ${g.title}`)
+      } else s.start = Date.now()
+    } else g.value = g.value ? 0 : 1
+    s.synced = 'Atualizado agora'
+  },
+  open: (d) => toast(`Abriria ${d.to}`),
+  sync: () => { s.synced = 'Atualizado agora' },
+  discard: () => { s.start = null },
+  react: (d) => { s.react = s.react === d.id ? null : d.id },
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]')
+  if (!b) return
+  acts[b.dataset.act](b.dataset)
+  render()
+})
+document.getElementById('reset').onclick = () => { s = initial(); render() }
+document.getElementById('theme').onclick = (e) => {
+  const light = document.documentElement.dataset.theme === 'dark'
+  document.documentElement.dataset.theme = light ? 'light' : 'dark'
+  e.target.textContent = light ? 'Ver no tema escuro' : 'Ver no tema claro'
+}
+setInterval(() => s.start && document.querySelectorAll('[data-clock]').forEach((c) => (c.textContent = clock())), 1000)
+
+const tone = { d: '#1b2028', g: '#26a641', l: '#39d353', k: '#216e39' }
+document.getElementById('logo').innerHTML = [...'dgldgldkldkgdkgd'].map((c) => `<b style="background:${tone[c]}"></b>`).join('')
+render()
+</script>
+</body>
+</html>

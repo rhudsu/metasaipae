@@ -43,11 +43,11 @@ jobs:
           packages: platform-tools
 
       - name: Plataforma Android
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: SDK da Xiaomi
         run: bash relogio-miband/scripts/baixar-sdk-xiaomi.sh
@@ -74,6 +74,16 @@ jobs:
           echo "MIBAND_KEY_PASS=$PASS" >> "$GITHUB_ENV"
           echo "MIBAND_KEY_ALIAS=metas" >> "$GITHUB_ENV"
           bash relogio-miband/scripts/chave-da-pulseira.sh "$KS" "$PASS" metas
+
+      # O site só abre sem a barra de endereço se public/.well-known/assetlinks.json tiver a digital desta chave.
+      - name: Digital da chave no site (assetlinks.json)
+        shell: bash
+        run: |
+          FP=$(keytool -list -v -keystore "$MIBAND_KEYSTORE" -storepass "$MIBAND_STORE_PASS" -alias metas | sed -n 's/.*SHA256: //p' | head -1)
+          echo "Digital SHA-256: $FP" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! grep -qsF "$FP" public/.well-known/assetlinks.json; then
+            echo "::warning::assetlinks.json não tem a digital $FP: o app abre o site com a barra de endereço."
+          fi
 
       - name: App do celular (.apk)
         run: gradle --no-daemon -p relogio-miband/android :app:assembleRelease
@@ -118,7 +128,9 @@ jobs:
           retention-days: 30
 
       # Versão para instalar: os dois arquivos da mesma execução (mesma chave) numa pré-versão fixa "miband-teste".
+      # Só da main ou quando rodado à mão, para um push de outro branch não trocar os arquivos de quem já instalou.
       - name: Publicar para teste
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

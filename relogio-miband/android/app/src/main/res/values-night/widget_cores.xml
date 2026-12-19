@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_fundo">#111722</color>
+    <color name="w_sup">#232C3D</color>
+    <color name="w_vazio">#263042</color>
+    <color name="w_texto">#F8FAFC</color>
+    <color name="w_fraco">#B4BFCC</color>
+</resources>

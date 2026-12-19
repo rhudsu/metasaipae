@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="marcar"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/marcar_hoje">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://metasaipae.vercel.app/?marcar=1"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="app.metasaipae.pulseira" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="nova"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/nova_meta">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://metasaipae.vercel.app/meta/nova"
+            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetPackage="app.metasaipae.pulseira" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="pulseira"
+        android:icon="@drawable/ic_launcher"
+        android:shortcutShortLabel="@string/pulseira">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="app.metasaipae.pulseira.PulseiraActivity"
+            android:targetPackage="app.metasaipae.pulseira" />
+    </shortcut>
+</shortcuts>
