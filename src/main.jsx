@@ -6,6 +6,7 @@ import { AuthProvider } from './auth'
 import App from './App'
 import { ConfirmProvider } from './components/Confirm'
 import './lib/install'
+import { keepPortrait } from './lib/orientation'
 import './lib/storage'
 import './lib/theme'
 import './styles.css'
@@ -23,6 +24,8 @@ createRoot(document.getElementById('root')).render(
     </Router>
   </StrictMode>
 )
+
+keepPortrait()
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && !DEMO) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'))

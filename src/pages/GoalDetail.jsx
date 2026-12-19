@@ -25,12 +25,14 @@ import { readCache } from '../lib/cache'
 import Analysis from '../components/Analysis'
 import Avatar from '../components/Avatar'
 import Skeleton from '../components/Skeleton'
-import { ArrowRight, Ban, Camera, Compass, Lock, Rocket, ShieldAlert, Trophy, Undo2 } from 'lucide-react'
-import DayEntry from '../components/DayEntry'
+import { ArrowRight, Ban, Camera, Compass, Lock, MessageSquareText, Rocket, ShieldAlert, Trophy, Undo2 } from 'lucide-react'
+import DayEntry, { entryMedia } from '../components/DayEntry'
+import EntryThumb from '../components/EntryThumb'
+import PostMedia from '../components/PostMedia'
+import PhotoViewer from '../components/PhotoViewer'
 import BackButton from '../components/BackButton'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { fail, optimistic, undone } from '../lib/notice'
-import Img from '../components/Img'
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const tooltipStyle = { background: '#1a2130', border: '1px solid #323c4f', color: '#f8fafc', borderRadius: 8 }
@@ -46,6 +48,8 @@ export default function GoalDetail() {
   const [saves, setSaves] = useState(0)
   const [period, setPeriod] = useState('month')
   const [pending, setPending] = useState(null)
+  const [noting, setNoting] = useState(false)
+  const [viewing, setViewing] = useState(null)
   const [groupAdmin, setGroupAdmin] = useState(false)
   const [invalidating, setInvalidating] = useState(null)
   const [reason, setReason] = useState('')
@@ -106,15 +110,17 @@ export default function GoalDetail() {
   const unit = goal.unit || type.defaultUnit || ''
 
   const entryOf = (day) => checkins.find((c) => c.day === day)
-  const diary = checkins.filter((c) => c.note || c.photo_url).sort((a, b) => b.day.localeCompare(a.day))
+  const diary = checkins.filter((c) => c.note || entryMedia(c).length).sort((a, b) => b.day.localeCompare(a.day))
   const ch = challengeOf(goal.group_goals)
 
-  async function write(day, value, note, photo_url) {
+  async function write(day, value, note, photo_url, media) {
     const prev = checkins
+    const old = checkins.find((c) => c.day === day)
     const rest = checkins.filter((c) => c.day !== day)
-    setCheckins(value !== 0 || note || photo_url ? [...rest, { goal_id: goal.id, day, value, note, photo_url }] : rest)
+    const kept = media !== undefined ? media : old?.media || null
+    setCheckins(value !== 0 || note || photo_url || kept?.length ? [...rest, { goal_id: goal.id, day, value, note, photo_url, media: kept }] : rest)
     try {
-      await setCheckin(goal, day, value, note, photo_url)
+      await setCheckin(goal, day, value, note, photo_url, media)
     } catch (e) {
       setCheckins(prev)
       throw e
@@ -237,7 +243,8 @@ export default function GoalDetail() {
                 <span>
                   {shortDate(selected)}: {type.input === 'amount' ? formatAmount(goal, map[selected] || 0) : dayRatio(goal, map[selected]) >= 1 ? (type.words?.[0] || 'feito') : (type.words?.[1] || 'não feito')}
                 </span>
-                {e?.photo_url && <Img className="entry-photo" src={e.photo_url} alt={`Foto de ${shortDate(selected)}`} />}
+                {entryMedia(e).length > 0 && <PostMedia media={entryMedia(e)} alt={`Foto de ${shortDate(selected)}`} onOpen={setViewing} />}
+                <PhotoViewer src={viewing !== null ? entryMedia(e)[viewing]?.url : null} kind={viewing !== null ? entryMedia(e)[viewing]?.kind : 'image'} alt={`Foto de ${shortDate(selected)}`} onClose={() => setViewing(null)} />
                 {e?.note && <p className="entry-note">{e.note}</p>}
                 {isOwner && <div className="locked-note"><Lock size={14} aria-hidden="true" /> {rule.reason}</div>}
                 {invalidBox}
@@ -252,22 +259,34 @@ export default function GoalDetail() {
                 {type.input === 'amount' && <CheckinControl goal={goal} value={map[selected] || 0} day={selected} onChange={(v) => changeDay(selected, v)} onAddTo={(d, m) => changeDay(d, (map[d] || 0) + m)} />}
               </div>
               {invalidBox}
-              <DayEntry
-                key={`${selected}-${pending}-${saves}`}
-                goal={goal}
-                day={selected}
-                entry={e}
-                userId={user.id}
-                pendingValue={pending}
-                onCancel={() => { setSelected(null); setPending(null) }}
-                onSave={(v, note, photo) => {
-                  const saving = write(selected, v, note, photo)
-                  saving.catch(undone)
-                  setPending(null)
-                  setSaves((n) => n + 1)
-                  return saving
-                }}
-              />
+              {(e?.note || entryMedia(e).length > 0) && (
+                <button type="button" className="entry-preview" onClick={() => setNoting(true)}>
+                  <EntryThumb entry={e} />
+                  {e?.note && <span>{e.note}</span>}
+                </button>
+              )}
+              <button type="button" className="link-btn add-note" onClick={() => setNoting(true)}>
+                <MessageSquareText size={15} aria-hidden="true" /> Anotar ou postar…
+              </button>
+              {(noting || pending != null) && (
+                <DayEntry
+                  key={`${selected}-${pending}-${saves}`}
+                  goal={goal}
+                  day={selected}
+                  entry={e}
+                  userId={user.id}
+                  pendingValue={pending}
+                  onCancel={() => { setNoting(false); setPending(null) }}
+                  onSave={(v, note, photo, media) => {
+                    const saving = write(selected, v, note, photo, media)
+                    saving.catch(undone)
+                    setPending(null)
+                    setNoting(false)
+                    setSaves((n) => n + 1)
+                    return saving
+                  }}
+                />
+              )}
             </>
           )
         })()}
@@ -284,7 +303,7 @@ export default function GoalDetail() {
                   <span className="muted small">{c.invalid ? 'invalidado' : Number(c.value) > 0 ? (type.words?.[0] || 'fez') : (type.words?.[1] || 'não fez')}</span>
                 </button>
                 <div>
-                  {c.photo_url && <Img src={c.photo_url} alt={`Foto de ${shortDate(c.day)}`} loading="lazy" />}
+                  <EntryThumb entry={c} className="diary-thumb" />
                   {c.note && <p>{c.note}</p>}
                 </div>
               </li>

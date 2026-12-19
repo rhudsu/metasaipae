@@ -996,3 +996,6 @@ revoke all on function public.watch_feed(text, int) from public;
 revoke all on function public.watch_react(text, uuid, text) from public;
 grant execute on function public.watch_feed(text, int) to anon, authenticated;
 grant execute on function public.watch_react(text, uuid, text) to anon, authenticated;
+
+-- 025: anotação com mídias
+alter table public.checkins add column if not exists media jsonb check (media is null or (jsonb_typeof(media) = 'array' and jsonb_array_length(media) <= 3));

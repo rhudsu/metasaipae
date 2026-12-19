@@ -19,14 +19,14 @@ import Streak from '../components/Streak'
 import { ArrowUpDown, Camera, CalendarDays, ChevronsUp, FolderKanban, Lock, MessageSquareText, Repeat, ShieldAlert, Trophy } from 'lucide-react'
 import BottomSheet from '../components/BottomSheet'
 import ProjectCard from '../components/ProjectCard'
-import DayEntry from '../components/DayEntry'
+import DayEntry, { entryMedia } from '../components/DayEntry'
+import EntryThumb from '../components/EntryThumb'
 import DatePickerSheet from '../components/DatePickerSheet'
 import { overallMap } from '../lib/analysis'
 import { canLogDay, challengeLabel, challengeOf } from '../lib/rules'
 import { analyze } from '../lib/analysis'
 import { isSlipMode } from '../lib/avoid'
 import { undone } from '../lib/notice'
-import Img from '../components/Img'
 import Fab from '../components/Fab'
 import MarkTodaySheet from '../components/MarkTodaySheet'
 import { describeGoal, scheduledOn, sortGoals } from '../lib/schedule'
@@ -83,13 +83,15 @@ export default function Today() {
     return checkins.find((c) => c.goal_id === goalId && c.day === dayKey)
   }
 
-  async function write(goal, value, note, photo_url, day = dayKey) {
+  async function write(goal, value, note, photo_url, day = dayKey, media) {
     const prev = checkins
-    const rest = checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
-    const keep = value !== 0 || note || photo_url
-    setCheckins(keep ? [...rest, { goal_id: goal.id, day, value, note, photo_url }] : rest)
+    const old = checkins.find((c) => c.goal_id === goal.id && c.day === day)
+    const rest = checkins.filter((c) => c !== old)
+    const kept = media !== undefined ? media : old?.media || null
+    const keep = value !== 0 || note || photo_url || kept?.length
+    setCheckins(keep ? [...rest, { goal_id: goal.id, day, value, note, photo_url, media: kept }] : rest)
     try {
-      await setCheckin(goal, day, value, note, photo_url)
+      await setCheckin(goal, day, value, note, photo_url, media)
     } catch (e) {
       setCheckins(prev)
       throw e
@@ -287,15 +289,15 @@ export default function Today() {
                 </div>
               </div>
             )}
-            {!isEditing && (entry?.note || entry?.photo_url) && (
+            {!isEditing && (entry?.note || entryMedia(entry).length > 0) && (
               <button type="button" className="entry-preview" onClick={() => rule.ok && setEditing({ id: g.id })}>
-                {entry.photo_url && <Img src={entry.photo_url} alt="" />}
+                <EntryThumb entry={entry} />
                 {entry.note && <span>{entry.note}</span>}
               </button>
             )}
             {rule.ok && !isEditing && !entry?.note && (
               <button type="button" className="link-btn add-note" onClick={() => setEditing({ id: g.id })}>
-                <MessageSquareText size={15} aria-hidden="true" /> {value > 0 ? 'Anotar ou pôr foto' : 'Anotar'}
+                <MessageSquareText size={15} aria-hidden="true" /> {value > 0 ? 'Anotar ou postar…' : 'Anotar'}
               </button>
             )}
             {isEditing && (
@@ -307,8 +309,8 @@ export default function Today() {
                 userId={user.id}
                 pendingValue={editing.pendingValue}
                 onCancel={() => setEditing(null)}
-                onSave={(v, note, photo) => {
-                  const saving = write(g, v, note, photo)
+                onSave={(v, note, photo, media) => {
+                  const saving = write(g, v, note, photo, dayKey, media)
                   saving.catch(undone)
                   setEditing(null)
                   return saving

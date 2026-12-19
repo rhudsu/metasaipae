@@ -305,17 +305,19 @@ export async function isGroupAdmin(groupId) {
   return g?.owner_id === ME || db.members.some((m) => m.group_id === groupId && m.user_id === ME && m.role === 'admin')
 }
 
-export function setCheckin(goal, day, value, note = null, photo_url = null) {
-  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url]
+export function setCheckin(goal, day, value, note = null, photo_url = null, media) {
+  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url, ...(media !== undefined ? [media] : [])]
   return trackCheckin(args, () => queuedSetCheckin(...args))
 }
 
-const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note = null, photo_url = null) => {
+const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note = null, photo_url = null, media) => {
   if (offline()) throw netFail()
   await pause()
   if (value > 0 && goal.require_photo && !photo_url) throw new Error('Esta meta exige uma foto para contar o dia')
-  db.checkins = db.checkins.filter((c) => !(c.goal_id === goal.id && c.day === day))
-  if (value !== 0 || note || photo_url) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null })
+  const before = db.checkins.find((c) => c.goal_id === goal.id && c.day === day)
+  const kept = media !== undefined ? (media?.length ? media : null) : before?.media || null
+  db.checkins = db.checkins.filter((c) => c !== before)
+  if (value !== 0 || note || photo_url || kept) db.checkins.push({ goal_id: goal.id, user_id: goal.user_id, day, value: value < 0 ? -1 : value, note: note || null, photo_url: photo_url || null, media: kept })
   save()
 })
 
@@ -454,7 +456,7 @@ export function getFeed({ userId, limit = 30 } = {}) {
       const post_comments = db.comments
         .filter((c) => c.post_id === p.id)
         .map((c) => ({ ...c, profiles: { id: c.user_id, name: prof(c.user_id).name, avatar_url: null } }))
-      const post_reactions = db.reactions.filter((r) => r.post_id === p.id)
+      const post_reactions = db.reactions.filter((r) => r.post_id === p.id).map((r) => ({ ...r, profiles: { id: r.user_id, name: prof(r.user_id).name, avatar_url: prof(r.user_id).avatar_url || null } }))
       return { ...p, profiles: { id: pr.id, name: pr.name, avatar_url: pr.avatar_url, prefs: pr.prefs || {} }, goals: db.goals.find((g) => g.id === p.goal_id) || null, post_comments, post_reactions }
     })
   return wait(rows)
