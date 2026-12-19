@@ -1,6 +1,6 @@
 const LIMIT_KEY = 'metas-storage-limit'
 export const IMAGE_CACHE = 'metas-img-v1'
-export const APP_CACHE = 'metas-v5'
+export const APP_CACHE = 'metas-v6'
 export const DEFAULT_LIMIT = 50 * 1024 * 1024
 export const MAX_LIMIT = 50 * 1024 * 1024
 const MB = 1024 * 1024
