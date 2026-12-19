@@ -6,7 +6,8 @@ import MentionField, { useMentions } from './MentionField'
 import { encodeMentions, splitMentions } from '../lib/mentions'
 import { challengeOf } from '../lib/rules'
 import { keepMedia, updatePost } from '../lib/api'
-import { MAX_MEDIA, VIDEO_MAX_MB, addFiles, firstImage, mediaOf } from '../lib/media'
+import { MAX_MEDIA, VIDEO_MAX_MB, VIDEO_MAX_SECONDS, addFiles, clock, firstImage, mediaOf } from '../lib/media'
+import CameraSheet, { cameraSupported } from './CameraSheet'
 import { Video } from './PostMedia'
 import { optimistic } from '../lib/notice'
 
@@ -34,6 +35,7 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
   const [media, setMedia] = useState(initial.media || [])
   const [mediaError, setMediaError] = useState('')
   const [pickingGoal, setPickingGoal] = useState(false)
+  const [camera, setCamera] = useState(false)
 
   useEffect(() => onChange?.({ text, picked: mentions.picked, goalId, media }), [text, mentions.picked, goalId, media])
 
@@ -44,11 +46,19 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
   const empty = !text.trim() && !media.length
   const full = media.length >= MAX_MEDIA
 
-  function pickFiles(list) {
-    const r = addFiles(media, [...list])
-    setMedia(r.items)
+  async function pickFiles(list) {
+    const r = await addFiles(media, [...list])
+    setMedia((now) => (now === media ? r.items : now))
     setMediaError(r.error)
   }
+
+  const nativeCamera = (label) => (
+    <label className={`${label ? 'btn' : 'icon-btn file-icon'}${full ? ' off' : ''}`} title="Tirar foto">
+      {label ? 'Usar a câmera do celular' : <Camera size={22} aria-hidden="true" />}
+      {!label && <span className="sr-only">Tirar foto com a câmera</span>}
+      <input className="sr-only" type="file" accept="image/*" capture="environment" disabled={full} onChange={(e) => { setCamera(false); pickFiles(e.target.files); e.target.value = '' }} />
+    </label>
+  )
 
   function removeAt(i) {
     setMedia(media.filter((_, j) => j !== i))
@@ -97,6 +107,7 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
           {media.map((m, i) => (
             <div key={m.url} className="photo-preview composer-photo">
               {m.kind === 'video' ? <Video src={m.url} muted playsInline preload="metadata" aria-label={`Vídeo ${i + 1}`} /> : <Img src={m.url} alt={`Foto ${i + 1} do post`} />}
+              {m.kind === 'video' && m.duration && <span className="media-time">{clock(m.duration)}</span>}
               <button type="button" className="icon-btn" aria-label={m.kind === 'video' ? `Remover vídeo ${i + 1}` : `Remover foto ${i + 1}`} onClick={() => removeAt(i)}>
                 <X size={14} />
               </button>
@@ -134,12 +145,14 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
       )}
 
       <div className="composer-bar">
-        <label className={`icon-btn file-icon${full ? ' off' : ''}`} title="Tirar foto">
-          <Camera size={22} aria-hidden="true" />
-          <span className="sr-only">Tirar foto com a câmera</span>
-          <input className="sr-only" type="file" accept="image/*" capture="environment" disabled={full} onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
-        </label>
-        <label className={`icon-btn file-icon${full ? ' off' : ''}`} title={`Fotos ou vídeos da galeria (até ${MAX_MEDIA}, vídeo até ${VIDEO_MAX_MB} MB)`}>
+        {cameraSupported() ? (
+          <button type="button" className="icon-btn camera-open" title="Câmera" aria-label="Abrir a câmera" disabled={full} onClick={() => setCamera(true)}>
+            <Camera size={22} aria-hidden="true" />
+          </button>
+        ) : (
+          nativeCamera(false)
+        )}
+        <label className={`icon-btn file-icon${full ? ' off' : ''}`} title={`Fotos ou vídeos da galeria (até ${MAX_MEDIA}, vídeo até ${VIDEO_MAX_SECONDS} s e ${VIDEO_MAX_MB} MB)`}>
           <ImagePlus size={22} aria-hidden="true" />
           <span className="sr-only">{`Escolher fotos ou vídeos da galeria, até ${MAX_MEDIA} no total`}</span>
           <input className="sr-only" type="file" accept="image/*,video/*" multiple disabled={full} onChange={(e) => { pickFiles(e.target.files); e.target.value = '' }} />
@@ -164,6 +177,16 @@ export default function PostComposer({ profile, goals = [], initial = {}, submit
           <Send size={16} aria-hidden="true" /> {submitLabel}
         </button>
       </div>
+      {camera && (
+        <CameraSheet
+          onClose={() => setCamera(false)}
+          fallback={nativeCamera(true)}
+          onConfirm={(shot) => {
+            setCamera(false)
+            pickFiles([shot])
+          }}
+        />
+      )}
     </form>
   )
 }
