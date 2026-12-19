@@ -81,15 +81,6 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
   return (
     <BottomSheet open onClose={onCancel} title="Anotar">
       <div className="entry-sheet">
-        <div className="entry-goal" style={{ '--c': goal.color }}>
-          <span className="gc-dot" aria-hidden="true" />
-          <span className="entry-goal-name">{goal.title}</span>
-          <span className="entry-goal-day">
-            {shortDate(day)}
-            {type.input === 'amount' && <> · {formatAmount(goal, value)}</>}
-          </span>
-        </div>
-
         {type.input === 'toggle' && pendingValue == null && (
           <div className="seg entry-seg" role="group" aria-label={type.seg ? 'Como foi esse dia?' : 'Fez nesse dia?'} style={{ '--c': goal.color }}>
             <button type="button" className={done ? 'on' : ''} aria-pressed={done} onClick={() => setDone(true)}>
@@ -105,6 +96,14 @@ export default function DayEntry({ goal, day, entry, pendingValue, userId, onSav
           <Avatar profile={profile} size={40} />
           <div className="composer-main">
             <strong className="composer-name">{profile?.name}</strong>
+            <div className="composer-goal entry-goal" style={{ '--c': goal.color }}>
+              <span className="gc-dot" aria-hidden="true" />
+              <span className="entry-goal-name">{goal.title}</span>
+              <span className="entry-goal-day">
+                {shortDate(day)}
+                {type.input === 'amount' && <> · {formatAmount(goal, value)}</>}
+              </span>
+            </div>
             <label className="sr-only" htmlFor={`note-${goal.id}`}>Anotação</label>
             <textarea
               id={`note-${goal.id}`}

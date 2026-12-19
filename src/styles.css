@@ -1488,8 +1488,8 @@ html[data-rot='-90'] { --cam-rot: -90deg; }
 
 /* Nova anotação */
 .entry-sheet { display: flex; flex-direction: column; gap: var(--space-3); }
-.entry-goal { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; max-width: 100%; min-height: 32px; padding: 0 12px 0 10px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, transparent); font-size: 0.85rem; }
-.entry-goal-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.entry-goal { cursor: default; }
+.entry-goal-name { font-weight: 600; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .entry-goal-day { color: var(--text-muted); white-space: nowrap; flex: 0 0 auto; }
 .entry-goal-day::before { content: '·'; margin-right: 8px; }
 .entry-seg { display: grid; grid-template-columns: 1fr 1fr; }
@@ -1516,3 +1516,4 @@ html[data-rot='-90'] { --cam-rot: -90deg; }
   .entry-sheet { gap: var(--space-2); }
   .entry-sheet .composer-main textarea.entry-text { min-height: 44px; }
 }
+.entry-sheet .composer-bar { border-top: 0; padding-top: 0; }
