@@ -782,6 +782,28 @@ await step('câmera do post: toque tira foto, segurar grava vídeo e soltar pede
   await page.click('.photo-viewer .viewer-close')
 })
 
+await step('segurar nas reações abre a lista de quem reagiu', async () => {
+  await go('#/feed')
+  const card = page.locator('.post', { hasText: '10 km hoje' }).first()
+  const btn = card.locator('.react.has').first()
+  const pressed = await btn.getAttribute('aria-pressed')
+  await btn.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(200)
+  const b = await btn.boundingBox()
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(700)
+  await page.mouse.up()
+  const sheet = page.locator('.bottom-sheet', { hasText: 'Reações' })
+  await sheet.waitFor({ timeout: 2000 })
+  expect((await sheet.locator('.reacted-list li').count()) > 0, 'lista de quem reagiu veio vazia')
+  expect(!(await sheet.locator('.reacted-name', { hasText: 'Alguém' }).count()), 'nome de quem reagiu não apareceu')
+  expect((await btn.getAttribute('aria-pressed')) === pressed, 'segurar também trocou a reação')
+  await sheet.locator('.reacted-filter .pick').nth(1).click()
+  expect((await sheet.locator('.reacted-list li').count()) > 0, 'filtro por emoji esvaziou a lista')
+  await sheet.locator('button[aria-label="Fechar"]').click()
+})
+
 await step('nenhum erro de JavaScript na página', async () => expect(!pageErrors.length, pageErrors.join(' | ')))
 
 await browser.close()

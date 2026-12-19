@@ -238,7 +238,7 @@ export async function joinGroup(code) {
 export async function getFeed({ userId, limit = 30 } = {}) {
   let q = supabase
     .from('posts')
-    .select('*, profiles!posts_user_id_fkey(id, name, avatar_url, prefs), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)), post_reactions(user_id, emoji)')
+    .select('*, profiles!posts_user_id_fkey(id, name, avatar_url, prefs), goals(id, title, type, target, unit, color, created_at), post_comments(id, text, created_at, user_id, profiles!post_comments_user_id_fkey(id, name, avatar_url)), post_reactions(user_id, emoji, profiles!post_reactions_user_id_fkey(id, name, avatar_url))')
     .order('created_at', { ascending: false })
     .limit(limit)
   if (userId) q = q.eq('user_id', userId)

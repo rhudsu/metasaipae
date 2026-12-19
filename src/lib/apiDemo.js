@@ -454,7 +454,7 @@ export function getFeed({ userId, limit = 30 } = {}) {
       const post_comments = db.comments
         .filter((c) => c.post_id === p.id)
         .map((c) => ({ ...c, profiles: { id: c.user_id, name: prof(c.user_id).name, avatar_url: null } }))
-      const post_reactions = db.reactions.filter((r) => r.post_id === p.id)
+      const post_reactions = db.reactions.filter((r) => r.post_id === p.id).map((r) => ({ ...r, profiles: { id: r.user_id, name: prof(r.user_id).name, avatar_url: prof(r.user_id).avatar_url || null } }))
       return { ...p, profiles: { id: pr.id, name: pr.name, avatar_url: pr.avatar_url, prefs: pr.prefs || {} }, goals: db.goals.find((g) => g.id === p.goal_id) || null, post_comments, post_reactions }
     })
   return wait(rows)
