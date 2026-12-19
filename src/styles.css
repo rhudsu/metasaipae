@@ -1483,3 +1483,5 @@ html[data-rot] .camera-live { inset: auto; top: 50%; left: 50%; width: 100vw; he
 html[data-rot] .camera-live.mirror { transform: translate(-50%, -50%) rotate(var(--cam-rot)) scaleX(-1); }
 html[data-rot='90'] { --cam-rot: 90deg; }
 html[data-rot='-90'] { --cam-rot: -90deg; }
+.post-media .video-player.fitted { max-height: 75dvh; margin-inline: auto; }
+.video-player.fitted video { object-fit: cover; }

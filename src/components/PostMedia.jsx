@@ -23,9 +23,10 @@ export function Video({ src, className = '', ...rest }) {
   return url ? <video {...rest} className={className} src={url} /> : <div className={`${className} img-loading`} />
 }
 
-export function VideoPlayer({ src, className = '', label, autoPlay = false, onExpand }) {
+export function VideoPlayer({ src, className = '', label, autoPlay = false, fit = false, onExpand }) {
   const ref = useRef()
   const [playing, setPlaying] = useState(false)
+  const [ratio, setRatio] = useState(null)
 
   function toggle() {
     const v = ref.current
@@ -40,7 +41,7 @@ export function VideoPlayer({ src, className = '', label, autoPlay = false, onEx
   }
 
   return (
-    <div className={`video-player${playing ? ' playing' : ''} ${className}`}>
+    <div className={`video-player${playing ? ' playing' : ''}${ratio ? ' fitted' : ''} ${className}`} style={ratio ? { aspectRatio: ratio } : undefined}>
       <Video
         ref={ref}
         src={src}
@@ -52,6 +53,10 @@ export function VideoPlayer({ src, className = '', label, autoPlay = false, onEx
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
+        onLoadedMetadata={(e) => {
+          const { videoWidth: w, videoHeight: h } = e.currentTarget
+          if (fit && w && h && h > w) setRatio(`${w} / ${h}`)
+        }}
       />
       {!playing && (
         <button type="button" className="video-play" aria-label={`Tocar ${label?.toLowerCase() || 'vídeo'}`} onClick={toggle}>
@@ -74,7 +79,7 @@ export default function PostMedia({ media, alt, onOpen }) {
     <div className={`post-media n${media.length}`}>
       {media.map((m, i) =>
         m.kind === 'video' ? (
-          <VideoPlayer key={m.url} className="post-img post-video" src={m.url} label={`Vídeo ${i + 1} do post`} onExpand={() => onOpen(i)} />
+          <VideoPlayer key={m.url} className="post-img post-video" src={m.url} label={`Vídeo ${i + 1} do post`} fit={media.length === 1} onExpand={() => onOpen(i)} />
         ) : (
           <button key={m.url} type="button" className="post-img-btn" onClick={() => onOpen(i)} aria-label={media.length > 1 ? `Abrir foto ${i + 1} em tela cheia` : 'Abrir foto em tela cheia'}>
             <Img className="post-img" src={m.url} alt={alt} loading="lazy" />
