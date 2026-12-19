@@ -2,7 +2,7 @@ import { addDays, toKey, today } from './dates'
 import { applyInvalidations } from './invalid'
 import { fillCleanDays } from './avoid'
 import { queueable } from './outbox'
-import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
+import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal, trackCheckin } from './pending'
 
 export const DEMO_KEY = 'metas-demo-v15'
 const KEY = DEMO_KEY
@@ -192,6 +192,10 @@ const wait = (v) => {
     r(structuredClone(v))
   }, globalThis.__demoLatency ?? 60))
 }
+const readLater = (rows, goals, from, scope) => {
+  const readAt = Date.now()
+  return wait({ rows, goals }).then((v) => withInv(overlayCheckins(v.rows, scope, readAt), v.goals, from))
+}
 const uid = () => Math.random().toString(36).slice(2, 10)
 const prof = (id) => db.profiles.find((p) => p.id === id)
 const follows = (a, b) => db.follows.some((f) => f.follower_id === a && f.followee_id === b)
@@ -268,19 +272,15 @@ export const deleteGoal = queueable('deleteGoal', async (id) => {
 export function getCheckins({ userId, goalId, days = 371 }) {
   const from = toKey(addDays(today(), -days))
   const scope = (g) => (!userId || g.user_id === userId) && (!goalId || g.id === goalId)
-  return wait(
-    withInv(
-      overlayCheckins(db.checkins.filter(
-        (c) =>
-          c.day >= from &&
-          (!userId || c.user_id === userId) &&
-          (!goalId || c.goal_id === goalId) &&
-          visible(db.goals.find((g) => g.id === c.goal_id))
-      ), scope),
-      db.goals.filter((g) => !g.archived && visible(g) && (!userId || g.user_id === userId) && (!goalId || g.id === goalId)),
-      from
-    )
+  const rows = db.checkins.filter(
+    (c) =>
+      c.day >= from &&
+      (!userId || c.user_id === userId) &&
+      (!goalId || c.goal_id === goalId) &&
+      visible(db.goals.find((g) => g.id === c.goal_id))
   )
+  const goals = db.goals.filter((g) => !g.archived && visible(g) && (!userId || g.user_id === userId) && (!goalId || g.id === goalId))
+  return readLater(rows, goals, from, scope)
 }
 
 const withInv = (list, goals = [], from) => applyInvalidations(fillCleanDays(goals.map(withGroup), list, from), db.invalidations.map((i) => ({ ...i, profiles: { name: prof(i.invalidated_by)?.name } })))
@@ -305,8 +305,10 @@ export async function isGroupAdmin(groupId) {
   return g?.owner_id === ME || db.members.some((m) => m.group_id === groupId && m.user_id === ME && m.role === 'admin')
 }
 
-export const setCheckin = (goal, day, value, note = null, photo_url = null) =>
-  queuedSetCheckin({ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url)
+export function setCheckin(goal, day, value, note = null, photo_url = null) {
+  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url]
+  return trackCheckin(args, () => queuedSetCheckin(...args))
+}
 
 const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note = null, photo_url = null) => {
   if (offline()) throw netFail()
@@ -319,7 +321,7 @@ const queuedSetCheckin = queueable('setCheckin', async (goal, day, value, note =
 
 export function getCheckinsForGoals(goalIds, days = 120) {
   const from = toKey(addDays(today(), -days))
-  return wait(withInv(overlayCheckins(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from), (g) => goalIds.includes(g.id)), db.goals.filter((g) => goalIds.includes(g.id) && !g.archived), from))
+  return readLater(db.checkins.filter((c) => goalIds.includes(c.goal_id) && c.day >= from), db.goals.filter((g) => goalIds.includes(g.id) && !g.archived), from, (g) => goalIds.includes(g.id))
 }
 
 export const getGoalsOfUsers = (ids) => wait(db.goals.filter((g) => ids.includes(g.user_id) && !g.archived && visible(g)))

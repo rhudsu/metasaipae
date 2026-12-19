@@ -1,8 +1,26 @@
 import { firstImage } from './media'
 import { pendingOps } from './outbox'
 
-export function overlayCheckins(rows, inScope) {
-  const ops = pendingOps('setCheckin').filter((op) => inScope(op.args[0]))
+const sending = []
+
+export async function trackCheckin(args, send) {
+  const w = { args, done: 0 }
+  sending.push(w)
+  const drop = () => sending.splice(sending.indexOf(w), 1)
+  try {
+    const r = await send()
+    w.done = Date.now()
+    setTimeout(drop, 15000)
+    return r
+  } catch (e) {
+    drop()
+    throw e
+  }
+}
+
+export function overlayCheckins(rows, inScope, readAt = Date.now()) {
+  const recent = sending.filter((w) => !w.done || w.done >= readAt)
+  const ops = [...recent, ...pendingOps('setCheckin')].filter((op) => inScope(op.args[0]))
   if (!ops.length) return rows
   let out = rows
   for (const { args } of ops) {
