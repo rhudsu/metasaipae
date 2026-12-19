@@ -1416,3 +1416,4 @@ input[type='password']::-ms-reveal { display: none; }
 .composer-media .composer-photo video { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; background: #000; }
 .composer-media-error { margin-left: 52px; color: var(--danger); }
 .file-icon.off { opacity: 0.4; pointer-events: none; }
+.check-btn[aria-busy='true'], .chip[aria-busy='true'] { cursor: progress; }
