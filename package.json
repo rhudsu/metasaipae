@@ -12,7 +12,7 @@
     "test:perf": "vitest run tests/perf && node scripts/perf-screens.mjs",
     "test:offline": "node scripts/e2e-offline.mjs",
     "check": "npm test && node scripts/perf-screens.mjs && SKIP_BUILD=1 node scripts/e2e-offline.mjs",
-    "vercel-build": "vitest run && vite build"
+    "vercel-build": "vitest run && vite build && if [ \"$VERCEL_ENV\" != \"production\" ]; then vite build --mode demo --outDir dist/demo --emptyOutDir; fi"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

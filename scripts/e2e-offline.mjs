@@ -306,6 +306,24 @@ await step('botões mudam na hora mesmo com o banco lento', async () => {
   await page.waitForTimeout(2500)
 })
 
+await step('concluir meta: cliques seguidos esperam o banco confirmar', async () => {
+  await go('#/')
+  await page.evaluate(() => (globalThis.__demoLatency = 1500))
+  const btn = page.locator('.goal-card', { hasText: 'Meditar' }).locator('.check-btn')
+  const before = await btn.getAttribute('aria-pressed')
+  for (let i = 0; i < 4; i++) await btn.click({ noWaitAfter: true })
+  expect((await btn.getAttribute('aria-busy')) === 'true', 'botão não ficou esperando o banco')
+  const flipped = await btn.getAttribute('aria-pressed')
+  expect(flipped !== before, 'o 1º clique não marcou na hora')
+  await page.waitForFunction(() => !document.querySelector('.goal-card .check-btn[aria-busy]'), null, { timeout: 5000 })
+  await page.waitForTimeout(300)
+  expect((await btn.getAttribute('aria-pressed')) === flipped, 'cliques seguidos mudaram a meta mais de uma vez')
+  await btn.click()
+  await page.waitForFunction(() => !document.querySelector('.goal-card .check-btn[aria-busy]'), null, { timeout: 5000 })
+  expect((await btn.getAttribute('aria-pressed')) === before, 'depois da confirmação o botão não voltou a funcionar')
+  await page.evaluate(() => (globalThis.__demoLatency = 60))
+})
+
 await step('se não salvar, a tela volta como estava e avisa', async () => {
   await go('#/grupo/grp1')
   await ctx.setOffline(true)

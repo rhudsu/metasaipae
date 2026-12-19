@@ -1451,3 +1451,4 @@ input[type='password']::-ms-reveal { display: none; }
 .camera-open:disabled { opacity: 0.4; }
 .media-time { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .shutter-dot { transition: none; } }
+.check-btn[aria-busy='true'], .chip[aria-busy='true'] { cursor: progress; }
