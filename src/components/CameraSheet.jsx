@@ -25,8 +25,10 @@ async function lockPortrait(el) {
   }
 }
 
+export const standalone = () => typeof matchMedia !== 'undefined' && matchMedia('(display-mode: standalone)').matches
+
 function unlockPortrait(how) {
-  if (!how) return
+  if (!how || (how === 'lock' && standalone())) return
   try {
     screen.orientation.unlock()
   } catch {}

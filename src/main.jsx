@@ -24,6 +24,8 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>
 )
 
+if (matchMedia('(display-mode: standalone)').matches) screen.orientation?.lock?.('portrait').catch(() => {})
+
 if ('serviceWorker' in navigator && import.meta.env.PROD && !DEMO) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'))
 }
