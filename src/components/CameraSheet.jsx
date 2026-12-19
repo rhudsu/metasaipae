@@ -7,6 +7,32 @@ const HOLD_MS = 250
 const RING = 2 * Math.PI * 44
 const TYPES = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
 
+async function lockPortrait(el) {
+  const o = screen.orientation
+  if (!o?.lock) return false
+  try {
+    await o.lock('portrait')
+    return 'lock'
+  } catch {}
+  if (!el?.requestFullscreen || document.fullscreenElement) return false
+  try {
+    await el.requestFullscreen({ navigationUI: 'hide' })
+    await o.lock('portrait')
+    return 'fullscreen'
+  } catch {
+    if (document.fullscreenElement === el) document.exitFullscreen().catch(() => {})
+    return false
+  }
+}
+
+function unlockPortrait(how) {
+  if (!how) return
+  try {
+    screen.orientation.unlock()
+  } catch {}
+  if (how === 'fullscreen' && document.fullscreenElement) document.exitFullscreen().catch(() => {})
+}
+
 export const cameraSupported = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
 function recorderType() {
@@ -25,6 +51,7 @@ async function openStream(facing) {
 
 export default function CameraSheet({ allowVideo = true, onClose, onConfirm, fallback }) {
   const live = useRef()
+  const layer = useRef()
   const stream = useRef()
   const recorder = useRef()
   const chunks = useRef([])
@@ -57,11 +84,16 @@ export default function CameraSheet({ allowVideo = true, onClose, onConfirm, fal
   }, [facing])
 
   useEffect(() => {
+    let how = false
+    let alive = true
+    lockPortrait(layer.current).then((h) => (alive ? (how = h) : unlockPortrait(h)))
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e) => e.key === 'Escape' && close()
     window.addEventListener('keydown', onKey)
     return () => {
+      alive = false
+      unlockPortrait(how)
       document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)
       clearTimeout(holdTimer.current)
@@ -177,7 +209,7 @@ export default function CameraSheet({ allowVideo = true, onClose, onConfirm, fal
   const progress = Math.min(1, elapsed / VIDEO_MAX_SECONDS)
 
   return createPortal(
-    <div className="camera" role="dialog" aria-modal="true" aria-label="Câmera">
+    <div ref={layer} className="camera" role="dialog" aria-modal="true" aria-label="Câmera">
       <video ref={live} className={`camera-live${facing === 'user' ? ' mirror' : ''}`} autoPlay muted playsInline />
 
       {status === 'review' && shot && (
