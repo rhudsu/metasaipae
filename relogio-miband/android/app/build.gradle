@@ -20,7 +20,8 @@ android {
     defaultConfig {
         applicationId "app.metasaipae.pulseira"
         minSdk 24
-        targetSdk 30
+        // O Play Protect bloqueia a instalação de apps com alvo antigo. Do 35 em diante as telas nativas precisam tratar as barras do sistema.
+        targetSdk 34
         versionCode band.versionCode as int
         versionName band.versionName
     }
@@ -46,7 +47,7 @@ android {
         }
     }
 
-    // Instalado direto (fora da Play Store); targetSdk 30 evita exigências de serviço em primeiro plano das versões novas.
+    // Instalado direto, fora da Play Store.
     lint {
         disable "ExpiredTargetSdkVersion"
     }

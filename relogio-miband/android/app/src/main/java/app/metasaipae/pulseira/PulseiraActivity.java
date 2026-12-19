@@ -1,11 +1,13 @@
 package app.metasaipae.pulseira;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.format.DateUtils;
@@ -162,6 +164,8 @@ public final class PulseiraActivity extends Activity implements Bridge.Listener 
     private void setEnabled(boolean on) {
         bridge.handlers.setEnabled(on);
         if (on) {
+            // Sem a permissão a ponte funciona, só não mostra a notificação fixa.
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
             BridgeService.start(this);
             bridge.start();
         } else {
