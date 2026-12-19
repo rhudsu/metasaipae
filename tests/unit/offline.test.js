@@ -104,6 +104,21 @@ describe('dados da fila aparecem na tela', () => {
     expect(out.find((r) => r.goal_id === 'g2')).toBeTruthy()
   })
 
+  it('leitura que começou antes de um check-in não desfaz o que foi marcado', async () => {
+    const g1 = [{ id: 'g1', user_id: 'u1' }, '2026-12-09']
+    const rows = [{ goal_id: 'g1', day: '2026-12-09', value: 200 }]
+    const readAt = Date.now() - 1
+    let finish
+    const sending = pending.trackCheckin([...g1, 400, null, null], () => new Promise((r) => (finish = r)))
+    expect(pending.overlayCheckins(rows, () => true, readAt)[0].value).toBe(400)
+    finish()
+    await sending
+    expect(pending.overlayCheckins(rows, () => true, readAt)[0].value).toBe(400)
+    expect(pending.overlayCheckins(rows, () => true, Date.now() + 1)[0].value).toBe(200)
+    await expect(pending.trackCheckin([...g1, 600, null, null], () => Promise.reject(new Error('sem permissão')))).rejects.toThrow()
+    expect(pending.overlayCheckins(rows, () => true, Date.now() + 1)[0].value).toBe(200)
+  })
+
   it('etapas pendentes do projeto', async () => {
     online = false
     await ob.queueable('addStep', vi.fn())('p1', 'Nova', 5, 's9')

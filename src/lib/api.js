@@ -5,7 +5,7 @@ import { fillCleanDays } from './avoid'
 import { isNetworkError, readCache, writeCache } from './cache'
 import { deleteBlob, getBlob, isLocal, keepLocal, localKey } from './blobs'
 import { queueable } from './outbox'
-import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal } from './pending'
+import { overlayCheckins, overlayGoals, overlaySteps, pendingGoal, trackCheckin } from './pending'
 
 function check({ data, error }) {
   if (error) {
@@ -78,6 +78,7 @@ export const deleteGoal = queueable('deleteGoal', async (id) => {
 })
 
 export async function getCheckins({ userId, goalId, days = 371 }) {
+  const readAt = Date.now()
   const from = toKey(addDays(today(), -days))
   let q = supabase.from('checkins').select('goal_id, day, value, note, photo_url').gte('day', from)
   let gq = supabase.from('goals').select(SLIP_SELECT).eq('type', 'avoid').eq('track_slips', true).eq('archived', false)
@@ -94,7 +95,7 @@ export async function getCheckins({ userId, goalId, days = 371 }) {
   }
   const [rows, slipGoals, invs] = await Promise.all([q, gq, iq])
   const scope = (g) => (!userId || g.user_id === userId) && (!goalId || g.id === goalId)
-  const merged = overlayCheckins(check(rows).map((r) => ({ ...r, user_id: r.user_id || userId })), scope)
+  const merged = overlayCheckins(check(rows).map((r) => ({ ...r, user_id: r.user_id || userId })), scope, readAt)
   return applyInvalidations(fillCleanDays(check(slipGoals), merged, from), check(invs))
 }
 
@@ -125,19 +126,22 @@ async function rawSetCheckin(goal, day, value, note = null, photo_url = null) {
   )
 }
 
-export const setCheckin = (goal, day, value, note = null, photo_url = null) =>
-  queuedSetCheckin({ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url)
+export function setCheckin(goal, day, value, note = null, photo_url = null) {
+  const args = [{ id: goal.id, user_id: goal.user_id, require_photo: !!goal.require_photo }, day, value, note, photo_url]
+  return trackCheckin(args, () => queuedSetCheckin(...args))
+}
 const queuedSetCheckin = queueable('setCheckin', rawSetCheckin)
 
 export async function getCheckinsForGoals(goalIds, days = 120) {
   if (!goalIds.length) return []
+  const readAt = Date.now()
   const from = toKey(addDays(today(), -days))
   const [rows, slipGoals, invs] = await Promise.all([
     supabase.from('checkins').select('goal_id, user_id, day, value, note, photo_url').in('goal_id', goalIds).gte('day', from),
     supabase.from('goals').select(SLIP_SELECT).in('id', goalIds).eq('type', 'avoid').eq('track_slips', true).eq('archived', false),
     supabase.from('checkin_invalidations').select(INV_SELECT).in('goal_id', goalIds),
   ])
-  const merged = overlayCheckins(check(rows), (g) => goalIds.includes(g.id))
+  const merged = overlayCheckins(check(rows), (g) => goalIds.includes(g.id), readAt)
   return applyInvalidations(fillCleanDays(check(slipGoals), merged, from), check(invs))
 }
 
