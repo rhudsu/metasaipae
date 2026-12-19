@@ -6,8 +6,7 @@
     android:minHeight="180dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="110dp"
-    android:previewImage="@drawable/ic_launcher"
-    android:previewLayout="@layout/w_hoje"
+    android:previewImage="@drawable/previa_hoje"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

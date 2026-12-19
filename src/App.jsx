@@ -14,6 +14,7 @@ import Feed from './pages/Feed'
 import Groups from './pages/Groups'
 import GroupDetail from './pages/GroupDetail'
 import Invite from './pages/Invite'
+import ConnectWidgets from './pages/ConnectWidgets'
 import Profile from './pages/Profile'
 import ProjectForm from './pages/ProjectForm'
 import ProjectDetail from './pages/ProjectDetail'
@@ -27,6 +28,8 @@ import Organize from './pages/Organize'
 import ProfileEdit from './pages/ProfileEdit'
 
 const PENDING_INVITE = 'convite-pendente'
+// Só nesta aba: o código dos widgets vale 10 minutos.
+const PENDING_WIDGETS = 'widgets-pendente'
 
 export default function App() {
   const { session, user, recovering, needsName } = useAuth()
@@ -38,6 +41,11 @@ export default function App() {
     if (user && code) {
       localStorage.removeItem(PENDING_INVITE)
       navigate(`/convite/${code}`)
+    }
+    const widgets = sessionStorage.getItem(PENDING_WIDGETS)
+    if (user && widgets) {
+      sessionStorage.removeItem(PENDING_WIDGETS)
+      navigate(`/conectar?codigo=${widgets}`, { replace: true })
     }
   }, [user])
 
@@ -51,6 +59,8 @@ export default function App() {
   if (!user) {
     const m = location.pathname.match(/^\/convite\/(\w+)/)
     if (m) localStorage.setItem(PENDING_INVITE, m[1])
+    const widgets = location.pathname === '/conectar' && new URLSearchParams(location.search).get('codigo')
+    if (/^\d{6}$/.test(widgets || '')) sessionStorage.setItem(PENDING_WIDGETS, widgets)
     return <Login invited={!!m} />
   }
 
@@ -78,6 +88,7 @@ export default function App() {
           <Route path="/grupo/:id" element={<GroupDetail />} />
           <Route path="/grupo/:groupId/nova-meta" element={<GoalForm key={`grupo${location.search}`} />} />
           <Route path="/convite/:code" element={<Invite />} />
+          <Route path="/conectar" element={<ConnectWidgets />} />
           <Route path="/perfil/editar" element={<ProfileEdit />} />
           <Route path="/perfil/:id" element={<Profile />} />
           <Route path="/configuracoes" element={<Settings />} />

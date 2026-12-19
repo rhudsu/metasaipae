@@ -4,4 +4,6 @@ dist
 .env.local
 .perf-dist
 .vercel
+# Chave que assina o app Android: nunca vai para o repositório.
+relogio-miband/chave/
 .env*

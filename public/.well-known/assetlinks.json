@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.metasaipae.pulseira",
+      "sha256_cert_fingerprints": ["C1:17:D9:5B:10:9E:11:25:3A:9E:36:5E:C8:D4:A7:6A:97:AB:95:94:31:63:9E:C9:0F:30:02:22:76:3E:F9:D6"]
+    }
+  }
+]

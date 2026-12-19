@@ -31,7 +31,7 @@ import java.util.TimeZone;
 // Desenha os widgets a partir do que está no Store.
 // As cores que mudam com o tema ficam nos layouts (o Android troca sozinho); aqui só entra a cor da meta.
 final class Widgets {
-    private static final String SITE = "https://metasaipae.vercel.app";
+    static final String SITE = "https://metasaipae.vercel.app";
     private static final Class<?>[] ALL = {HojeWidget.class, MetaWidget.class, QuadrosWidget.class, TempoWidget.class, AmigosWidget.class, FreqWidget.class};
     private static final String[] EMOJI = {"🔥", "💪", "👏", "😂", "❤️"};
     private static final int FLAGS = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;

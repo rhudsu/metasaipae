@@ -33,6 +33,9 @@ export const inAndroidApp = () => androidApp
 // Abre a tela da pulseira, que é nativa.
 export const BAND_SCREEN = `intent://pulseira#Intent;scheme=metas;package=${ANDROID_APP};end`
 
+// Volta para o app depois de conectar os widgets.
+export const WIDGETS_DONE = `intent://conectado#Intent;scheme=metas;package=${ANDROID_APP};end`
+
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 export const isMobile = () => isIOS() || /android|mobile/i.test(navigator.userAgent)

@@ -16,31 +16,19 @@ O mesmo app Android também é a **casca do site**: o ícone "Metas" abre https:
 - **Abertura:** o `LauncherActivity` da biblioteca `androidbrowserhelper`, configurado no `AndroidManifest.xml`. Login, lembretes, câmera e offline são os do próprio site no Chrome.
 - **Links:** convites e outros links de `metasaipae.vercel.app` abrem no app.
 - **Pulseira:** `PulseiraActivity`, aberta em Configurações → Relógio → Mi Band → Abrir, ou segurando o ícone do app.
-- **Barra de endereço:** para ela sumir, publique `public/.well-known/assetlinks.json` com a digital SHA-256 da chave fixa. O workflow mostra a digital no resumo da execução e avisa quando falta:
-
-```json
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "app.metasaipae.pulseira",
-      "sha256_cert_fingerprints": ["DIGITAL DA CHAVE FIXA"]
-    }
-  }
-]
-```
-
+- **Barra de endereço:** some quando `public/.well-known/assetlinks.json` está publicado com a digital SHA-256 da chave que assinou o APK. O workflow mostra a digital no resumo da execução e avisa quando ela não bate.
+- **Ícones:** círculo laranja no app (`ic_launcher*.xml`) e azul no PWA (`public/icon-*.png`), para não confundir os dois.
 - **Não mude** o nome do pacote nem a chave: a pulseira e o `assetlinks.json` dependem dos dois.
 
 ## Widgets (Android)
 
 Seis widgets de tela inicial: **Hoje**, **Uma meta**, **Quadradinhos**, **Cronômetro**, **Amigos** e **Frequência**. O desenho de referência está em `mockups/widgets.html`.
 
-- **Conta:** o login do site fica no Chrome e o app não o vê. Por isso os widgets se conectam como um relógio: `ConectarActivity` pede um código e abre Configurações → Relógio com ele preenchido.
+- **Conta:** o login do site fica no Chrome e o app não o vê. Por isso os widgets se conectam como um relógio: `ConectarActivity` pede um código, abre `/conectar?codigo=…` em uma aba do Chrome e a pessoa só confirma; o site volta para o app por `metas://conectado`. Se a página não abrir, o código pode ser copiado e colado em Configurações → Relógio.
 - **Dados:** `Sync` usa as funções `watch_*`. Frequência precisa da migração `supabase/migrations/026_widget_frequencia.sql`.
 - **Sem internet:** o toque aparece na hora e entra numa fila (`Store`); `SyncJob` envia quando a conexão volta.
 - **Atualização:** a cada toque e a cada 30 minutos, que é o mínimo do Android. O que é marcado no site pode levar esse tempo para aparecer.
+- **Prévias:** as imagens da lista de widgets saem do mockup com `node relogio-miband/scripts/previas-dos-widgets.mjs`.
 - **Código:** `Goals` (regras), `Store` (dados e fila), `Sync` (internet), `Widgets` (desenho), `WidgetReceiver` (toques). Um widget novo precisa de uma classe que estende `BaseWidget`, um `res/xml/widget_*.xml`, um layout e a entrada no manifesto.
 
 ## Pastas
@@ -89,7 +77,7 @@ A versão vem de `band/src/manifest.json` (o .apk usa o mesmo número). Sem os s
 - `MIBAND_KEYSTORE_B64`: o conteúdo de `metas-pulseira.jks.base64.txt`;
 - `MIBAND_STORE_PASS`: a senha de `senha.txt`.
 
-Os dois arquivos estão na pasta do projeto `relogio-miband/chave/`. Sem os segredos, cada execução cria uma chave nova, e aí é preciso instalar o `.apk` e o `.rpk` da mesma execução (e desinstalar os antigos antes).
+A chave fica em `relogio-miband/chave/`, só no computador de quem publica e fora do git: guarde uma cópia, porque sem ela não dá para atualizar o app. Sem os segredos, cada execução cria uma chave nova, e aí é preciso instalar o `.apk` e o `.rpk` da mesma execução (e desinstalar os antigos antes).
 
 ### No computador (opcional)
 

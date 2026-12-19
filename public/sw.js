@@ -1,4 +1,4 @@
-const CACHE = 'metas-v5'
+const CACHE = 'metas-v6'
 const IMAGES = 'metas-img-v1'
 const IMAGE_LIMIT = 400
 

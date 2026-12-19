@@ -6,8 +6,7 @@
     android:minHeight="56dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="56dp"
-    android:previewImage="@drawable/ic_launcher"
-    android:previewLayout="@layout/w_quadros"
+    android:previewImage="@drawable/previa_quadros"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />
