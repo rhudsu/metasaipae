@@ -1475,8 +1475,11 @@ input[type='password']::-ms-reveal { display: none; }
 .reacted-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reacted-emojis { font-size: 1.2rem; letter-spacing: 2px; flex: 0 0 auto; }
 
-/* App sempre em pé: no celular deitado mostra aviso (iPhone e navegador não deixam travar) */
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  body:not(:has(.photo-viewer))::after { content: 'Gire o celular para a posição em pé'; position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: var(--space-6); background: var(--bg); color: var(--text); font: 600 1.1rem var(--font-body); text-align: center; }
-  body:not(:has(.photo-viewer)) { overflow: hidden; }
-}
+/* App sempre em pé: com o celular deitado, gira a tela de volta (iPhone e navegador não deixam travar) */
+html[data-rot] body { position: fixed; top: 0; left: 0; width: 100vh; height: 100vw; overflow-x: hidden; overflow-y: auto; transform-origin: top left; }
+html[data-rot='90'] body { transform: rotate(-90deg) translateX(-100%); }
+html[data-rot='-90'] body { transform: rotate(90deg) translateY(-100%); }
+html[data-rot] .camera-live { inset: auto; top: 50%; left: 50%; width: 100vw; height: 100vh; transform: translate(-50%, -50%) rotate(var(--cam-rot)); }
+html[data-rot] .camera-live.mirror { transform: translate(-50%, -50%) rotate(var(--cam-rot)) scaleX(-1); }
+html[data-rot='90'] { --cam-rot: 90deg; }
+html[data-rot='-90'] { --cam-rot: -90deg; }
