@@ -870,7 +870,7 @@ textarea { resize: vertical; }
 .sheet-handle { width: 40px; height: 5px; border-radius: 99px; background: var(--border); margin: 0 auto var(--space-2); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
 .sheet-head h2 { font-size: 1.4rem; }
-.sheet-body { overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: 0 -4px -4px; }
 .sheet-stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .sheet-body .composer { display: flex; flex-direction: column; gap: var(--space-3); }
 .sheet-body .composer-top textarea { min-height: 96px; }
@@ -1488,11 +1488,14 @@ html[data-rot='-90'] { --cam-rot: -90deg; }
 
 /* Nova anotação */
 .entry-sheet { display: flex; flex-direction: column; gap: var(--space-3); }
-.entry-goal { display: inline-flex; align-items: center; gap: 6px; margin-top: -8px; }
+.entry-goal { cursor: default; }
+.entry-goal-name { font-weight: 600; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.entry-goal-day { color: var(--text-muted); white-space: nowrap; flex: 0 0 auto; }
+.entry-goal-day::before { content: '·'; margin-right: 8px; }
 .entry-seg { display: grid; grid-template-columns: 1fr 1fr; }
-.entry-sheet .composer-main textarea.entry-text { width: 100%; min-height: 72px; border: 0; background: transparent; padding: 4px 0; resize: none; line-height: 1.4; font: inherit; color: var(--text); outline: none; box-shadow: none; }
+.entry-sheet .composer-main textarea.entry-text { width: 100%; min-height: 72px; border: 0; background: transparent; padding: 4px 0; resize: none; line-height: 1.4; font: inherit; font-size: 1rem; color: var(--text); outline: none; box-shadow: none; field-sizing: content; max-height: 30dvh; }
 .entry-need { margin-left: 52px; }
-.camera-open.need { outline: 2px solid var(--primary); outline-offset: 2px; }
+.camera-open.need { box-shadow: inset 0 0 0 2px var(--primary); }
 .share-box { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .share-box.on { border-color: var(--primary); background: rgb(var(--primary-rgb) / 0.1); }
 .share-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1509,3 +1512,8 @@ html[data-rot='-90'] { --cam-rot: -90deg; }
 .entry-thumb-n { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 6px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 0.7rem; font-weight: 700; }
 .diary .entry-thumb.diary-thumb { width: 72px; height: 72px; margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .share-knob, .share-track { transition: none; } }
+@media (max-height: 520px) {
+  .entry-sheet { gap: var(--space-2); }
+  .entry-sheet .composer-main textarea.entry-text { min-height: 44px; }
+}
+.entry-sheet .composer-bar { border-top: 0; padding-top: 0; }
