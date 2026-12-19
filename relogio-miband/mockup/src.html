@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metas na Mi Band 10</title>
+<meta name="claude:search" content="Mockup interativo do app Metas na tela vertical da Xiaomi Smart Band 10. Dá para passar as metas do dia, marcar, somar água, usar o cronômetro, abrir opções e reagir aos posts dos amigos com toques, segurar e arrastar. Visual escuro com laranja, igual ao app e ao relógio Amazfit.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#111722);--surface:light-dark(#fff,#1a2130);--ink:light-dark(#0f172a,#f8fafc);--muted:light-dark(#4b5869,#b4bfcc);--line:light-dark(#d5dce6,#323c4f);--pri:#f97316;--ok:#22c55e;--bad:#f87171}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Barlow Condensed',Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:22px;margin-bottom:8px}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 48px;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.intro{grid-column:1/-1}.intro p{color:var(--muted);max-width:68ch;margin:8px 0 0}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;background:#05070b;border-radius:28px;padding:36px 48px 26px}
+.band{zoom:1.3;position:relative;width:240px;height:548px;border-radius:64px;background:linear-gradient(160deg,#3a4150,#12151b 45%,#262b34);padding:14px;box-shadow:0 30px 60px #0008,inset 0 1px 0 #ffffff30}
+@media(max-width:520px){.band{zoom:1.05}.stage{padding:24px 12px}}
+.strap{position:absolute;left:38px;right:38px;height:70px;background:#1d2129;z-index:-1}
+.strap.t{top:-50px;border-radius:30px 30px 0 0}.strap.b{bottom:-50px;border-radius:0 0 30px 30px}
+#scr{position:relative;width:212px;height:520px;border-radius:52px;background:#000;overflow:hidden;color:#fff;font-family:Barlow,system-ui,sans-serif;user-select:none;touch-action:none;cursor:grab}
+#aura{position:absolute;inset:0;border-radius:52px;pointer-events:none;z-index:9;box-shadow:inset 0 0 0 3px transparent;transition:box-shadow .4s}
+#aura.sync{animation:pulse 1s ease-in-out infinite;--c:#fff}#aura.err{animation:pulse 1s ease-in-out infinite;--c:#ff5a52}
+#aura.ok{box-shadow:inset 0 0 0 3px #39d353;animation:fade 1.2s forwards}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 3px var(--c)}}@keyframes fade{to{box-shadow:inset 0 0 0 3px transparent}}
+.v{position:absolute;inset:0;padding:30px 16px 0;display:flex;flex-direction:column}
+.v.in-up{animation:inup .22s cubic-bezier(.2,.8,.2,1)}.v.in-down{animation:indown .22s cubic-bezier(.2,.8,.2,1)}.v.in-side{animation:inside .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes inup{from{transform:translateY(60px);opacity:0}}@keyframes indown{from{transform:translateY(-60px);opacity:0}}@keyframes inside{from{transform:translateX(50px);opacity:0}}
+.clock{text-align:center;font:600 15px 'Barlow Condensed';color:#9a9aa0;height:20px}
+.hd{display:flex;justify-content:space-between;font-size:14px;color:#9a9aa0;margin-top:4px}
+.hd b{font:600 20px 'Barlow Condensed';color:#fff}
+.dots{display:flex;gap:3px;margin:8px 0 10px}.dots i{flex:1;height:4px;border-radius:2px;background:#1c1c1e}.dots i.on{background:#fff}
+.card{position:relative;background:var(--c,#f97316);border-radius:18px;padding-left:3px}
+.card>div{background:#1c1c1e;border-radius:15px;padding:12px 12px 12px 14px;min-height:196px;display:flex;flex-direction:column;gap:6px;transition:background .3s}
+.card.flash>div{background:#14361d}.card.off{--c:#4a4a50}
+.t{font:700 26px/1.02 'Barlow Condensed';display:flex;gap:6px;justify-content:space-between}
+.t span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ck{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #4a4a50;display:grid;place-items:center;font-size:16px;color:#000}
+.ck.y{background:var(--c);border-color:var(--c)}
+.val{font:600 19px 'Barlow Condensed';color:#9a9aa0}.val.run{color:var(--c)}
+.sub{font-size:13px;color:#9a9aa0}
+.bar{height:6px;border-radius:3px;background:#2c2c2e;margin-top:auto}.bar i{display:block;height:100%;border-radius:3px;background:var(--c);transition:width .3s}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:10px;color:#6b6b70}
+.wk i{display:block;height:14px;border-radius:4px;background:#2c2c2e;margin-top:2px}.wk i.y{background:var(--c)}.wk i.x{background:#ff5a52}.wk b{font-weight:600;color:#fff}
+.nx{font-size:13px;color:#9a9aa0;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:13px;min-height:20px;color:var(--pri)}.st.bad{color:#ff5a52}
+.pill{position:relative;margin-top:auto;height:62px;border-radius:31px;background:var(--c,#f97316);color:#000;font:700 24px 'Barlow Condensed';display:grid;place-items:center;overflow:hidden;cursor:pointer}
+.pill.ghost{background:#1c1c1e;color:#9a9aa0}.pill.red{background:#ff5a52}
+.pill .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#ffffff70}.pill .fill.r{background:#ff5a52}
+.pill .lb{position:relative}
+.pill .sc{position:absolute;inset:0;display:none;grid-template-columns:1fr 1.3fr 1fr;align-items:center;text-align:center;background:#000;border:2px solid var(--c);border-radius:31px;color:#9a9aa0;font-size:17px}
+.pill .sc b{display:block;margin:0 2px;color:#000;background:var(--c);border-radius:20px;padding:8px 0;font-size:19px}
+.pill.scrub .sc{display:grid;z-index:2}.pill.scrub .lb,.pill.scrub .fill{display:none}
+.hint{text-align:center;font-size:12px;color:#6b6b70;margin:8px 0 34px}
+.big{font:700 44px 'Barlow Condensed';color:var(--pri);text-align:center;letter-spacing:2px;margin:26px 0 10px}
+.ctr{text-align:center;color:#9a9aa0;font-size:15px}
+.ttl{font:700 30px 'Barlow Condensed';text-align:center;margin-top:30px}
+.list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;margin:6px -4px 0;padding:0 4px 40px;scrollbar-width:none}
+.list button{all:unset;cursor:pointer;background:#1c1c1e;border-radius:26px;min-height:52px;padding:0 18px;font:600 20px 'Barlow Condensed';display:flex;align-items:center;justify-content:space-between}
+.list button.pri{background:var(--c);color:#000}.list button.red{color:#ff5a52}.list button.red.sure{background:#ff5a52;color:#000}
+.list small{font:400 13px Barlow;color:#9a9aa0}
+.post{background:#1c1c1e;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:7px}
+.who{display:flex;align-items:center;gap:8px}.who .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px 'Barlow Condensed';color:#000;flex:none}
+.who b{font:600 18px 'Barlow Condensed';flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{font-size:12px;color:#9a9aa0}
+.chip{font-size:12px;color:var(--c);font-weight:600}
+.txt{font-size:14px;line-height:1.35;color:#d8d8dc;overflow:hidden;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical}
+.ph{height:92px;border-radius:12px;background:linear-gradient(170deg,#fdba74,#f97316 40%,#7c2d12);position:relative;overflow:hidden}
+.ph:after{content:'';position:absolute;left:-10%;right:-10%;bottom:-30px;height:70px;background:#1f2937;border-radius:50% 50% 0 0}
+.rx{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:#9a9aa0}.rx span{display:flex;align-items:center;gap:2px}.rx img{width:18px}.rx .me{color:var(--pri)}
+.reacts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:auto}
+.reacts button{all:unset;cursor:pointer;height:46px;border-radius:23px;background:#1c1c1e;display:grid;place-items:center}
+.reacts button.on{background:#3a2412;box-shadow:inset 0 0 0 2px var(--pri)}.reacts img{width:30px}
+.face{align-items:center;justify-content:center;gap:4px}
+.face .h{font:600 78px/1 'Barlow Condensed'}.face .d{color:#9a9aa0}
+.app{all:unset;cursor:pointer;margin-top:44px;width:72px;height:72px;border-radius:22px;background:#f97316;display:grid;place-items:center;font:700 34px 'Barlow Condensed';color:#000}
+.toast{position:absolute;left:16px;right:16px;bottom:150px;background:#2c2c2e;border-radius:14px;padding:8px 10px;font-size:13px;text-align:center;z-index:8;animation:inup .2s}
+.panel{display:flex;flex-direction:column;gap:26px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button,.tg{font:500 16px Barlow;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.row button.on{background:var(--pri);border-color:var(--pri);color:#0f172a}
+button:focus-visible{outline:3px solid #fb923c;outline-offset:2px}
+.gest{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:15px}
+.gest b{font-weight:600;white-space:nowrap}.gest span{color:var(--muted)}
+.note{font-size:14px;color:var(--muted)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.facts div{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.facts b{display:block;font:700 26px 'Barlow Condensed';color:var(--pri)}.facts span{font-size:14px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="intro">
+<h1>Metas na Mi Band 10</h1>
+<p>Tela vertical de 212 × 520, só toque e deslize (a pulseira não tem botão). Mesmo visual e as mesmas funções do Metas no Amazfit Bip 6, reorganizados para a tela comprida.</p>
+</div>
+<div class="stage">
+<div class="band"><div class="strap t"></div><div class="strap b"></div><div id="scr"><div id="aura"></div><div id="view"></div></div></div>
+</div>
+<div class="panel">
+<section>
+<h2>Ir para</h2>
+<div class="row" id="jump"></div>
+</section>
+<section>
+<h2>Simular</h2>
+<div class="row" id="sim"></div>
+</section>
+<section>
+<h2>Gestos na pulseira</h2>
+<div class="gest">
+<b>Deslizar ↑ ↓</b><span>troca de meta (uma por vez) e de post</span>
+<b>Deslizar →</b><span>voltar; na tela Hoje sai do app (gesto do sistema)</span>
+<b>Tocar na pílula</b><span>ação da meta: Marcar, +300 ml, Iniciar, Fiquei limpo, Furei</span>
+<b>Segurar a pílula</b><span>abre as opções; no cronômetro rodando, pausa e, segurando mais, para e salva</span>
+<b>Segurar e arrastar</b><span>em metas de quantidade, escolhe outro valor (+200, +300, +500)</span>
+</div>
+</section>
+<section>
+<h2>Viabilidade em resumo</h2>
+<div class="facts">
+<div><b>Possível</b><span>app Vela JS (.rpk) instalado pelo modo de depuração do Mi Fitness</span></div>
+<div><b>App Android</b><span>a pulseira só fala com um app nativo do celular, não com o PWA</span></div>
+<div><b>Sem iPhone</b><span>a ponte Xiaomi para apps de terceiros existe só no Android</span></div>
+<div><b>Mesmo banco</b><span>reaproveita as funções watch_* já usadas pelo Bip 6</span></div>
+</div>
+<p class="note">Estudo completo em relogio-miband/VIABILIDADE.md, na branch claude/project-thread-qdfqxq. Metas, nomes e posts desta tela são exemplos.</p>
+</section>
+</div>
+</main>
+<script>
+{
+const IC = {{ICONS}};
+const RX = ['fogo','forca','palmas','risos','amei'];
+const HOLD = 900, SCRUB = 400;
+const ADDS = { ml:[200,300,500], min:[5,15,30] };
+const today = 2;
+const W = ['S','T','Q','Q','S','S','D'];
+const goals = [
+  {id:'agua',title:'Beber água',type:'liquid',unit:'ml',target:2000,value:1200,color:'#38bdf8',week:[1,1,0,0,0,0,0]},
+  {id:'ler',title:'Ler 30 minutos',type:'time',unit:'min',target:30,value:10,color:'#a78bfa',week:[1,0,0,0,0,0,0]},
+  {id:'acad',title:'Academia',type:'weekly',target:4,weekDone:2,value:0,color:'#f97316',week:[1,1,0,0,0,0,0]},
+  {id:'acucar',title:'Sem açúcar',type:'avoid',slips:true,value:1,color:'#22c55e',week:[1,-1,1,0,0,0,0]},
+  {id:'medit',title:'Meditar 10 min',type:'daily',value:1,color:'#f472b6',week:[1,1,1,0,0,0,0]},
+  {id:'treino',title:'Desafio: foto do treino',type:'daily',photo:true,value:0,color:'#facc15',week:[1,0,0,0,0,0,0],group:'Academia da firma'},
+  {id:'ingles',title:'Inglês',type:'daily',value:0,color:'#60a5fa',off:true,week:[1,0,0,0,0,0,0]}
+];
+const posts = [
+  {name:'Marina Alves',ini:'MA',c:'#f472b6',ago:'12 min',goal:'Correr 5 km',gc:'#22c55e',text:'Primeira vez abaixo de 30 minutos! O frio ajudou demais hoje cedo.',photo:true,rx:{fogo:4,palmas:2},mine:null},
+  {name:'Pedro Lima',ini:'PL',c:'#38bdf8',ago:'1 h',goal:'Ler 20 páginas',gc:'#a78bfa',text:'Terminei o livro que estava enrolando desde outubro. Próximo da lista já separado.',rx:{amei:3},mine:null},
+  {name:'Júlia Rocha',ini:'JR',c:'#facc15',ago:'3 h',goal:'Sem açúcar',gc:'#22c55e',text:'14 dias limpos. Recusei bolo de aniversário no trabalho e sobrevivi.',rx:{risos:5,forca:2,fogo:1},mine:'forca'}
+];
+const S = { scr:'face', gi:0, fi:0, timers:{}, pick:{}, pending:null, note:'', offline:false, queue:0, flash:0, opt:null, sure:null };
+const $ = (q, r=document) => r.querySelector(q);
+const view = $('#view'), aura = $('#aura');
+const kind = g => g.type==='liquid'?'amount':g.type==='time'?'time':g.type==='avoid'&&g.slips?'slip':'toggle';
+const fmt = n => Number(Math.round(n)).toLocaleString('pt-BR');
+const clockTxt = ms => { const s=Math.floor(ms/1000); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}` };
+const tMs = t => t ? t.acc + (t.start ? Date.now()-t.start : 0) : 0;
+const tMode = t => !t ? null : t.start ? 'running' : 'paused';
+const done = g => g.type==='weekly' ? g.value>0 : kind(g)==='amount'||kind(g)==='time' ? g.value>=g.target : g.value===1;
+const ratio = (g, extra=0) => g.type==='weekly' ? Math.min(1,(g.weekDone+(g.value>0?1:0))/g.target) : kind(g)==='amount'||kind(g)==='time' ? Math.min(1,(g.value+extra)/g.target) : g.value===1?1:0;
+const pickOf = g => S.pick[g.id] ?? 1;
+const valTxt = (g, ms=0) => {
+  const k=kind(g);
+  if (k==='amount') return `${fmt(g.value)} / ${fmt(g.target)} ml`;
+  if (k==='time') return `${fmt(g.value+ms/60000)} / ${g.target} min`;
+  if (g.type==='weekly') return `${g.weekDone+(g.value>0?1:0)} de ${g.target} na semana`;
+  if (k==='slip') return g.value===1 ? 'Limpo hoje' : 'Furou hoje';
+  return g.value ? 'Feita hoje' : 'Falta hoje';
+};
+const action = g => {
+  const k=kind(g), m=tMode(S.timers[g.id]);
+  if (g.photo) return {type:'photo',label:'Pelo celular',tip:'esta meta pede foto'};
+  if (k==='toggle') return done(g) ? {type:'set',v:0,label:'Desmarcar'} : {type:'set',v:1,label:g.type==='avoid'?'Fiquei limpo':'Marcar'};
+  if (k==='slip') return g.value===1 ? {type:'set',v:-1,label:'Furei',confirm:'Toque de novo: furei'} : {type:'set',v:1,label:'Desfazer'};
+  if (k==='time') return m==='running' ? {type:'pause',holdOnly:true,clock:true,tip:'segure: pausar · mais: parar'} : m==='paused' ? {type:'resume',clock:true,tip:'toque: seguir · segure: parar'} : {type:'timer',label:'Iniciar'};
+  const v=ADDS.ml[pickOf(g)]; return {type:'add',v,label:`+${fmt(v)} ml`};
+};
+const list = () => { const on=goals.filter(g=>!g.off), off=goals.filter(g=>g.off); return [...on, ...off, {id:'feed',feed:true,title:'Amigos'}] };
+let ticker=null, toastT=null;
+
+function sync(){
+  if (S.offline){ S.queue++; aura.className='err'; return }
+  aura.className='sync';
+  setTimeout(()=>{ if (S.offline) return; aura.className=''; void aura.offsetWidth; aura.className='ok'; S.queue=0 },700);
+}
+function toast(t){ clearTimeout(toastT); $('.toast',view)?.remove(); const d=document.createElement('div'); d.className='toast'; d.textContent=t; view.firstChild?.appendChild(d); toastT=setTimeout(()=>d.remove(),1800) }
+function apply(g, op){
+  const k=kind(g);
+  if (op.type==='set'){ g.value=op.v; g.week[today]=op.v===-1?-1:op.v }
+  if (op.type==='add'){ g.value+=op.v; if (done(g)) g.week[today]=1 }
+  if (op.type==='timer'){ const t=S.timers[g.id]; if (t){ g.value+=Math.round(tMs(t)/60000)||1; delete S.timers[g.id]; if(done(g)) g.week[today]=1; S.note='Cronômetro salvo' } else S.timers[g.id]={start:Date.now(),acc:0} }
+  if (op.type==='pause'){ const t=S.timers[g.id]; t.acc=tMs(t); t.start=0 }
+  if (op.type==='resume'){ S.timers[g.id].start=Date.now() }
+  const wasDone = op.type!=='pause'&&op.type!=='resume'&&op.type!=='timer'||op.type==='timer'&&!S.timers[g.id];
+  if (wasDone && done(g)) S.flash=Date.now();
+  if (op.type!=='timer'||!S.timers[g.id]) sync();
+}
+function go(scr, dir){ S.scr=scr; render(dir) }
+
+function render(dir){
+  clearInterval(ticker);
+  const r = ({face,pair,home,opts,feed})[S.scr]();
+  view.innerHTML = `<div class="v ${dir?'in-'+dir:''} ${S.scr==='face'?'face':''}">${r.html}</div>`;
+  r.bind && r.bind($('.v',view));
+  jumpUI();
+}
+function face(){
+  const d=new Date();
+  return { html:`<div class="h">${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</div><div class="d">${d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric'})}</div><button class="app" id="open" aria-label="Abrir Metas">M</button><div class="d" style="font-size:13px">Metas</div>`,
+    bind:v=>$('#open',v).onclick=()=>go(S.paired?'home':'pair','side') };
+}
+function pair(){
+  return { html:`<div class="clock">${now()}</div><div class="ttl" style="margin-top:14px">Conectar</div><div class="big">482 917</div><div class="ctr">No celular, abra o Metas com Amigos → Configurações → Relógio e digite este código.</div><div class="ctr" style="margin-top:auto;margin-bottom:46px;font-size:13px">Aguardando… vale por 10 minutos</div>` };
+}
+function now(){ const d=new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` }
+function dotsHtml(i,n){ return `<div class="dots">${Array.from({length:n},(_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>` }
+function home(){
+  const all=list(), on=goals.filter(g=>!g.off);
+  S.gi=Math.max(0,Math.min(S.gi,all.length-1));
+  const g=all[S.gi], nxt=all[(S.gi+1)%all.length];
+  const head=`<div class="clock">${now()}</div><div class="hd"><b>Hoje</b><span>${on.filter(done).length} de ${on.length} feitas</span></div>${dotsHtml(S.gi,all.length)}`;
+  const st = S.note ? `<div class="st ${S.pending?'bad':''}">${S.note}</div>` : S.offline ? `<div class="st bad">Sem conexão com o celular${S.queue?` · ${S.queue} para enviar`:''}</div>` : '<div class="st"></div>';
+  if (g.feed){
+    const fresh=posts.filter(p=>!p.seen).length;
+    return { html:`${head}<div class="card" style="--c:#f97316"><div><div class="t"><span>Posts dos amigos</span></div><div class="val" style="color:${fresh?'#f97316':'#9a9aa0'}">${fresh?`${fresh} ${fresh===1?'post novo':'posts novos'}`:'Nada novo'}</div><div class="rx">${posts.slice(0,3).map(p=>`<span class="who"><span class="av" style="background:${p.c};width:24px;height:24px;font-size:11px">${p.ini}</span></span>`).join('')}</div><div class="sub" style="margin-top:auto">Reaja sem tirar o celular do bolso</div></div></div><div class="nx">Próxima: ${nxt.title}</div>${st}<div class="pill" id="pill"><span class="lb">Abrir</span></div><div class="hint">ver posts e reagir</div>`,
+      bind:v=>{ $('#pill',v).onclick=()=>{ S.fi=0; go('feed','side') }; swipes(v) } };
+  }
+  const t=S.timers[g.id], mode=tMode(t), op=action(g), k=kind(g);
+  const confirming=S.pending===g.id;
+  const label = confirming ? 'Confirmar?' : op.clock ? clockTxt(tMs(t)) : op.label;
+  const wk = W.map((d,j)=>`<div>${j===today?`<b>${d}</b>`:d}<i class="${g.week[j]===1?'y':g.week[j]===-1?'x':''}"></i></div>`).join('');
+  const scrub = k==='amount' ? `<div class="sc">${ADDS.ml.map((v,j)=>`<span data-j="${j}">+${fmt(v)}</span>`).join('')}</div>` : '';
+  const flash = Date.now()-S.flash<900;
+  const html = `${head}
+  <div class="card ${g.off?'off':''} ${flash?'flash':''}" style="--c:${g.off?'#4a4a50':g.color}"><div>
+    <div class="t" style="${g.title.length>16?'font-size:22px':''}"><span>${g.title}</span>${mode?'':`<i class="ck ${done(g)?'y':''}">${done(g)?'✓':''}</i>`}</div>
+    <div class="val ${mode==='running'?'run':''}" id="val">${g.off?'Fora do dia · ':''}${valTxt(g,tMs(t))}</div>
+    ${g.group?`<div class="sub">Grupo · ${g.group}</div>`:''}
+    <div class="wk">${wk}</div>
+    ${g.type==='avoid'?'':`<div class="bar"><i id="bar" style="width:${ratio(g,tMs(t)/60000)*100}%"></i></div>`}
+  </div></div>
+  <div class="nx">Próxima: ${nxt.title}</div>
+  ${mode==='paused'&&!S.note?'<div class="st">Pausado</div>':st}
+  <div class="pill ${confirming?'red':op.type==='photo'?'ghost':''}" id="pill" style="--c:${g.color}">${scrub}<i class="fill"></i><span class="lb">${label}</span></div>
+  <div class="hint">${op.tip || (k==='amount'?'segure e arraste: outro valor':'segure: opções')}</div>`;
+  return { html, bind:v=>{
+    if (mode==='running') ticker=setInterval(()=>{ $('.lb',v).textContent=clockTxt(tMs(t)); $('#val',v).textContent=valTxt(g,tMs(t)); const b=$('#bar',v); if(b) b.style.width=ratio(g,tMs(t)/60000)*100+'%' },1000);
+    pillHandlers($('#pill',v), g); swipes(v);
+    if (flash) setTimeout(()=>S.scr==='home'&&render(),900);
+  }};
+}
+function pillHandlers(p, g){
+  let t0=0, raf=0, x0=0, scrubbing=false, idx=0, moved=false;
+  const fill=$('.fill',p), lb=$('.lb',p), op=action(g), k=kind(g);
+  const stop=()=>{ cancelAnimationFrame(raf); fill.style.width='0'; fill.className='fill' };
+  const tick=()=>{
+    const e=Date.now()-t0;
+    if (k==='amount' && !scrubbing && e>=SCRUB && !moved){ scrubbing=true; idx=pickOf(g); p.classList.add('scrub'); mark(); return }
+    if (k==='amount') { raf=requestAnimationFrame(tick); return }
+    if (op.holdOnly){
+      if (e<HOLD){ fill.style.width=e/HOLD*100+'%' } else if (e<HOLD*2){ fill.className='fill r'; fill.style.width=(e-HOLD)/HOLD*100+'%'; lb.textContent='Solte: pausa' } else { fill.style.width='100%'; lb.textContent='Solte: parar e salvar' }
+      if (e>=HOLD*1.05 && e<HOLD*2 && lb.textContent!=='Solte: pausa') lb.textContent='Solte: pausa';
+    } else if (op.type!=='photo') fill.style.width=Math.min(1,e/HOLD)*100+'%';
+    raf=requestAnimationFrame(tick);
+  };
+  const mark=()=>p.querySelectorAll('.sc span').forEach((s,j)=>{ s.innerHTML = j===idx?`<b>+${fmt(ADDS.ml[j])}</b>`:`+${fmt(ADDS.ml[j])}` });
+  p.onpointerdown=e=>{ e.stopPropagation(); p.setPointerCapture(e.pointerId); t0=Date.now(); x0=e.clientX; moved=false; scrubbing=false; raf=requestAnimationFrame(tick) };
+  p.onpointermove=e=>{
+    const dx=e.clientX-x0;
+    if (Math.abs(dx)>8) moved=true;
+    if (scrubbing){ const n=Math.max(0,Math.min(2,pickOf(g)+Math.round(dx/30))); if(n!==idx){ idx=n; mark() } }
+  };
+  p.onpointerup=e=>{
+    e.stopPropagation(); const el=Date.now()-t0; stop();
+    if (scrubbing){ S.pick[g.id]=idx; p.classList.remove('scrub'); S.note=''; return render() }
+    if (moved) return;
+    if (op.holdOnly){
+      if (el<HOLD){ S.note='Segure para pausar'; return render() }
+      S.note=''; apply(g, el>=HOLD*2?{type:'timer'}:{type:'pause'}); return render();
+    }
+    if (el>=HOLD){
+      if (op.type==='resume'){ S.note=''; apply(g,{type:'timer'}); return render() }
+      S.opt=g.id; S.sure=null; return go('opts','side');
+    }
+    if (op.type==='photo'){ S.note='Marque pelo celular: pede foto'; return render() }
+    if (op.confirm && S.pending!==g.id){ S.pending=g.id; S.note=op.confirm; render(); setTimeout(()=>{ if(S.pending===g.id){ S.pending=null; S.note=''; S.scr==='home'&&render() } },3000); return }
+    S.pending=null; S.note=''; apply(g, op); render();
+  };
+  p.onpointercancel=stop;
+}
+function swipes(v, onUp, onDown){
+  let x0=0,y0=0,on=false;
+  const scr=$('#scr');
+  scr.onpointerdown=e=>{ on=true; x0=e.clientX; y0=e.clientY };
+  scr.onpointerup=e=>{
+    if(!on) return; on=false;
+    const dx=e.clientX-x0, dy=e.clientY-y0;
+    if (Math.abs(dx)<30 && Math.abs(dy)<30) return;
+    if (Math.abs(dx)>Math.abs(dy)){ if (dx>50) back(); return }
+    (dy<0 ? (onUp||(()=>moveGoal(1))) : (onDown||(()=>moveGoal(-1))))();
+  };
+}
+function moveGoal(d){ const n=list().length; S.gi=(S.gi+d+n)%n; S.pending=null; S.note=''; render(d>0?'up':'down') }
+function back(){
+  if (S.scr==='home'||S.scr==='pair') return go('face','side');
+  if (S.scr==='opts'||S.scr==='feed') return go('home','side');
+}
+function opts(){
+  const g=goals.find(x=>x.id===S.opt), k=kind(g), running=tMode(S.timers[g.id])==='running';
+  const items=[];
+  if (!g.photo){
+    if (k==='amount') ADDS.ml.forEach(v=>items.push({op:{type:'add',v},label:`+${fmt(v)} ml`,pri:true}));
+    if (k==='time'){ ADDS.min.forEach(v=>items.push({op:{type:'add',v},label:`+${v} min`,pri:true})); items.push({op:{type:'timer'},label:S.timers[g.id]?'Parar cronômetro':'Iniciar cronômetro'}) }
+    if (k==='toggle'||k==='slip'){ const m=action(g); items.push({op:m,label:k==='slip'&&m.v===1?'Desfazer: fiquei limpo':m.label,pri:true}) }
+    if ((k==='amount'||k==='time') && g.value>0) items.push({op:{type:'set',v:0},label:'Zerar o dia',red:true,confirm:true});
+  }
+  items.push({op:{type:'sync'},label:'Atualizar'});
+  items.push({op:{type:'back'},label:'Voltar'});
+  return { html:`<div class="clock">${now()}</div><div class="hd"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${g.title}</b><span>opções</span></div><div class="sub" style="margin:2px 0 8px">Hoje: ${valTxt(g)}</div><div class="list" style="--c:${g.color}">${items.map((it,j)=>`<button data-j="${j}" class="${it.pri?'pri':''} ${it.red?'red':''} ${S.sure===j?'sure':''}">${S.sure===j?'Toque de novo':it.label}</button>`).join('')}</div>`,
+    bind:v=>{
+      v.querySelectorAll('.list button').forEach(b=>b.onclick=()=>{
+        const it=items[+b.dataset.j];
+        if (it.confirm && S.sure!==+b.dataset.j){ S.sure=+b.dataset.j; return render() }
+        S.sure=null;
+        if (it.op.type==='back') return go('home','side');
+        if (it.op.type==='sync'){ sync(); return }
+        apply(g, it.op); S.note=''; go('home','side');
+      });
+      swipes(v,()=>{},()=>{});
+    }};
+}
+function feed(){
+  const n=posts.length;
+  if (S.fi>=n) return { html:`<div class="clock">${now()}</div><div class="hd"><b>Amigos</b><span></span></div>${dotsHtml(n,n+1)}<div class="ttl" style="margin-top:110px">Você viu tudo</div><div class="ctr" style="margin-top:8px">Posts novos aparecem aqui</div><div class="pill" id="pill" style="--c:#fff"><span class="lb">Voltar</span></div><div class="hint">deslize → para voltar</div>`,
+    bind:v=>{ $('#pill',v).onclick=()=>go('home','side'); swipes(v,()=>{},()=>{ S.fi--; render('down') }) } };
+  const p=posts[S.fi]; p.seen=true;
+  const rx=Object.entries(p.rx).filter(([,c])=>c>0).sort((a,b)=>b[1]-a[1]);
+  return { html:`<div class="clock">${now()}</div><div class="hd"><b>Amigos</b><span>${S.fi+1} de ${n}</span></div>${dotsHtml(S.fi,n+1)}
+    <div class="post"><div class="who"><span class="av" style="background:${p.c}">${p.ini}</span><b>${p.name}</b><small>${p.ago}</small></div>
+    <div class="chip" style="--c:${p.gc}">● ${p.goal}</div>${p.photo?'<div class="ph"></div>':''}<div class="txt">${p.text}</div>
+    <div class="rx">${rx.length?rx.map(([k,c])=>`<span class="${p.mine===k?'me':''}"><img src="${IC[k]}" alt="">${c}</span>`).join(''):'Sem reações ainda'}</div></div>
+    <div class="reacts">${RX.map(k=>`<button data-k="${k}" class="${p.mine===k?'on':''}" aria-label="${k}"><img src="${IC[k]}" alt=""></button>`).join('')}</div>
+    <div class="hint" style="margin-bottom:30px">${p.mine?'toque de novo para tirar':'toque para reagir'}</div>`,
+    bind:v=>{
+      v.querySelectorAll('.reacts button').forEach(b=>{ b.onpointerdown=e=>e.stopPropagation(); b.onpointerup=e=>e.stopPropagation(); b.onclick=()=>{
+        const k=b.dataset.k;
+        if (p.mine) p.rx[p.mine]--;
+        p.mine = p.mine===k ? null : k;
+        if (p.mine) p.rx[p.mine]=(p.rx[p.mine]||0)+1;
+        sync(); render(); toast(p.mine?'Reação enviada':'Reação tirada');
+      }});
+      swipes(v,()=>{ S.fi++; render('up') },()=>{ if(S.fi>0){ S.fi--; render('down') } });
+    }};
+}
+const jumps=[['face','Mostrador'],['pair','Conectar'],['home','Hoje'],['opts','Opções da meta'],['feed','Amigos']];
+function jumpUI(){
+  $('#jump').innerHTML=jumps.map(([k,l])=>`<button data-k="${k}" class="${S.scr===k?'on':''}">${l}</button>`).join('');
+  $('#jump').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const k=b.dataset.k; if(k==='opts'){ S.opt=list()[S.gi]?.feed?'agua':list()[S.gi].id; S.sure=null } if(k==='feed') S.fi=0; if(k!=='pair'&&k!=='face') S.paired=true; go(k,'side') });
+  $('#sim').innerHTML=`<button id="conf">Confirmar código no celular</button><button id="off" class="${S.offline?'on':''}">Sem conexão com o celular</button><button id="syn">Sincronizar</button>`;
+  $('#conf').onclick=()=>{ S.paired=true; S.gi=0; go('home','side'); sync() };
+  $('#off').onclick=()=>{ S.offline=!S.offline; if(!S.offline){ S.queue=0; sync() } else aura.className='err'; render() };
+  $('#syn').onclick=()=>sync();
+}
+render();
+}
+</script>
+</body>
+</html>

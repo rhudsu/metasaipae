@@ -1,0 +1,58 @@
+<template>
+  <div class="page">
+    <text class="title">Metas</text>
+    <text class="text">Se você está lendo isto, o pacote abriu certo.</text>
+    <text class="count">{{n}}</text>
+    <div class="pill" @click="add">
+      <text class="pill-label">Tocar</text>
+    </div>
+  </div>
+</template>
+
+<script>
+export default {
+  data: { n: 0 },
+  add() {
+    this.n = this.n + 1
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: #000000;
+  padding: 16px;
+}
+.title {
+  font-size: 32px;
+  color: #ffffff;
+  margin-bottom: 16px;
+}
+.text {
+  font-size: 20px;
+  color: #b3b3b3;
+  text-align: center;
+}
+.count {
+  font-size: 48px;
+  color: #39d353;
+  margin: 24px 0;
+}
+.pill {
+  width: 180px;
+  height: 64px;
+  border-radius: 32px;
+  background-color: #f97316;
+  justify-content: center;
+  align-items: center;
+}
+.pill-label {
+  font-size: 24px;
+  color: #ffffff;
+}
+</style>

@@ -1,0 +1,9 @@
+<script>
+import { load } from './common/kv'
+
+export default {
+  onCreate() {
+    load()
+  }
+}
+</script>

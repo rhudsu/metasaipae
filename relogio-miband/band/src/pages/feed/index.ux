@@ -1,0 +1,231 @@
+<template>
+  <div class="page" @touchstart="tstart" @touchend="tend">
+    <div class="aura" style="border-color: {{auraColor}}; opacity: {{auraOpacity}};"></div>
+    <div class="head"><text class="head-title">Amigos</text><text class="head-count">{{count}}</text></div>
+    <div class="dots">
+      <div for="{{dots}}" class="dot" style="background-color: {{$item ? '#ffffff' : '#1c1c1e'}};"></div>
+    </div>
+
+    <div if="{{post}}" class="col">
+      <div class="post">
+        <div class="who">
+          <div class="av" style="background-color: {{post.avatarColor}}; border-color: {{post.avatarColor}};"><text class="av-text">{{post.initials}}</text></div>
+          <text class="name">{{post.name}}</text>
+          <text class="ago">{{post.ago}}</text>
+        </div>
+        <text if="{{post.goal}}" class="goal" style="color: {{post.goalColor}};">● {{post.goal}}</text>
+        <text class="txt">{{post.text}}</text>
+        <div class="rx">
+          <div for="{{post.top}}" class="rx-item">
+            <image class="rx-icon" src="/common/reacoes/{{$item.key}}-30.png"></image>
+            <text class="rx-n" style="color: {{$item.mine ? '#f97316' : '#9a9aa0'}};">{{$item.n}}</text>
+          </div>
+          <text if="{{!post.top.length}}" class="rx-n">Sem reações ainda</text>
+        </div>
+      </div>
+      <div class="grow"></div>
+      <div class="reacts">
+        <div for="{{reactions}}" class="react" style="background-color: {{$item === post.mine ? '#3a2412' : '#1c1c1e'}}; border-color: {{$item === post.mine ? '#f97316' : '#1c1c1e'}};" @click="react($item)">
+          <image class="react-icon" src="/common/reacoes/{{$item}}-44.png"></image>
+        </div>
+      </div>
+      <text class="hint">{{note || (post.mine ? 'toque de novo para tirar' : 'toque para reagir')}}</text>
+    </div>
+
+    <div else class="col">
+      <text class="big">{{emptyTitle}}</text>
+      <text class="muted">{{emptyText}}</text>
+      <div class="grow"></div>
+      <div class="pill" @click="emptyAction"><text class="pill-label">{{emptyButton}}</text></div>
+      <text class="hint">deslize para a direita para voltar</text>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import vibrator from '@system.vibrator'
+import { reopen } from '../../common/link.js'
+import { load } from '../../common/kv.js'
+import { feedList, markSeen, prefs, react, syncFeed } from '../../common/store.js'
+import { REACTIONS, clip, mineOf, timeAgo, topReactions } from '../../common/feed.js'
+import { createAura } from '../../common/aura.js'
+
+const AVATAR = ['#f472b6', '#38bdf8', '#facc15', '#a78bfa', '#34d399', '#fb923c']
+const initials = (name) =>
+  String(name || '?')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0] || '')
+    .join('')
+    .toUpperCase()
+
+export default {
+  private: {
+    i: 0,
+    count: '',
+    dots: [],
+    post: null,
+    reactions: REACTIONS,
+    note: '',
+    emptyTitle: '',
+    emptyText: '',
+    emptyButton: 'Voltar',
+    loading: true,
+    offline: false,
+    auraColor: '#000000',
+    auraOpacity: 0
+  },
+
+  onInit() {
+    this.aura = createAura(({ color, opacity }) => {
+      this.auraColor = color
+      this.auraOpacity = opacity
+    })
+  },
+
+  onShow() {
+    reopen()
+    load().then(() => {
+      this.render()
+      this.refresh()
+    })
+  },
+
+  onDestroy() {
+    this.aura && this.aura.destroy()
+  },
+
+  render() {
+    const posts = feedList() || []
+    const n = posts.length
+    if (this.i > n) this.i = n
+    this.dots = n ? posts.map((_, k) => k === this.i).concat([this.i === n]) : []
+    this.count = n && this.i < n ? `${this.i + 1} de ${n}` : ''
+    const p = posts[this.i]
+    if (!p) {
+      this.post = null
+      if (n) {
+        this.emptyTitle = 'Você viu tudo'
+        this.emptyText = 'Posts novos aparecem aqui'
+        this.emptyButton = 'Voltar'
+      } else {
+        this.emptyTitle = this.loading ? 'Buscando posts…' : this.offline ? 'Sem conexão' : 'Nada por aqui'
+        this.emptyText = this.offline ? 'Abra o app Metas no celular' : this.loading ? '' : 'Nenhum post dos amigos nesta semana'
+        this.emptyButton = this.offline ? 'Tentar' : 'Voltar'
+      }
+      return
+    }
+    markSeen(p.id)
+    const mine = mineOf(p)
+    let h = 0
+    for (const c of String(p.name || '')) h = (h + c.charCodeAt(0)) % AVATAR.length
+    this.post = {
+      name: p.name || 'Amigo',
+      initials: initials(p.name),
+      avatarColor: AVATAR[h],
+      ago: timeAgo(p.created_at),
+      goal: p.goal || '',
+      goalColor: /^#[0-9a-f]{6}$/i.test(p.goal_color || p.color || '') ? p.goal_color || p.color : '#39d353',
+      text: clip(p.text || (p.media ? 'Foto' : ''), 7),
+      top: topReactions(p, 5).map(([key, n]) => ({ key, n, mine: key === mine })),
+      mine
+    }
+  },
+
+  tstart(e) {
+    const t = e.touches && e.touches[0]
+    if (t) this.touch0 = { x: t.clientX, y: t.clientY }
+  },
+
+  tend(e) {
+    const t = e.changedTouches && e.changedTouches[0]
+    const s = this.touch0
+    this.touch0 = null
+    if (!t || !s) return
+    const dx = t.clientX - s.x
+    const dy = t.clientY - s.y
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx) * 1.5) this.swipe({ direction: dy < 0 ? 'up' : 'down' })
+  },
+
+  swipe(e) {
+    const n = (feedList() || []).length
+    if (e.direction === 'up' && this.i < n) this.i++
+    else if (e.direction === 'down' && this.i > 0) this.i--
+    else return
+    this.note = ''
+    this.render()
+  },
+
+  react(key) {
+    const p = (feedList() || [])[this.i]
+    if (!p) return
+    const mine = mineOf(p)
+    react(p.id, mine === key ? null : key)
+    if (prefs().vibrate) vibrator.vibrate({ mode: 'short' })
+    this.note = mine === key ? 'Reação tirada · enviando…' : 'Reação enviada · enviando…'
+    this.render()
+    this.refresh()
+  },
+
+  emptyAction() {
+    if (this.offline && !(feedList() || []).length) return this.refresh()
+    router.back()
+  },
+
+  refresh() {
+    if (this.busy) return
+    this.busy = true
+    this.aura.sync()
+    syncFeed()
+      .then((res) => {
+        this.offline = !!res.offline
+        if (res.offline) this.aura.error()
+        else this.aura.ok()
+        if (res.paired === false) router.back()
+      })
+      .catch(() => {
+        this.offline = true
+        this.aura.error()
+      })
+      .then(() => {
+        this.busy = false
+        this.loading = false
+        this.render()
+      })
+  }
+}
+</script>
+
+<style>
+.page { width: 100%; height: 100%; flex-direction: column; background-color: #000000; padding: 34px 14px 0px 14px; }
+.aura { position: absolute; left: 0px; top: 0px; width: 212px; height: 520px; border-width: 3px; border-radius: 40px; }
+.col { flex-direction: column; flex-grow: 1; }
+.grow { flex-grow: 1; }
+.head { flex-direction: row; justify-content: space-between; align-items: center; }
+.head-title { font-size: 21px; font-weight: bold; color: #ffffff; }
+.head-count { font-size: 14px; color: #9a9aa0; }
+.dots { flex-direction: row; margin-top: 8px; margin-bottom: 10px; height: 4px; }
+.dot { flex-grow: 1; height: 4px; margin-right: 3px; border-radius: 2px; border-width: 0px; border-color: #1c1c1e; }
+.post { flex-direction: column; background-color: #1c1c1e; border-radius: 18px; border-width: 1px; border-color: #1c1c1e; padding: 12px; }
+.who { flex-direction: row; align-items: center; }
+.av { width: 30px; height: 30px; border-radius: 15px; border-width: 1px; justify-content: center; align-items: center; }
+.av-text { font-size: 13px; font-weight: bold; color: #000000; }
+.name { flex-grow: 1; font-size: 17px; font-weight: bold; color: #ffffff; margin-left: 8px; lines: 1; text-overflow: ellipsis; }
+.ago { font-size: 12px; color: #9a9aa0; margin-left: 4px; }
+.goal { font-size: 13px; font-weight: bold; margin-top: 7px; lines: 1; text-overflow: ellipsis; }
+.txt { font-size: 15px; color: #d8d8dc; margin-top: 7px; lines: 9; text-overflow: ellipsis; }
+.rx { flex-direction: row; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.rx-item { flex-direction: row; align-items: center; margin-right: 8px; }
+.rx-icon { width: 18px; height: 18px; }
+.rx-n { font-size: 13px; color: #9a9aa0; margin-left: 2px; }
+.reacts { flex-direction: row; justify-content: space-between; }
+.react { width: 34px; height: 46px; border-radius: 17px; border-width: 2px; justify-content: center; align-items: center; }
+.react-icon { width: 28px; height: 28px; }
+.hint { width: 100%; text-align: center; font-size: 12px; color: #6b6b70; margin-top: 8px; margin-bottom: 30px; height: 18px; }
+.big { width: 100%; text-align: center; font-size: 28px; font-weight: bold; color: #ffffff; margin-top: 100px; }
+.muted { width: 100%; text-align: center; font-size: 15px; color: #9a9aa0; margin-top: 8px; }
+.pill { height: 62px; border-radius: 31px; border-width: 1px; border-color: #ffffff; background-color: #ffffff; justify-content: center; align-items: center; }
+.pill-label { font-size: 22px; font-weight: bold; color: #000000; }
+</style>

@@ -1,0 +1,63 @@
+plugins {
+    id "com.android.application"
+}
+
+// Assinatura: o .rpk da pulseira precisa da MESMA chave deste APK (regra da Xiaomi para conversar).
+// Vem de variáveis de ambiente (GitHub Actions) ou de keystore.properties (fora do git).
+def props = new Properties()
+def propsFile = rootProject.file("keystore.properties")
+if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
+def signValue = { String env, String key -> System.getenv(env) ?: props.getProperty(key) }
+def storePath = signValue("MIBAND_KEYSTORE", "storeFile")
+
+// A versão vem do manifest da pulseira, para os dois apps saírem sempre com o mesmo número.
+def band = new groovy.json.JsonSlurper().parse(rootProject.file("../band/src/manifest.json"))
+
+android {
+    namespace "app.metasaipae.pulseira"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "app.metasaipae.pulseira"
+        minSdk 24
+        targetSdk 30
+        versionCode band.versionCode as int
+        versionName band.versionName
+    }
+
+    signingConfigs {
+        if (storePath) {
+            metas {
+                storeFile file(storePath)
+                storePassword signValue("MIBAND_STORE_PASS", "storePassword")
+                keyAlias signValue("MIBAND_KEY_ALIAS", "keyAlias")
+                keyPassword signValue("MIBAND_KEY_PASS", "keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (storePath) signingConfig signingConfigs.metas
+        }
+        release {
+            minifyEnabled false
+            if (storePath) signingConfig signingConfigs.metas
+        }
+    }
+
+    // Instalado direto (fora da Play Store); targetSdk 30 evita exigências de serviço em primeiro plano das versões novas.
+    lint {
+        disable "ExpiredTargetSdkVersion"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // SDK da Xiaomi (não vai para o git): scripts/baixar-sdk-xiaomi.sh coloca o arquivo em app/libs/.
+    implementation files("libs/xms-wearable-lib_1.4_release.aar")
+}

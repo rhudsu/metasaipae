@@ -1,0 +1,13 @@
+{
+  "name": "metas-miband-teste",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tela mínima para conferir se o empacotamento do .rpk abre na Mi Band 10",
+  "scripts": {
+    "build": "aiot build",
+    "release": "aiot release"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
+  }
+}

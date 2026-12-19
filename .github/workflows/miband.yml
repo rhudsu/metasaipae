@@ -1,0 +1,128 @@
+name: Mi Band 10
+
+on:
+  push:
+    paths:
+      - 'relogio-miband/**'
+      - 'relogio-amazfit/utils/goals.js'
+      - 'relogio-amazfit/utils/feed.js'
+      - '.github/workflows/miband.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pulseira:
+    name: App da pulseira (.rpk) e do celular (.apk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MIBAND_KEYSTORE_B64: ${{ secrets.MIBAND_KEYSTORE_B64 }}
+      MIBAND_STORE_PASS: ${{ secrets.MIBAND_STORE_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Testes da pulseira
+        working-directory: relogio-miband/band
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm test
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Plataforma Android
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: SDK da Xiaomi
+        run: bash relogio-miband/scripts/baixar-sdk-xiaomi.sh
+
+      # Com os segredos MIBAND_KEYSTORE_B64 e MIBAND_STORE_PASS a chave é sempre a mesma (dá para atualizar sem reinstalar).
+      # Sem eles, cada execução cria uma chave nova: instale o .apk e o .rpk da MESMA execução.
+      - name: Chave (a mesma no .apk e no .rpk)
+        shell: bash
+        run: |
+          KS="$RUNNER_TEMP/metas-pulseira.jks"
+          if [ -n "$MIBAND_KEYSTORE_B64" ]; then
+            echo "$MIBAND_KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$MIBAND_STORE_PASS"
+            echo "Chave fixa dos segredos do repositório"
+          else
+            PASS="temporaria-$GITHUB_RUN_ID"
+            keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$KS" -storepass "$PASS" -keypass "$PASS" \
+              -alias metas -dname "CN=Metas Pulseira" -keyalg RSA -keysize 2048 -validity 10000
+            echo "::warning::Sem os segredos MIBAND_KEYSTORE_B64/MIBAND_STORE_PASS: chave temporária. Instale o .apk e o .rpk desta mesma execução."
+          fi
+          echo "MIBAND_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          echo "::add-mask::$PASS"
+          echo "MIBAND_STORE_PASS=$PASS" >> "$GITHUB_ENV"
+          echo "MIBAND_KEY_PASS=$PASS" >> "$GITHUB_ENV"
+          echo "MIBAND_KEY_ALIAS=metas" >> "$GITHUB_ENV"
+          bash relogio-miband/scripts/chave-da-pulseira.sh "$KS" "$PASS" metas
+
+      - name: App do celular (.apk)
+        run: gradle --no-daemon -p relogio-miband/android :app:assembleRelease
+
+      - name: App da pulseira (.rpk)
+        working-directory: relogio-miband/band
+        run: |
+          npx aiot release
+          rm -rf "$RUNNER_TEMP/rpk" && mkdir "$RUNNER_TEMP/rpk"
+          unzip -qo "$(find dist -name '*.rpk' | head -1)" -d "$RUNNER_TEMP/rpk"
+          node scripts/conferir-rpk.mjs "$RUNNER_TEMP/rpk"
+
+      - name: Tela mínima de teste (.rpk)
+        working-directory: relogio-miband/band-teste
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps
+          cp -r ../band/sign sign
+          npx aiot release
+          rm -rf "$RUNNER_TEMP/rpk-teste" && mkdir "$RUNNER_TEMP/rpk-teste"
+          unzip -qo "$(find dist -name '*.rpk' | head -1)" -d "$RUNNER_TEMP/rpk-teste"
+          node ../band/scripts/conferir-rpk.mjs "$RUNNER_TEMP/rpk-teste"
+
+      - name: Juntar os arquivos
+        shell: bash
+        run: |
+          VER=$(node -p "require('./relogio-miband/band/src/manifest.json').versionName")
+          VER_TESTE=$(node -p "require('./relogio-miband/band-teste/src/manifest.json').versionName")
+          # Sem os segredos, cada build tem chave própria: o número da build no nome mostra quais arquivos andam juntos.
+          if [ -z "$MIBAND_KEYSTORE_B64" ]; then VER="$VER-b$GITHUB_RUN_NUMBER"; fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          mkdir -p saida
+          cp relogio-miband/android/app/build/outputs/apk/release/app-release.apk "saida/metas-pulseira-celular-$VER.apk"
+          cp "$(find relogio-miband/band/dist -name '*.rpk' | head -1)" "saida/metas-pulseira-$VER.rpk"
+          cp "$(find relogio-miband/band-teste/dist -name '*.rpk' | head -1)" "saida/metas-teste-tela-$VER_TESTE.rpk"
+          ls -la saida
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metas-mi-band-10
+          path: saida/
+          if-no-files-found: error
+          retention-days: 30
+
+      # Versão para instalar: os dois arquivos da mesma execução (mesma chave) numa pré-versão fixa "miband-teste".
+      - name: Publicar para teste
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete miband-teste --yes --cleanup-tag || true
+          gh release create miband-teste saida/* \
+            --prerelease --target "$GITHUB_SHA" --title "Metas na Mi Band 10 $VER (teste)" \
+            --notes "Instale os dois arquivos desta versão juntos (mesma chave). Commit ${GITHUB_SHA::7}."
